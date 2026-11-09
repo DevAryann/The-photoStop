@@ -20,6 +20,7 @@ import {
 } from '@/lib/capture-session'
 import { SHARED_PHOTO_BUCKET } from '@/lib/shared-photos'
 import { createClient } from '@/lib/supabase/client'
+import { canOpenCaptureGallery } from '@/lib/capture-gallery'
 
 interface SynchronizedCaptureViewProps {
   roomCode: string
@@ -30,6 +31,7 @@ interface SynchronizedCaptureViewProps {
   captureSignalVersion: number
   subscriptionVersion: number
   onCaptureActivityChange?: (active: boolean) => void
+  onSessionCompleted?: (sessionId: string) => void
 }
 
 interface PendingCapture {
@@ -106,6 +108,7 @@ export function SynchronizedCaptureView({
   captureSignalVersion,
   subscriptionVersion,
   onCaptureActivityChange,
+  onSessionCompleted,
 }: SynchronizedCaptureViewProps) {
   const [captureState, setCaptureState] =
     useState<SynchronizedCaptureState | null>(null)
@@ -635,6 +638,14 @@ export function SynchronizedCaptureView({
       uiState === 'waiting_partner_upload'
     )
   }, [onCaptureActivityChange, uiState])
+
+  useEffect(() => {
+    if (!onSessionCompleted || !canOpenCaptureGallery(captureState) || isUploading || hasPendingCapture) return
+    // Let the final verified upload finish before the room owner stops its
+    // stream. This is a UI handoff only; no capture phase/RPC changes.
+    const timeout = window.setTimeout(() => onSessionCompleted(captureState!.sessionId), 0)
+    return () => window.clearTimeout(timeout)
+  }, [captureState, hasPendingCapture, isUploading, onSessionCompleted])
 
   const ownMember = captureState?.members.find(
     (member) => member.position === localPosition

@@ -38,6 +38,7 @@ export interface AuthorizedRoomCapability {
   roomId: string
   participantId: string
   roomState: RoomState
+  expiresAt: string
   participant: RoomPresenceIdentity
   hostKey: RoomPresenceKey
   isHost: boolean
@@ -123,7 +124,7 @@ export async function authorizeRoomCapability(
     // Step 1: Get the room and verify it exists, is not expired, and is active/waiting
     const { data: roomData, error: roomError } = await supabase
       .from('rooms')
-      .select('id, state, host_participant_id, finalized_photo_set_id, finalized_at, finalized_render_config')
+      .select('id, state, expires_at, host_participant_id, finalized_photo_set_id, finalized_at, finalized_render_config')
       .eq('code', roomCode)
       .gt('expires_at', new Date().toISOString())
       .in('state', ['waiting', 'active', 'ended'])
@@ -131,7 +132,12 @@ export async function authorizeRoomCapability(
       .single()
 
     // If room query fails or returns no data, deny access
-    if (roomError || !roomData) {
+    if (
+      roomError ||
+      !roomData ||
+      typeof roomData.expires_at !== 'string' ||
+      !Number.isFinite(Date.parse(roomData.expires_at))
+    ) {
       return null
     }
 
@@ -194,6 +200,7 @@ export async function authorizeRoomCapability(
       roomId: roomData.id,
       participantId: participantRecord.id,
       roomState: roomData.state as RoomState,
+      expiresAt: roomData.expires_at,
       participant: {
         key: presenceKey,
         displayName: getParticipantDisplayName(presenceKey),

@@ -1,10 +1,14 @@
 import Link from 'next/link'
 import { cookies } from 'next/headers'
-import {
-  validateRoomAccess,
-  type RoomAccessResult,
-} from '@/lib/room-validation'
+import { authorizeRoomCapability } from '@/lib/room-validation'
 import { RoomClient } from '@/components/room/room-client'
+import { CaptureGalleryResume } from '@/components/gallery/capture-gallery-resume'
+import { CaptureGalleryClient } from '@/components/gallery/capture-gallery-client'
+import { galleryFailure } from '@/lib/capture-gallery-api'
+import { loadCaptureGallery } from '@/lib/capture-gallery-server'
+import type { CaptureGalleryFailure, CaptureGalleryResponse } from '@/lib/capture-gallery'
+
+export const dynamic = 'force-dynamic'
 
 /**
  * Room Page - /room/[code]
@@ -21,20 +25,18 @@ import { RoomClient } from '@/components/room/room-client'
  * - waiting: Room created, waiting for 2nd participant (participant_count = 1)
  * - active: Both participants joined, session in progress (participant_count = 2)
  *
- * Future phases will add:
- * - Camera setup and photo capture
- * - Photo editor with filters/stickers/layouts
- * - Real-time collaboration (V1.5)
- * - Download functionality
+ * Completed synchronized sessions restore before camera consent. The classic
+ * four-photo capture/editor remains an explicitly selectable experience.
  */
 
 interface RoomPageProps {
   params: Promise<{
     code: string
   }>
+  searchParams: Promise<{ experience?: string }>
 }
 
-export default async function RoomPage({ params }: RoomPageProps) {
+export default async function RoomPage({ params, searchParams }: RoomPageProps) {
   const { code } = await params
 
   // Read session capability from HttpOnly cookie
@@ -43,17 +45,17 @@ export default async function RoomPage({ params }: RoomPageProps) {
 
   // Validate room access server-side
   // Returns safe room state + room-local participant label, or unauthorized
-  const accessResult: RoomAccessResult = capability
-    ? await validateRoomAccess(code, capability)
-    : { authorized: false }
+  const accessResult = capability
+    ? await authorizeRoomCapability(code, capability)
+    : null
 
   // Show generic "Room not available" for all unauthorized cases:
   // - Missing/invalid session capability
   // - Room doesn't exist
   // - Room expired
   // - Capability doesn't belong to this room
-  // - Room state is completed/expired
-  if (!accessResult.authorized) {
+  // - Room state is expired
+  if (!accessResult) {
     return (
       <main className="flex-1 flex flex-col items-center justify-center px-6 py-12 sm:px-12 md:px-24">
         <div className="w-full max-w-md flex flex-col items-center gap-8">
@@ -97,17 +99,44 @@ export default async function RoomPage({ params }: RoomPageProps) {
     )
   }
 
+  // Discover durable completion before mounting camera consent or WebRTC. The
+  // explicit classic link preserves its separate four-photo context and editor.
+  const classicRequested = (await searchParams).experience === 'classic'
+  if (!classicRequested) {
+    let result: CaptureGalleryResponse | null = null
+    let failure: CaptureGalleryFailure | null = null
+    try {
+      const { response } = await loadCaptureGallery({ roomCode: code, capability: capability!, access: accessResult })
+      result = response
+    } catch (error) {
+      failure = galleryFailure(error).failure
+    }
+    if (failure) {
+      // A failed bootstrap must not send a completed participant back to camera
+      // consent merely because its durable state is temporarily unavailable.
+      return <CaptureGalleryClient code={code} initialResult={null} initialFailure={failure} />
+    }
+    if (result?.status === 'ready') {
+      return <main className="flex-1 flex flex-col items-center justify-center px-6 py-12 sm:px-12 md:px-24">
+        <div className="w-full max-w-5xl"><CaptureGalleryResume code={code} expiresAt={result.gallery.expiresAt} ended={result.gallery.roomState === 'ended'} /></div>
+      </main>
+    }
+  }
+
   // Access granted - render client component with real-time subscription
   return (
     <main className="flex-1 flex flex-col items-center justify-center px-6 py-12 sm:px-12 md:px-24">
       <div className="flex w-full max-w-5xl flex-col items-center gap-8">
         <RoomClient
+          key={classicRequested ? 'classic' : 'synchronized'}
           code={code}
           initialState={accessResult.roomState}
           participant={accessResult.participant}
           hostKey={accessResult.hostKey}
           isHost={accessResult.isHost}
           initialFinalization={accessResult.finalization}
+          roomExpiresAt={accessResult.expiresAt}
+          initialCaptureExperience={classicRequested ? 'classic' : 'synchronized'}
         />
       </div>
     </main>

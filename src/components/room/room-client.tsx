@@ -22,6 +22,7 @@ import type {
 } from '@/lib/room-presence'
 import { getParticipantDisplayName } from '@/lib/room-presence'
 import { SharedPhotoStrip } from '@/components/room/shared-photo-strip'
+import { CaptureGalleryResume } from '@/components/gallery/capture-gallery-resume'
 import {
   isRoomFinalization,
   type PhotoStripRenderConfig,
@@ -35,6 +36,8 @@ interface RoomClientProps {
   hostKey: RoomPresenceKey
   isHost: boolean
   initialFinalization: RoomFinalization | null
+  roomExpiresAt: string
+  initialCaptureExperience: 'synchronized' | 'classic'
 }
 
 const ACTIVITY_DETAILS: Record<
@@ -88,6 +91,8 @@ export function RoomClient({
   hostKey,
   isHost,
   initialFinalization,
+  roomExpiresAt,
+  initialCaptureExperience,
 }: RoomClientProps) {
   return (
     <PhotoStripProvider>
@@ -98,6 +103,8 @@ export function RoomClient({
         hostKey={hostKey}
         isHost={isHost}
         initialFinalization={initialFinalization}
+        roomExpiresAt={roomExpiresAt}
+        initialCaptureExperience={initialCaptureExperience}
       />
     </PhotoStripProvider>
   )
@@ -110,6 +117,8 @@ function RoomSession({
   hostKey,
   isHost,
   initialFinalization,
+  roomExpiresAt,
+  initialCaptureExperience,
 }: RoomClientProps) {
   const {
     roomState,
@@ -168,7 +177,8 @@ function RoomSession({
 
   // Local state for view mode: 'camera' (idle/capturing), 'review' (4 photos), 'editor'
   const [viewMode, setViewMode] = useState<'camera' | 'review' | 'editor'>('camera')
-  const [captureExperience, setCaptureExperience] = useState<'synchronized' | 'classic'>('synchronized')
+  const [captureExperience, setCaptureExperience] = useState<'synchronized' | 'classic'>(initialCaptureExperience)
+  const [completedCaptureId, setCompletedCaptureId] = useState<string | null>(null)
   const [isCapturing, setIsCapturing] = useState(false)
   const [appliedPhotoSetId, setAppliedPhotoSetId] = useState<string | null>(null)
   const [isEndDialogOpen, setIsEndDialogOpen] = useState(false)
@@ -189,8 +199,8 @@ function RoomSession({
 
   const webrtc = useRoomWebRtc({
     roomCode: code,
-    roomActive: isActive && !isFinalized && !hasLostRoomAccess,
-    enabled: camera.status === 'active',
+    roomActive: isActive && !isFinalized && !hasLostRoomAccess && !completedCaptureId,
+    enabled: camera.status === 'active' && !completedCaptureId,
     localStream: camera.stream,
     signalingSignalVersion,
     subscriptionVersion,
@@ -430,6 +440,14 @@ function RoomSession({
     setViewMode('camera')
   }, [])
 
+  const handleSynchronizedCompleted = useCallback((sessionId: string) => {
+    setCompletedCaptureId(sessionId)
+    setIsCapturing(false)
+    stopRoomCamera()
+    // Disabling/unmounting the existing WebRTC hook releases its lease and
+    // closes its peers/timers; signaling and the capture state machine are unchanged.
+  }, [stopRoomCamera])
+
   const knownParticipantKeys: RoomPresenceKey[] = isActive
     ? ['participant-1', 'participant-2']
     : [participant.key]
@@ -494,6 +512,10 @@ function RoomSession({
         </Link>
       </section>
     )
+  }
+
+  if (completedCaptureId && !hasLostRoomAccess) {
+    return <CaptureGalleryResume code={code} expiresAt={roomExpiresAt} ended={isEnded} />
   }
 
   if (isEnded) {
@@ -788,6 +810,7 @@ function RoomSession({
                 captureSignalVersion={captureSignalVersion}
                 subscriptionVersion={subscriptionVersion}
                 onCaptureActivityChange={setIsCapturing}
+                onSessionCompleted={handleSynchronizedCompleted}
               />
             ) : (
               <CameraView
