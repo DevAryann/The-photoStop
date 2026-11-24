@@ -4,7 +4,16 @@ import { hashCapability } from '@/lib/capability'
 import { isCaptureSessionPosition } from '@/lib/capture-session'
 import { authorizeRoomCapability } from '@/lib/room-validation'
 import { createAdminClient } from '@/lib/supabase/admin'
-import { hasValidWebRtcOrigin } from '@/lib/webrtc-origin'
+import {
+  hasOnlyRoomRequestFields,
+  hasValidRoomMutationOrigin,
+  logRoomDiagnostic,
+  readRoomMutationJson,
+  ROOM_PRIVATE_RESPONSE_HEADERS,
+  ROOM_REQUEST_BYTE_LIMITS,
+  RoomRequestError,
+  runRoomMutationSafely,
+} from '@/lib/room-request-security'
 import { getActiveWebRtcMember } from '@/lib/webrtc-server'
 import {
   isPositiveSignalNumber,
@@ -18,10 +27,16 @@ interface RouteContext {
   params: Promise<{ code: string }>
 }
 
-const MAX_REQUEST_BYTES = 110 * 1024
 const MAX_ACKNOWLEDGEMENTS = 100
 const MAX_INBOX_MESSAGES = 25
-const noStoreHeaders = { 'Cache-Control': 'private, no-store, max-age=0' }
+const noStoreHeaders = ROOM_PRIVATE_RESPONSE_HEADERS
+const ACTION_FIELDS = {
+  claim: ['action', 'clientId', 'force'],
+  heartbeat: ['action', 'clientId', 'generation'],
+  release: ['action', 'clientId', 'generation'],
+  ack: ['action', 'clientId', 'generation', 'messageIds'],
+  signal: ['action', 'clientId', 'generation', 'sequence', 'negotiationId', 'type', 'payload'],
+} as const
 
 function jsonNoStore(
   body: unknown,
@@ -33,48 +48,16 @@ function jsonNoStore(
   })
 }
 
-async function readLimitedJson(request: Request): Promise<unknown> {
-  const contentType = request.headers.get('content-type')?.toLowerCase() ?? ''
-  if (!contentType.startsWith('application/json')) {
-    throw new Error('unsupported_content_type')
-  }
-
-  const contentLength = Number(request.headers.get('content-length'))
-  if (Number.isFinite(contentLength) && contentLength > MAX_REQUEST_BYTES) {
-    throw new Error('payload_too_large')
-  }
-
-  if (!request.body) throw new Error('invalid_json')
-  const reader = request.body.getReader()
-  const chunks: Uint8Array[] = []
-  let size = 0
-  try {
-    while (true) {
-      const { done, value } = await reader.read()
-      if (done) break
-      size += value.byteLength
-      if (size > MAX_REQUEST_BYTES) {
-        await reader.cancel()
-        throw new Error('payload_too_large')
-      }
-      chunks.push(value)
-    }
-  } finally {
-    reader.releaseLock()
-  }
-  const bytes = new Uint8Array(size)
-  let offset = 0
-  for (const chunk of chunks) {
-    bytes.set(chunk, offset)
-    offset += chunk.byteLength
-  }
-  const text = new TextDecoder().decode(bytes)
-
-  try {
-    return JSON.parse(text) as unknown
-  } catch {
-    throw new Error('invalid_json')
-  }
+function hasValidSignalFieldShape(input: Record<string, unknown>): boolean {
+  if (input.action !== 'signal') return true
+  const fields = input.type === 'offer' || input.type === 'answer'
+    ? ['sdp']
+    : input.type === 'ice' ? ['candidates'] : input.type === 'restart' ? [] : null
+  if (!fields || !hasOnlyRoomRequestFields(input.payload, fields)) return false
+  if (input.type !== 'ice') return true
+  return Array.isArray(input.payload.candidates) && input.payload.candidates.every((candidate) =>
+    candidate === null || hasOnlyRoomRequestFields(candidate, ['candidate', 'sdpMid', 'sdpMLineIndex', 'usernameFragment'])
+  )
 }
 
 function parseGeneration(value: unknown) {
@@ -151,7 +134,7 @@ export async function GET(request: Request, context: RouteContext) {
     .eq('session_id', member.sessionId)
     .lte('expires_at', now)
   if (cleanupError) {
-    console.error('[WebRTC Signaling] Expiry cleanup failed:', cleanupError)
+    logRoomDiagnostic('signaling', 'cleanup_failure')
   }
 
   const [inboxResult, messageResult] = await Promise.all([
@@ -175,10 +158,7 @@ export async function GET(request: Request, context: RouteContext) {
   ])
 
   if (inboxResult.error || messageResult.error) {
-    console.error(
-      '[WebRTC Signaling] Inbox read failed:',
-      inboxResult.error ?? messageResult.error
-    )
+    logRoomDiagnostic('signaling', 'database_failure')
     return jsonNoStore(
       { error: 'The camera connection could not be synchronized.' },
       { status: 503 }
@@ -201,7 +181,7 @@ export async function GET(request: Request, context: RouteContext) {
   )
 
   if (messages.some((message) => message === null)) {
-    console.error('[WebRTC Signaling] Invalid message found in protected inbox')
+    logRoomDiagnostic('signaling', 'invalid_database_result')
     return jsonNoStore(
       { error: 'The camera connection could not be synchronized.' },
       { status: 503 }
@@ -220,16 +200,13 @@ export async function GET(request: Request, context: RouteContext) {
  * enqueue one validated signal to the server-derived other room member.
  */
 export async function POST(request: Request, context: RouteContext) {
-  if (!hasValidWebRtcOrigin(request)) {
+  return runRoomMutationSafely('signaling', () => mutateSignaling(request, context))
+}
+
+async function mutateSignaling(request: Request, context: RouteContext) {
+  if (!hasValidRoomMutationOrigin(request)) {
     if (process.env.NODE_ENV === 'development') {
-      // Header-only diagnostics: never log cookies, SDP, ICE, or request bodies.
-      console.warn('[WebRTC Signaling] Origin rejected:', {
-        origin: request.headers.get('origin')?.slice(0, 200) ?? null,
-        requestOrigin: new URL(request.url).origin,
-        host: request.headers.get('host')?.slice(0, 200) ?? null,
-        forwardedHost: request.headers.get('x-forwarded-host')?.slice(0, 200) ?? null,
-        forwardedProto: request.headers.get('x-forwarded-proto')?.slice(0, 200) ?? null,
-      })
+      logRoomDiagnostic('signaling', 'origin_rejected', 'warn')
     }
     return jsonNoStore(
       { error: 'Request origin is not allowed', code: 'origin_not_allowed' },
@@ -237,17 +214,17 @@ export async function POST(request: Request, context: RouteContext) {
     )
   }
 
-  let body: unknown
+  let input: Record<string, unknown>
   try {
-    body = await readLimitedJson(request)
+    input = await readRoomMutationJson(request, ROOM_REQUEST_BYTE_LIMITS.signaling)
   } catch (error) {
-    const reason = error instanceof Error ? error.message : 'invalid_json'
+    const reason = error instanceof RoomRequestError ? error.code : 'invalid_request'
     return jsonNoStore(
       {
         error:
           reason === 'payload_too_large'
             ? 'Signaling payload is too large'
-            : reason === 'unsupported_content_type'
+            : reason === 'json_required'
               ? 'Content-Type must be application/json'
               : 'Invalid signaling request',
       },
@@ -255,11 +232,6 @@ export async function POST(request: Request, context: RouteContext) {
     )
   }
 
-  if (!body || typeof body !== 'object' || Array.isArray(body)) {
-    return jsonNoStore({ error: 'Invalid signaling request' }, { status: 400 })
-  }
-
-  const input = body as Record<string, unknown>
   const action = input.action
   const clientId = input.clientId
   if (
@@ -270,6 +242,9 @@ export async function POST(request: Request, context: RouteContext) {
       action !== 'signal') ||
     !isUuid(clientId)
   ) {
+    return jsonNoStore({ error: 'Invalid signaling request' }, { status: 400 })
+  }
+  if (!hasOnlyRoomRequestFields(input, ACTION_FIELDS[action]) || !hasValidSignalFieldShape(input)) {
     return jsonNoStore({ error: 'Invalid signaling request' }, { status: 400 })
   }
 
@@ -328,7 +303,7 @@ export async function POST(request: Request, context: RouteContext) {
         )
       }
 
-      console.error('[WebRTC Signaling] Lease claim failed:', error)
+      logRoomDiagnostic('signaling', 'database_failure')
       return jsonNoStore(
         { error: 'The camera connection could not be started.' },
         { status: 503 }
@@ -346,7 +321,7 @@ export async function POST(request: Request, context: RouteContext) {
       typeof row?.client_lease_expires_at !== 'string' ||
       !isCaptureSessionPosition(row?.participant_position)
     ) {
-      console.error('[WebRTC Signaling] Invalid lease claim response')
+      logRoomDiagnostic('signaling', 'invalid_database_result')
       return jsonNoStore(
         { error: 'The camera connection could not be started.' },
         { status: 503 }
@@ -374,7 +349,7 @@ export async function POST(request: Request, context: RouteContext) {
       p_generation: generation,
     })
     if (error && !error.message?.includes('room_access_denied')) {
-      console.error('[WebRTC Signaling] Lease release failed:', error)
+      logRoomDiagnostic('signaling', 'database_failure')
     }
     return new NextResponse(null, { status: 204, headers: noStoreHeaders })
   }
@@ -393,7 +368,7 @@ export async function POST(request: Request, context: RouteContext) {
       if (error.message?.includes('webrtc_client_lease_lost')) {
         return leaseLostResponse()
       }
-      console.error('[WebRTC Signaling] Heartbeat failed:', error)
+      logRoomDiagnostic('signaling', 'database_failure')
       return jsonNoStore(
         { error: 'The camera connection could not be renewed.' },
         { status: 503 }
@@ -432,7 +407,7 @@ export async function POST(request: Request, context: RouteContext) {
       if (error.message?.includes('webrtc_client_lease_lost')) {
         return leaseLostResponse()
       }
-      console.error('[WebRTC Signaling] Acknowledgement failed:', error)
+      logRoomDiagnostic('signaling', 'database_failure')
       return jsonNoStore(
         { error: 'The camera connection could not be synchronized.' },
         { status: 503 }
@@ -501,7 +476,7 @@ export async function POST(request: Request, context: RouteContext) {
       )
     }
 
-    console.error('[WebRTC Signaling] Enqueue failed:', error)
+    logRoomDiagnostic('signaling', 'database_failure')
     return jsonNoStore(
       { error: 'The camera connection could not be synchronized.' },
       { status: 503 }
@@ -517,7 +492,7 @@ export async function POST(request: Request, context: RouteContext) {
     typeof row?.message_expires_at !== 'string' ||
     typeof row?.was_deduplicated !== 'boolean'
   ) {
-    console.error('[WebRTC Signaling] Invalid enqueue response')
+    logRoomDiagnostic('signaling', 'invalid_database_result')
     return jsonNoStore(
       { error: 'The camera connection could not be synchronized.' },
       { status: 503 }
@@ -534,9 +509,9 @@ export async function POST(request: Request, context: RouteContext) {
       payload: { revision },
     })
     await supabase.removeChannel(channel)
-  } catch (broadcastError) {
+  } catch {
     // Protected polling recovers missed notifications.
-    console.error('[WebRTC Signaling] Revision broadcast failed:', broadcastError)
+    logRoomDiagnostic('signaling', 'broadcast_failure')
   }
 
   return jsonNoStore(

@@ -3,14 +3,15 @@ import { cookies } from 'next/headers'
 import { NextResponse } from 'next/server'
 import { CaptureGalleryRequestError, type CaptureGalleryFailure } from '@/lib/capture-gallery'
 import { authorizeRoomCapability } from '@/lib/room-validation'
+import {
+  logRoomDiagnostic,
+  readRoomMutationJson,
+  ROOM_PRIVATE_RESPONSE_HEADERS,
+  ROOM_REQUEST_BYTE_LIMITS,
+  RoomRequestError,
+} from '@/lib/room-request-security'
 
-const MAX_GALLERY_REQUEST_BYTES = 16 * 1024
-export const GALLERY_NO_STORE_HEADERS = {
-  'Cache-Control': 'private, no-store, max-age=0',
-  Vary: 'Cookie',
-  'Referrer-Policy': 'no-referrer',
-  'X-Content-Type-Options': 'nosniff',
-}
+export const GALLERY_NO_STORE_HEADERS = ROOM_PRIVATE_RESPONSE_HEADERS
 
 export function galleryJson(body: unknown, status = 200) {
   return NextResponse.json(body, { status, headers: GALLERY_NO_STORE_HEADERS })
@@ -21,7 +22,7 @@ export function galleryFailure(error: unknown): { failure: CaptureGalleryFailure
     return { failure: { error: error.message, code: error.code }, status: error.status }
   }
   // Do not log credentials, image refs, object paths, URLs, or provider errors.
-  console.error('[Capture Gallery] Request failed unexpectedly')
+  logRoomDiagnostic('gallery', 'unexpected_failure')
   return {
     failure: { error: 'Your photos could not be loaded. Please try again.', code: 'gallery_load_failed' },
     status: 503,
@@ -43,39 +44,19 @@ export async function authorizeGalleryRequest(code: string) {
 }
 
 export async function readGalleryJson(request: Request): Promise<unknown> {
-  if (request.headers.get('content-type')?.split(';')[0].trim().toLowerCase() !== 'application/json') {
-    throw new CaptureGalleryRequestError('Content-Type must be application/json.', 415, 'json_required')
-  }
-  if (Number(request.headers.get('content-length')) > MAX_GALLERY_REQUEST_BYTES) {
-    throw new CaptureGalleryRequestError('The preview request is too large.', 413, 'payload_too_large')
-  }
-  if (!request.body) throw new CaptureGalleryRequestError('Invalid preview request.', 400, 'invalid_request')
-  const reader = request.body.getReader()
-  const chunks: Uint8Array[] = []
-  let size = 0
   try {
-    while (true) {
-      const { value, done } = await reader.read()
-      if (done) break
-      size += value.byteLength
-      if (size > MAX_GALLERY_REQUEST_BYTES) {
-        await reader.cancel()
-        throw new CaptureGalleryRequestError('The preview request is too large.', 413, 'payload_too_large')
-      }
-      chunks.push(value)
+    return await readRoomMutationJson(request, ROOM_REQUEST_BYTE_LIMITS.galleryPreviews, ['sessionId', 'photoRefs'])
+  } catch (error) {
+    if (error instanceof RoomRequestError) {
+      const message = error.code === 'payload_too_large'
+        ? 'The preview request is too large.'
+        : error.code === 'json_required'
+          ? 'Content-Type must be application/json.'
+          : error.code === 'origin_not_allowed'
+            ? 'Request origin is not allowed.'
+            : 'Invalid preview request.'
+      throw new CaptureGalleryRequestError(message, error.status, error.code)
     }
-  } finally {
-    reader.releaseLock()
-  }
-  const bytes = new Uint8Array(size)
-  let offset = 0
-  for (const chunk of chunks) {
-    bytes.set(chunk, offset)
-    offset += chunk.byteLength
-  }
-  try {
-    return JSON.parse(new TextDecoder().decode(bytes)) as unknown
-  } catch {
     throw new CaptureGalleryRequestError('Invalid preview request.', 400, 'invalid_request')
   }
 }

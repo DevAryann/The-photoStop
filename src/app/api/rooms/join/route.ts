@@ -1,8 +1,16 @@
-import { NextResponse } from 'next/server'
 import { cookies } from 'next/headers'
 import { createAdminClient } from '@/lib/supabase/admin'
 import { generateCapability, hashCapability } from '@/lib/capability'
-import { isValidRoomCodeFormat } from '@/lib/room-code'
+import { normalizeRoomCodeInput } from '@/lib/room-code'
+import { canResumeRoomMembership, hasJoinedRoomResult, RoomAdmissionError } from '@/lib/room-admission'
+import {
+  logRoomDiagnostic,
+  readRoomMutationJson,
+  ROOM_REQUEST_BYTE_LIMITS,
+  RoomRequestError,
+  roomJsonNoStore,
+  roomRequestErrorResponse,
+} from '@/lib/room-request-security'
 
 /**
  * POST /api/rooms/join - Join an existing room
@@ -11,7 +19,7 @@ import { isValidRoomCodeFormat } from '@/lib/room-code'
  *
  * Flow:
  * 1. Validate room code format (client provides discovery information only)
- * 2. Generate NEW cryptographically secure capability token (256-bit)
+ * 2. Resume existing same-room membership, or generate a NEW capability (256-bit)
  * 3. Hash capability with SHA-256
  * 4. Call join_room() PostgreSQL function (atomic validation + insertion)
  * 5. ONLY after successful join, set NEW capability as HttpOnly cookie
@@ -24,20 +32,19 @@ import { isValidRoomCodeFormat } from '@/lib/room-code'
  * - Only capability hash stored in database (not plaintext)
  * - Raw capability sent only via HttpOnly, Secure, SameSite=Lax cookie
  * - Generic error messages (do not expose internal state)
- * - Replaces existing session_capability cookie after successful join
+ * - Replaces session_capability only after a successful NEW join, never resume
  *
  * @returns { success: true } on successful join
  * @returns { error: string } on failure (generic message)
  */
 export async function POST(request: Request) {
   try {
-    // Parse request body
-    const body = await request.json()
+    const body = await readRoomMutationJson(request, ROOM_REQUEST_BYTE_LIMITS.join, ['roomCode'])
     const { roomCode } = body
 
     // Validate room code presence
     if (!roomCode || typeof roomCode !== 'string') {
-      return NextResponse.json(
+      return roomJsonNoStore(
         { error: 'Room code is required' },
         { status: 400 }
       )
@@ -45,13 +52,23 @@ export async function POST(request: Request) {
 
     // Validate room code format (WORD-## pattern, case-insensitive)
     // Expected format: word (variable length), hyphen, 2-digit number (10-99)
-    const normalizedRoomCode = roomCode.trim().toUpperCase()
+    const normalizedRoomCode = normalizeRoomCodeInput(roomCode)
 
-    if (!isValidRoomCodeFormat(normalizedRoomCode)) {
-      return NextResponse.json(
+    if (!normalizedRoomCode) {
+      return roomJsonNoStore(
         { error: 'Invalid room code format' },
         { status: 400 }
       )
+    }
+
+    const cookieStore = await cookies()
+    const supabase = createAdminClient()
+    if (await canResumeRoomMembership(
+      supabase,
+      normalizedRoomCode,
+      cookieStore.get('session_capability')?.value
+    )) {
+      return roomJsonNoStore({ success: true, roomCode: normalizedRoomCode })
     }
 
     // Generate NEW cryptographically secure capability token (256-bit entropy)
@@ -65,8 +82,6 @@ export async function POST(request: Request) {
     // 1. Validate room exists and is available (not full, not expired)
     // 2. Atomically insert second participant record with hashed capability
     // Uses admin client (service role) which bypasses RLS
-    const supabase = createAdminClient()
-
     const { data, error } = await supabase.rpc('join_room', {
       p_room_code: normalizedRoomCode,
       p_capability_hash: capabilityHash,
@@ -77,26 +92,24 @@ export async function POST(request: Request) {
       // full, expired, or no longer waiting
       // Check for this specific exception
       if (error.message?.includes('room_not_joinable')) {
-        // Log for debugging but return generic message to client
-        console.error('[Join Room] Room not joinable:', normalizedRoomCode)
-        return NextResponse.json(
+        return roomJsonNoStore(
           { error: 'Room not available' },
           { status: 404 }
         )
       }
 
       // Unexpected database error
-      console.error('[Join Room] Unexpected database error:', error)
-      return NextResponse.json(
+      logRoomDiagnostic('join', 'database_failure')
+      return roomJsonNoStore(
         { error: 'Unable to join room' },
         { status: 500 }
       )
     }
 
     // Verify we received data from the function
-    if (!data) {
-      console.error('[Join Room] No data returned from join_room()')
-      return NextResponse.json(
+    if (!hasJoinedRoomResult(data, normalizedRoomCode)) {
+      logRoomDiagnostic('join', 'invalid_database_result')
+      return roomJsonNoStore(
         { error: 'Unable to join room' },
         { status: 500 }
       )
@@ -118,15 +131,14 @@ export async function POST(request: Request) {
 
       // Clean up channel after sending
       await supabase.removeChannel(channel)
-    } catch (broadcastError) {
+    } catch {
       // Non-critical: broadcast failure doesn't prevent join success
       // First participant can refresh or will see update on next action
-      console.error('[Join Room] Broadcast failed:', broadcastError)
+      logRoomDiagnostic('join', 'broadcast_failure')
     }
 
     // Set NEW capability as HttpOnly cookie (replaces any existing capability)
     // Never expose capability in response JSON
-    const cookieStore = await cookies()
     cookieStore.set('session_capability', capability, {
       httpOnly: true, // JavaScript cannot access (XSS protection)
       secure: process.env.NODE_ENV === 'production', // HTTPS only in production
@@ -137,16 +149,16 @@ export async function POST(request: Request) {
 
     // Return success
     // Client will navigate to /room/[code]
-    return NextResponse.json(
+    return roomJsonNoStore(
       { success: true, roomCode: normalizedRoomCode },
       { status: 200 }
     )
   } catch (error) {
-    // Unexpected error - log server-side, return generic error to client
-    console.error('[Join Room] Unexpected error:', error)
-    return NextResponse.json(
+    if (error instanceof RoomRequestError) return roomRequestErrorResponse(error)
+    logRoomDiagnostic('join', 'unexpected_failure')
+    return roomJsonNoStore(
       { error: 'Unable to join room' },
-      { status: 500 }
+      { status: error instanceof RoomAdmissionError && error.category === 'resume_unavailable' ? 503 : 500 }
     )
   }
 }

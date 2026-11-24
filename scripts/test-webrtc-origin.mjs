@@ -45,10 +45,19 @@ const tunnelHost = 'random-quick-tunnel.trycloudflare.com'
 const tunnelOrigin = `https://${tunnelHost}`
 const uuid = 'aabbccdd-1234-4234-8234-aabbccddeeff'
 const claim = { action: 'claim', clientId: uuid, force: false }
+function requestSecurity(nodeEnv, globals = {}) {
+  const env = nodeEnv ? { NODE_ENV: nodeEnv } : {}
+  return loadSource('../src/lib/room-request-security.ts', {
+    env,
+    mocks: {
+      'server-only': {}, 'next/server': { NextResponse: Response },
+      '@/lib/webrtc-origin': loadSource('../src/lib/webrtc-origin.ts', { env }),
+    },
+    globals,
+  })
+}
 function originPolicy(nodeEnv) {
-  return loadSource('../src/lib/webrtc-origin.ts', {
-    env: nodeEnv ? { NODE_ENV: nodeEnv } : {},
-  }).hasValidWebRtcOrigin
+  return requestSecurity(nodeEnv).hasValidRoomMutationOrigin
 }
 function makeRequest(origin = tunnelOrigin, {
   url = 'https://localhost:3000/api/rooms/MOON-47/webrtc/signaling',
@@ -72,11 +81,11 @@ function makeRequest(origin = tunnelOrigin, {
 }
 
 const devOrigin = originPolicy('development')
-await check('Exact same-origin and missing-Origin behavior is preserved in every environment', () => {
+await check('Browser mutations require explicit same-origin in every environment', () => {
   for (const env of ['development', 'production', 'test', undefined]) {
     const valid = originPolicy(env)
     assert.equal(valid(makeRequest('https://localhost:3000')), true)
-    assert.equal(valid(makeRequest(null)), true)
+    assert.equal(valid(makeRequest(null)), false)
     assert.equal(valid(makeRequest('https://foreign.example')), false)
     assert.equal(valid(makeRequest('null')), false)
     assert.equal(valid(makeRequest('')), false)
@@ -170,6 +179,7 @@ const testCapability = 'c'.repeat(43)
 function loadRoute({ env = 'development', capability = null, authorized = true, rpcError = null } = {}) {
   const calls = { cookie: 0, auth: [], rpc: [], member: 0 }
   const logs = []
+  const logger = { warn: (...args) => logs.push(args), error: assert.fail }
   const route = loadSource('../src/app/api/rooms/[code]/webrtc/signaling/route.ts', {
     env: { NODE_ENV: env },
     mocks: {
@@ -194,11 +204,11 @@ function loadRoute({ env = 'development', capability = null, authorized = true, 
             participant_position: 'A' }],
         }
       } }) },
-      '@/lib/webrtc-origin': { hasValidWebRtcOrigin: originPolicy(env) },
+      '@/lib/room-request-security': requestSecurity(env, { console: logger }),
       '@/lib/webrtc-server': { getActiveWebRtcMember: async () => { calls.member += 1; return null } },
       '@/lib/webrtc-signaling': signaling,
     },
-    globals: { console: { warn: (...args) => logs.push(args), error: assert.fail } },
+    globals: { console: logger },
   })
   return { route, calls, logs }
 }
@@ -213,9 +223,8 @@ await check('Rejected signaling POST returns exact 403/code before cookies, auth
   assert.equal(response.headers.get('access-control-allow-origin'), null)
   assert.ok(response.headers.get('cache-control').includes('no-store'))
   assert.equal(logs.length, 1)
-  assert.equal(logs[0][1].requestOrigin, 'https://localhost:3000')
-  assert.equal(logs[0][1].host, tunnelHost)
-  assert.equal(logs[0][1].forwardedHost, tunnelHost)
+  assert.deepEqual(JSON.parse(JSON.stringify(logs[0][1])), { endpoint: 'signaling', category: 'origin_rejected' })
+  assert.equal(JSON.stringify(logs).includes(tunnelHost), false)
   assert.equal(JSON.stringify(logs).includes(testCapability), false)
   const production = loadRoute({ env: 'production' })
   assert.equal((await production.route.POST(makeRequest(), context)).status, 403)
@@ -233,7 +242,8 @@ await check('Accepted tunnel origins do not bypass missing/invalid capability or
   assert.equal(invalid.calls.rpc.length, 0)
   const unauthorizedMember = loadRoute({ capability: testCapability })
   assert.equal((await unauthorizedMember.route.POST(makeRequest(tunnelOrigin, {
-    body: { action: 'signal', clientId: uuid, generation: 1 },
+    body: { action: 'signal', clientId: uuid, generation: 1, sequence: 1,
+      negotiationId: uuid, type: 'offer', payload: { sdp: 'v=0\r\n' } },
   }), context)).status, 409)
   assert.equal(unauthorizedMember.calls.member, 1)
   assert.equal(unauthorizedMember.calls.rpc.length, 0)

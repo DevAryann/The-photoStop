@@ -44,6 +44,9 @@ const gallery = loadSource('src/lib/capture-gallery.ts', { mocks: {
 } })
 const client = loadSource('src/lib/capture-gallery-client.ts', { mocks: { '@/lib/capture-gallery': gallery } })
 const origin = loadSource('src/lib/webrtc-origin.ts')
+const requestSecurity = loadSource('src/lib/room-request-security.ts', { mocks: {
+  'server-only': {}, 'next/server': { NextResponse: Response }, '@/lib/webrtc-origin': origin,
+} })
 const testCapability = 'A'.repeat(43)
 const otherCapability = 'B'.repeat(43)
 const fixture = captureGalleryFixture()
@@ -304,6 +307,7 @@ function protectedRoutes(config = {}) {
   const validation = loadSource('src/lib/room-validation.ts', { mocks: {
     '@/lib/supabase/admin': { createAdminClient: () => mock.db }, '@/lib/capability': capability,
     '@/lib/room-code': roomCode, '@/lib/room-presence': presence, '@/lib/photo-strip-finalization': finalization,
+    '@/lib/room-request-security': requestSecurity,
   }, globals: { Date: FixedDate } })
   const api = loadSource('src/lib/capture-gallery-api.ts', { mocks: {
     'server-only': {}, 'next/headers': { cookies: async () => ({ get: (name) => {
@@ -313,13 +317,14 @@ function protectedRoutes(config = {}) {
     } }) },
     'next/server': { NextResponse: { json: (body, init) => Response.json(body, init) } },
     '@/lib/capture-gallery': gallery, '@/lib/room-validation': validation,
+    '@/lib/room-request-security': requestSecurity,
   } })
   const server = loadServer(mock.db)
   const common = { '@/lib/capture-gallery-api': api, '@/lib/capture-gallery': gallery, '@/lib/capture-gallery-server': server }
   return {
     ...mock, validation, api,
     metadata: loadSource('src/app/api/rooms/[code]/capture-session/gallery/route.ts', { mocks: { ...common, '@/lib/webrtc-signaling': signaling } }),
-    previews: loadSource('src/app/api/rooms/[code]/capture-session/gallery/previews/route.ts', { mocks: { ...common, '@/lib/webrtc-origin': origin } }),
+    previews: loadSource('src/app/api/rooms/[code]/capture-session/gallery/previews/route.ts', { mocks: common }),
   }
 }
 const context = { params: Promise.resolve({ code: 'MOON-47' }) }

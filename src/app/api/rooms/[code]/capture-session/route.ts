@@ -12,14 +12,22 @@ import {
 import { isValidRoomCodeFormat } from '@/lib/room-code'
 import { authorizeRoomCapability } from '@/lib/room-validation'
 import { createAdminClient } from '@/lib/supabase/admin'
-import { hasValidWebRtcOrigin } from '@/lib/webrtc-origin'
+import {
+  logRoomDiagnostic,
+  readRoomMutationJson,
+  requireEmptyRoomMutation,
+  ROOM_PRIVATE_RESPONSE_HEADERS,
+  ROOM_REQUEST_BYTE_LIMITS,
+  roomRequestErrorResponse,
+  runRoomMutationSafely,
+} from '@/lib/room-request-security'
 import { isPositiveSignalNumber, isUuid } from '@/lib/webrtc-signaling'
 
 interface RouteContext {
   params: Promise<{ code: string }>
 }
 
-const noStoreHeaders = { 'Cache-Control': 'no-store' }
+const noStoreHeaders = ROOM_PRIVATE_RESPONSE_HEADERS
 
 function jsonNoStore(body: unknown, init?: { status?: number }) {
   return NextResponse.json(body, { ...init, headers: noStoreHeaders })
@@ -49,7 +57,7 @@ async function serializeCaptureSession(
 
   const { data: momentRows, error: momentError } = await loadMomentRows(sessionId)
   if (momentError) {
-    console.error('[Capture Session] Moment lookup failed:', momentError)
+    logRoomDiagnostic('capture_session', 'database_failure')
     return null
   }
 
@@ -129,7 +137,7 @@ export async function GET(request: Request, context: RouteContext) {
     .maybeSingle()
 
   if (sessionError) {
-    console.error('[Capture Session] Session lookup failed:', sessionError)
+    logRoomDiagnostic('capture_session', 'database_failure')
     return jsonNoStore(
       { error: 'The capture session could not be loaded' },
       { status: 503 }
@@ -148,10 +156,7 @@ export async function GET(request: Request, context: RouteContext) {
     .maybeSingle()
 
   if (memberError || !member) {
-    console.error(
-      '[Capture Session] Authorized member lookup failed:',
-      memberError ?? 'member missing'
-    )
+    logRoomDiagnostic('capture_session', 'database_failure')
     return jsonNoStore(
       { error: 'The capture session could not be loaded' },
       { status: 503 }
@@ -171,7 +176,7 @@ export async function GET(request: Request, context: RouteContext) {
   )
 
   if (!session) {
-    console.error('[Capture Session] Invalid authoritative session shape')
+    logRoomDiagnostic('capture_session', 'invalid_database_result')
     return jsonNoStore(
       { error: 'The capture session could not be loaded' },
       { status: 503 }
@@ -194,7 +199,16 @@ export async function GET(request: Request, context: RouteContext) {
 }
 
 /** Atomically create, or idempotently obtain, the room capture session. */
-export async function POST(_request: Request, context: RouteContext) {
+export async function POST(request: Request, context: RouteContext) {
+  return runRoomMutationSafely('capture_session', () => startCaptureSession(request, context))
+}
+
+async function startCaptureSession(request: Request, context: RouteContext) {
+  try {
+    await requireEmptyRoomMutation(request)
+  } catch (error) {
+    return roomRequestErrorResponse(error)
+  }
   const { code } = await context.params
   const cookieStore = await cookies()
   const capability = cookieStore.get('session_capability')?.value
@@ -238,7 +252,7 @@ export async function POST(_request: Request, context: RouteContext) {
       )
     }
 
-    console.error('[Capture Session] Creation failed:', error)
+    logRoomDiagnostic('capture_session', 'database_failure')
     return jsonNoStore(
       { error: 'The capture session could not be started' },
       { status: 503 }
@@ -261,9 +275,7 @@ export async function POST(_request: Request, context: RouteContext) {
     : null
 
   if (!session || typeof result?.was_created !== 'boolean') {
-    console.error(
-      '[Capture Session] Invalid response from get_or_create_room_capture_session()'
-    )
+    logRoomDiagnostic('capture_session', 'invalid_database_result')
     return jsonNoStore(
       { error: 'The capture session could not be started' },
       { status: 503 }
@@ -278,18 +290,18 @@ export async function POST(_request: Request, context: RouteContext) {
 
 /** Mutate readiness or recover an expired attempt using the active tab lease. */
 export async function PATCH(request: Request, context: RouteContext) {
+  return runRoomMutationSafely('capture_session', () => mutateCaptureSession(request, context))
+}
+
+async function mutateCaptureSession(request: Request, context: RouteContext) {
+  let body: Record<string, unknown>
+  try {
+    body = await readRoomMutationJson(request, ROOM_REQUEST_BYTE_LIMITS.readiness, ['action', 'clientId', 'generation'])
+  } catch (error) {
+    return roomRequestErrorResponse(error)
+  }
+
   const { code } = await context.params
-  if (!hasValidWebRtcOrigin(request)) {
-    return jsonNoStore(
-      { error: 'Request origin is not allowed', code: 'origin_not_allowed' },
-      { status: 403 }
-    )
-  }
-
-  if (!request.headers.get('content-type')?.toLowerCase().startsWith('application/json')) {
-    return jsonNoStore({ error: 'JSON is required' }, { status: 415 })
-  }
-
   const cookieStore = await cookies()
   const capability = cookieStore.get('session_capability')?.value
   const access = capability
@@ -297,17 +309,6 @@ export async function PATCH(request: Request, context: RouteContext) {
     : null
   if (!access || !capability || access.roomState !== 'active' || access.finalization) {
     return jsonNoStore({ error: 'Room access is unavailable' }, { status: 401 })
-  }
-
-  let body: {
-    action?: unknown
-    clientId?: unknown
-    generation?: unknown
-  }
-  try {
-    body = await request.json()
-  } catch {
-    return jsonNoStore({ error: 'Invalid capture request' }, { status: 400 })
   }
 
   if (
@@ -355,7 +356,7 @@ export async function PATCH(request: Request, context: RouteContext) {
         { status: 409 }
       )
     }
-    console.error('[Synchronized Capture] Mutation failed:', error)
+    logRoomDiagnostic('capture_session', 'database_failure')
     return jsonNoStore(
       { error: 'The capture session could not be updated' },
       { status: 503 }
@@ -376,8 +377,8 @@ export async function PATCH(request: Request, context: RouteContext) {
 
   try {
     await broadcastCaptureState(code, capture)
-  } catch (broadcastError) {
-    console.error('[Synchronized Capture] Invalidation broadcast failed:', broadcastError)
+  } catch {
+    logRoomDiagnostic('capture_session', 'broadcast_failure')
   }
 
   return jsonNoStore({ capture })

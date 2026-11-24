@@ -9,7 +9,15 @@ import { readJpegDimensions } from '@/lib/jpeg'
 import { authorizeRoomCapability } from '@/lib/room-validation'
 import { MAX_SHARED_PHOTO_BYTES, SHARED_PHOTO_BUCKET } from '@/lib/shared-photos'
 import { createAdminClient } from '@/lib/supabase/admin'
-import { hasValidWebRtcOrigin } from '@/lib/webrtc-origin'
+import {
+  hasOnlyRoomRequestFields,
+  logRoomDiagnostic,
+  readRoomMutationJson,
+  ROOM_PRIVATE_RESPONSE_HEADERS,
+  ROOM_REQUEST_BYTE_LIMITS,
+  roomRequestErrorResponse,
+  runRoomMutationSafely,
+} from '@/lib/room-request-security'
 import { getActiveWebRtcMember } from '@/lib/webrtc-server'
 import { isPositiveSignalNumber, isUuid } from '@/lib/webrtc-signaling'
 
@@ -17,7 +25,11 @@ interface RouteContext {
   params: Promise<{ code: string }>
 }
 
-const noStoreHeaders = { 'Cache-Control': 'no-store, private' }
+const noStoreHeaders = ROOM_PRIVATE_RESPONSE_HEADERS
+const IMAGE_TIMING_FIELDS = [
+  'scheduledDeltaMs', 'monotonicLatenessMs', 'clockOffsetMs', 'clockRoundTripMs',
+  'captureDurationMs', 'jpegEncodingMs', 'recovery', 'uploadCompletedAt',
+] as const
 
 function jsonNoStore(body: unknown, init?: { status?: number }) {
   return NextResponse.json(body, { ...init, headers: noStoreHeaders })
@@ -53,17 +65,11 @@ function parseBaseBody(value: unknown) {
   }
 }
 
-async function readJson(request: Request) {
-  if (!hasValidWebRtcOrigin(request)) {
-    return { error: jsonNoStore({ error: 'Request origin is not allowed' }, { status: 403 }) }
-  }
-  if (!request.headers.get('content-type')?.toLowerCase().startsWith('application/json')) {
-    return { error: jsonNoStore({ error: 'JSON is required' }, { status: 415 }) }
-  }
+async function readJson(request: Request, allowedFields: readonly string[]) {
   try {
-    return { body: await request.json() as unknown }
-  } catch {
-    return { error: jsonNoStore({ error: 'Invalid image request' }, { status: 400 }) }
+    return { body: await readRoomMutationJson(request, ROOM_REQUEST_BYTE_LIMITS.captureImage, allowedFields) }
+  } catch (error) {
+    return { error: roomRequestErrorResponse(error) }
   }
 }
 
@@ -100,8 +106,12 @@ async function findOwnedImage(
 
 /** Reserve the caller's already-created opaque path and issue one signed token. */
 export async function POST(request: Request, context: RouteContext) {
+  return runRoomMutationSafely('capture_image', () => reserveCaptureImage(request, context))
+}
+
+async function reserveCaptureImage(request: Request, context: RouteContext) {
   const { code } = await context.params
-  const parsedRequest = await readJson(request)
+  const parsedRequest = await readJson(request, ['attemptId', 'clientId', 'generation', 'size', 'mimeType'])
   if (parsedRequest.error) return parsedRequest.error
   const base = parseBaseBody(parsedRequest.body)
   const description = parsedRequest.body as { size?: unknown; mimeType?: unknown }
@@ -149,7 +159,7 @@ export async function POST(request: Request, context: RouteContext) {
     .from(SHARED_PHOTO_BUCKET)
     .createSignedUploadUrl(image.storage_path, { upsert: false })
   if (error || !data?.token) {
-    console.error('[Synchronized Capture] Signed upload creation failed:', error)
+    logRoomDiagnostic('capture_image', 'storage_failure')
     return jsonNoStore({ error: 'Photo upload could not start' }, { status: 503 })
   }
 
@@ -167,9 +177,13 @@ export async function POST(request: Request, context: RouteContext) {
 
 /** Verify actual private object bytes and atomically advance the paired attempt. */
 export async function PATCH(request: Request, context: RouteContext) {
+  return runRoomMutationSafely('capture_image', () => verifyCaptureImage(request, context))
+}
+
+async function verifyCaptureImage(request: Request, context: RouteContext) {
   const requestStartedAt = new Date().toISOString()
   const { code } = await context.params
-  const parsedRequest = await readJson(request)
+  const parsedRequest = await readJson(request, ['attemptId', 'clientId', 'generation', 'capturedAt', 'timing'])
   if (parsedRequest.error) return parsedRequest.error
   const base = parseBaseBody(parsedRequest.body)
   const details = parsedRequest.body as {
@@ -178,7 +192,10 @@ export async function PATCH(request: Request, context: RouteContext) {
   }
   const capturedAt =
     typeof details.capturedAt === 'string' ? Date.parse(details.capturedAt) : Number.NaN
-  if (!base || !Number.isFinite(capturedAt)) {
+  if (
+    !base || !Number.isFinite(capturedAt) ||
+    (details.timing !== undefined && !hasOnlyRoomRequestFields(details.timing, IMAGE_TIMING_FIELDS))
+  ) {
     return jsonNoStore({ error: 'Invalid image verification' }, { status: 400 })
   }
 
@@ -285,7 +302,7 @@ export async function PATCH(request: Request, context: RouteContext) {
     databaseCompletedAt = new Date().toISOString()
     completionResult = typeof completedState === 'string' ? completedState : null
     if (completeError) {
-      console.error('[Synchronized Capture] Completion failed:', completeError)
+      logRoomDiagnostic('capture_image', 'database_failure')
       return jsonNoStore(
         { error: 'Photo stored, but verification could not finish. Retry verification.' },
         { status: 503 }
@@ -336,18 +353,12 @@ export async function PATCH(request: Request, context: RouteContext) {
     stateLoadMs: Math.round(stateLoadMs * 100) / 100,
     secondUploadToNextScheduleMs,
   }
-  console.info('[Capture Performance]', {
-    attemptId: base.attemptId,
-    event: 'server_verification',
-    ...serverPerformance,
-    completionResult,
-    nextAttemptId: nextAttempt?.attemptId ?? null,
-  })
+  logRoomDiagnostic('capture_image', 'verification_completed', 'info')
 
   try {
     await broadcastCaptureState(code, capture)
-  } catch (broadcastError) {
-    console.error('[Synchronized Capture] Invalidation broadcast failed:', broadcastError)
+  } catch {
+    logRoomDiagnostic('capture_image', 'broadcast_failure')
   }
 
   return NextResponse.json(

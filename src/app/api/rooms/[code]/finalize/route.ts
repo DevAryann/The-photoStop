@@ -1,5 +1,4 @@
 import { cookies } from 'next/headers'
-import { NextResponse } from 'next/server'
 import { hashCapability, isValidCapabilityFormat } from '@/lib/capability'
 import {
   isPhotoStripRenderConfig,
@@ -9,19 +8,32 @@ import {
 import { isValidRoomCodeFormat } from '@/lib/room-code'
 import { isPhotoSetId } from '@/lib/shared-photos'
 import { createAdminClient } from '@/lib/supabase/admin'
+import {
+  hasOnlyRoomRequestFields,
+  logRoomDiagnostic,
+  readRoomMutationJson,
+  ROOM_REQUEST_BYTE_LIMITS,
+  roomJsonNoStore as jsonNoStore,
+  roomRequestErrorResponse,
+  runRoomMutationSafely,
+} from '@/lib/room-request-security'
 
 interface RouteContext {
   params: Promise<{ code: string }>
 }
 
-const noStoreHeaders = { 'Cache-Control': 'no-store' }
-
-function jsonNoStore(body: unknown, init?: { status?: number }) {
-  return NextResponse.json(body, { ...init, headers: noStoreHeaders })
-}
-
 /** Atomically host-authorize and pin one ready shared set as the final strip. */
 export async function POST(request: Request, context: RouteContext) {
+  return runRoomMutationSafely('finalize', () => finalizePhotoStrip(request, context))
+}
+
+async function finalizePhotoStrip(request: Request, context: RouteContext) {
+  let body: Record<string, unknown>
+  try {
+    body = await readRoomMutationJson(request, ROOM_REQUEST_BYTE_LIMITS.finalize, ['photoSetId', 'renderConfig'])
+  } catch (error) {
+    return roomRequestErrorResponse(error)
+  }
   const { code } = await context.params
   const cookieStore = await cookies()
   const capability = cookieStore.get('session_capability')?.value
@@ -34,14 +46,12 @@ export async function POST(request: Request, context: RouteContext) {
     return jsonNoStore({ error: 'Room access is unavailable' }, { status: 401 })
   }
 
-  let body: { photoSetId?: unknown; renderConfig?: unknown }
-  try {
-    body = await request.json()
-  } catch {
-    return jsonNoStore({ error: 'Invalid finalization request' }, { status: 400 })
-  }
-
-  if (!isPhotoSetId(body.photoSetId) || !isPhotoStripRenderConfig(body.renderConfig)) {
+  if (
+    !isPhotoSetId(body.photoSetId) ||
+    !isPhotoStripRenderConfig(body.renderConfig) ||
+    !hasOnlyRoomRequestFields(body.renderConfig, ['backgroundColor', 'stripStyle', 'photoFilter', 'stickers', 'caption']) ||
+    !body.renderConfig.stickers.every((sticker) => hasOnlyRoomRequestFields(sticker, ['id', 'emoji', 'slot']))
+  ) {
     return jsonNoStore(
       { error: 'Choose a valid shared photo strip before finalizing.' },
       { status: 400 }
@@ -91,7 +101,7 @@ export async function POST(request: Request, context: RouteContext) {
       )
     }
 
-    console.error('[Finalize Strip] Database operation failed:', error)
+    logRoomDiagnostic('finalize', 'database_failure')
     return jsonNoStore(
       { error: 'The strip could not be finalized. Please try again.' },
       { status: 503 }
@@ -108,7 +118,7 @@ export async function POST(request: Request, context: RouteContext) {
     : null
 
   if (!isRoomFinalization(finalization)) {
-    console.error('[Finalize Strip] Invalid response from finalize_photo_strip()')
+    logRoomDiagnostic('finalize', 'invalid_database_result')
     return jsonNoStore(
       { error: 'The strip was finalized, but its result could not be loaded. Refresh the room.' },
       { status: 503 }
@@ -125,8 +135,8 @@ export async function POST(request: Request, context: RouteContext) {
       payload: { photoSetId: finalization.photoSetId },
     })
     await supabase.removeChannel(channel)
-  } catch (broadcastError) {
-    console.error('[Finalize Strip] Broadcast failed:', broadcastError)
+  } catch {
+    logRoomDiagnostic('finalize', 'broadcast_failure')
   }
 
   return jsonNoStore({ finalization })

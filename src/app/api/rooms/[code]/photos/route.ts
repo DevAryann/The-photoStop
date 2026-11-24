@@ -1,5 +1,4 @@
 import { cookies } from 'next/headers'
-import { NextResponse } from 'next/server'
 import { authorizeRoomCapability } from '@/lib/room-validation'
 import {
   getSharedPhotoPaths,
@@ -10,6 +9,15 @@ import {
   SHARED_PHOTO_SIGNED_URL_TTL_SECONDS,
 } from '@/lib/shared-photos'
 import { createAdminClient } from '@/lib/supabase/admin'
+import {
+  hasOnlyRoomRequestFields,
+  logRoomDiagnostic,
+  readRoomMutationJson,
+  ROOM_REQUEST_BYTE_LIMITS,
+  roomJsonNoStore as jsonNoStore,
+  roomRequestErrorResponse,
+  runRoomMutationSafely,
+} from '@/lib/room-request-security'
 
 interface RouteContext {
   params: Promise<{ code: string }>
@@ -20,15 +28,6 @@ interface UploadFileDescription {
   mimeType: string
 }
 
-const noStoreHeaders = { 'Cache-Control': 'no-store' }
-
-function jsonNoStore(body: unknown, init?: { status?: number }) {
-  return NextResponse.json(body, {
-    ...init,
-    headers: noStoreHeaders,
-  })
-}
-
 async function getAuthorizedRequest(code: string) {
   const cookieStore = await cookies()
   const capability = cookieStore.get('session_capability')?.value
@@ -37,7 +36,7 @@ async function getAuthorizedRequest(code: string) {
 }
 
 function isValidUploadDescription(value: unknown): value is UploadFileDescription {
-  if (!value || typeof value !== 'object') return false
+  if (!hasOnlyRoomRequestFields(value, ['size', 'mimeType'])) return false
   const candidate = value as Partial<UploadFileDescription>
   return (
     candidate.mimeType === 'image/jpeg' &&
@@ -89,7 +88,7 @@ async function cleanupOlderPhotoSets(
     .in('id', olderSets.map((photoSet) => photoSet.id))
 
   if (manifestError) {
-    console.error('[Shared Photos] Old manifest cleanup failed:', manifestError)
+    logRoomDiagnostic('photos', 'cleanup_failure')
     return
   }
 
@@ -100,7 +99,7 @@ async function cleanupOlderPhotoSets(
   if (storageError) {
     // The inaccessible objects can be removed by a later storage cleanup job;
     // preserving database consistency is more important than eager deletion.
-    console.error('[Shared Photos] Old object cleanup failed:', storageError)
+    logRoomDiagnostic('photos', 'cleanup_failure')
   }
 }
 
@@ -131,13 +130,13 @@ export async function GET(_request: Request, context: RouteContext) {
   const { data: photoSet, error } = await photoSetQuery.limit(1).maybeSingle()
 
   if (error) {
-    console.error('[Shared Photos] Latest set lookup failed:', error)
+    logRoomDiagnostic('photos', 'database_failure')
     return jsonNoStore({ error: 'Shared photos could not be loaded' }, { status: 503 })
   }
 
   if (!photoSet) {
     if (access.finalization) {
-      console.error('[Shared Photos] Finalized manifest is unavailable:', access.finalization.photoSetId)
+      logRoomDiagnostic('photos', 'invalid_database_result')
       return jsonNoStore(
         { error: 'The finalized strip could not be loaded. Please try again.' },
         { status: 503 }
@@ -159,8 +158,8 @@ export async function GET(_request: Request, context: RouteContext) {
 
       return { url: data.signedUrl }
     })
-  ).catch((signedUrlError: unknown) => {
-    console.error('[Shared Photos] Signed URL creation failed:', signedUrlError)
+  ).catch(() => {
+    logRoomDiagnostic('photos', 'storage_failure')
     return null
   })
 
@@ -182,6 +181,16 @@ export async function GET(_request: Request, context: RouteContext) {
 
 /** Reserve opaque object paths and return narrow signed upload tokens. */
 export async function POST(request: Request, context: RouteContext) {
+  return runRoomMutationSafely('photos', () => reservePhotoSet(request, context))
+}
+
+async function reservePhotoSet(request: Request, context: RouteContext) {
+  let body: Record<string, unknown>
+  try {
+    body = await readRoomMutationJson(request, ROOM_REQUEST_BYTE_LIMITS.classicPhotos, ['publicationId', 'files'])
+  } catch (error) {
+    return roomRequestErrorResponse(error)
+  }
   const { code } = await context.params
   const access = await getAuthorizedRequest(code)
   if (!access) {
@@ -195,13 +204,6 @@ export async function POST(request: Request, context: RouteContext) {
       { error: 'This strip is finalized and can no longer be replaced.' },
       { status: 409 }
     )
-  }
-
-  let body: { publicationId?: unknown; files?: unknown }
-  try {
-    body = await request.json()
-  } catch {
-    return jsonNoStore({ error: 'Invalid upload request' }, { status: 400 })
   }
 
   if (
@@ -223,7 +225,7 @@ export async function POST(request: Request, context: RouteContext) {
     .maybeSingle()
 
   if (existingError) {
-    console.error('[Shared Photos] Idempotency lookup failed:', existingError)
+    logRoomDiagnostic('photos', 'database_failure')
     return jsonNoStore({ error: 'Photo sharing could not start' }, { status: 503 })
   }
 
@@ -257,7 +259,7 @@ export async function POST(request: Request, context: RouteContext) {
           { status: 409 }
         )
       }
-      console.error('[Shared Photos] Reservation failed:', insertError)
+      logRoomDiagnostic('photos', 'database_failure')
       return jsonNoStore({ error: 'Photo sharing could not start' }, { status: 503 })
     }
   }
@@ -268,7 +270,7 @@ export async function POST(request: Request, context: RouteContext) {
     .list(prefix, { limit: SHARED_PHOTO_COUNT + 1 })
 
   if (listError) {
-    console.error('[Shared Photos] Existing upload lookup failed:', listError)
+    logRoomDiagnostic('photos', 'storage_failure')
     return jsonNoStore({ error: 'Photo sharing could not start' }, { status: 503 })
   }
 
@@ -291,8 +293,8 @@ export async function POST(request: Request, context: RouteContext) {
 
       return { path, token: data.token, index }
     })
-  ).catch((signedUploadError: unknown) => {
-    console.error('[Shared Photos] Signed upload creation failed:', signedUploadError)
+  ).catch(() => {
+    logRoomDiagnostic('photos', 'storage_failure')
     return null
   })
 
@@ -305,6 +307,16 @@ export async function POST(request: Request, context: RouteContext) {
 
 /** Verify all four direct uploads, mark the set ready, and broadcast its ID. */
 export async function PATCH(request: Request, context: RouteContext) {
+  return runRoomMutationSafely('photos', () => completePhotoSet(request, context))
+}
+
+async function completePhotoSet(request: Request, context: RouteContext) {
+  let body: Record<string, unknown>
+  try {
+    body = await readRoomMutationJson(request, ROOM_REQUEST_BYTE_LIMITS.classicPhotos, ['publicationId'])
+  } catch (error) {
+    return roomRequestErrorResponse(error)
+  }
   const { code } = await context.params
   const access = await getAuthorizedRequest(code)
   if (!access) {
@@ -318,13 +330,6 @@ export async function PATCH(request: Request, context: RouteContext) {
       { error: 'This strip is finalized and can no longer be replaced.' },
       { status: 409 }
     )
-  }
-
-  let body: { publicationId?: unknown }
-  try {
-    body = await request.json()
-  } catch {
-    return jsonNoStore({ error: 'Invalid completion request' }, { status: 400 })
   }
 
   if (!isPhotoSetId(body.publicationId)) {
@@ -388,7 +393,7 @@ export async function PATCH(request: Request, context: RouteContext) {
         { status: 409 }
       )
     }
-    console.error('[Shared Photos] Completion failed:', updateError)
+    logRoomDiagnostic('photos', 'database_failure')
     return jsonNoStore({ error: 'Photos uploaded but could not be shared' }, { status: 503 })
   }
 
@@ -396,16 +401,16 @@ export async function PATCH(request: Request, context: RouteContext) {
 
   try {
     await broadcastPhotoSetReady(code, publicationId)
-  } catch (broadcastError) {
+  } catch {
     // The ready manifest remains authoritative. Initial load/reconnect polling
     // recovers a missed signal without uploading the images again.
-    console.error('[Shared Photos] Ready broadcast failed:', broadcastError)
+    logRoomDiagnostic('photos', 'broadcast_failure')
   }
 
   try {
     await cleanupOlderPhotoSets(access.roomId, publicationId, effectiveReadyAt)
-  } catch (cleanupError) {
-    console.error('[Shared Photos] Cleanup failed:', cleanupError)
+  } catch {
+    logRoomDiagnostic('photos', 'cleanup_failure')
   }
 
   return jsonNoStore({ status: 'ready', photoSetId: publicationId })

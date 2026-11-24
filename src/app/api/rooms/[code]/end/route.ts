@@ -1,24 +1,30 @@
 import { cookies } from 'next/headers'
-import { NextResponse } from 'next/server'
 import { hashCapability, isValidCapabilityFormat } from '@/lib/capability'
 import { isValidRoomCodeFormat } from '@/lib/room-code'
 import { createAdminClient } from '@/lib/supabase/admin'
+import {
+  logRoomDiagnostic,
+  requireEmptyRoomMutation,
+  roomJsonNoStore as jsonNoStore,
+  roomRequestErrorResponse,
+  runRoomMutationSafely,
+} from '@/lib/room-request-security'
 
 interface RouteContext {
   params: Promise<{ code: string }>
 }
 
-const noStoreHeaders = { 'Cache-Control': 'no-store' }
-
-function jsonNoStore(body: unknown, init?: { status?: number }) {
-  return NextResponse.json(body, {
-    ...init,
-    headers: noStoreHeaders,
-  })
+/** End a room through the host-authorized, idempotent database operation. */
+export async function POST(request: Request, context: RouteContext) {
+  return runRoomMutationSafely('end', () => endRoom(request, context))
 }
 
-/** End a room through the host-authorized, idempotent database operation. */
-export async function POST(_request: Request, context: RouteContext) {
+async function endRoom(request: Request, context: RouteContext) {
+  try {
+    await requireEmptyRoomMutation(request)
+  } catch (error) {
+    return roomRequestErrorResponse(error)
+  }
   const { code } = await context.params
   const cookieStore = await cookies()
   const capability = cookieStore.get('session_capability')?.value
@@ -55,7 +61,7 @@ export async function POST(_request: Request, context: RouteContext) {
       )
     }
 
-    console.error('[End Room] Database operation failed:', error)
+    logRoomDiagnostic('end', 'database_failure')
     return jsonNoStore(
       { error: 'The room could not be ended. Please try again.' },
       { status: 503 }
@@ -63,7 +69,7 @@ export async function POST(_request: Request, context: RouteContext) {
   }
 
   if (!data?.length || data[0]?.room_state !== 'ended') {
-    console.error('[End Room] Invalid response from end_room()')
+    logRoomDiagnostic('end', 'invalid_database_result')
     return jsonNoStore(
       { error: 'The room could not be ended. Please try again.' },
       { status: 503 }
@@ -80,10 +86,10 @@ export async function POST(_request: Request, context: RouteContext) {
       payload: { state: 'ended' },
     })
     await supabase.removeChannel(channel)
-  } catch (broadcastError) {
+  } catch {
     // Ending has already committed. Polling, focus, and reconnect checks recover
     // a missed signal, so broadcast failure must not make the operation fail.
-    console.error('[End Room] Broadcast failed:', broadcastError)
+    logRoomDiagnostic('end', 'broadcast_failure')
   }
 
   return jsonNoStore({

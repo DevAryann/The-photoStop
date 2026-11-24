@@ -1,3 +1,5 @@
+import { randomInt } from 'node:crypto'
+
 /**
  * Room Code Generation
  *
@@ -120,6 +122,10 @@ const ROOM_CODE_WORDS = [
   'DREAM',
 ] as const
 
+// Deliberately larger than every legacy generated WORD-## code (at most 10
+// characters). Keep accepting words outside the list, not just today's words.
+export const MAX_ROOM_CODE_INPUT_LENGTH = 128
+
 /**
  * Generates a random room code in the format WORD-##
  *
@@ -131,10 +137,10 @@ const ROOM_CODE_WORDS = [
  */
 export function generateRoomCode(): string {
   // Select random word from list
-  const word = ROOM_CODE_WORDS[Math.floor(Math.random() * ROOM_CODE_WORDS.length)]
+  const word = ROOM_CODE_WORDS[randomInt(ROOM_CODE_WORDS.length)]
 
   // Generate random number from 10-99 (90 possibilities)
-  const number = Math.floor(Math.random() * 90) + 10
+  const number = randomInt(10, 100)
 
   return `${word}-${number}`
 }
@@ -152,5 +158,16 @@ export function generateRoomCode(): string {
 export function isValidRoomCodeFormat(code: string): boolean {
   // Must match: UPPERCASE-## where ## is 10-99
   // Allow flexibility for future word additions
-  return /^[A-Z]+-[1-9][0-9]$/.test(code)
+  return (
+    code.length <= MAX_ROOM_CODE_INPUT_LENGTH &&
+    code === code.trim() &&
+    /^[A-Z]+-[1-9][0-9]$/.test(code)
+  )
+}
+
+/** Preserve manual entry's existing trim/uppercase normalization. */
+export function normalizeRoomCodeInput(value: unknown): string | null {
+  if (typeof value !== 'string' || value.length > MAX_ROOM_CODE_INPUT_LENGTH) return null
+  const code = value.trim().toUpperCase()
+  return isValidRoomCodeFormat(code) ? code : null
 }

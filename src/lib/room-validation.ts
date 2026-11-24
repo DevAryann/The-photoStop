@@ -1,6 +1,7 @@
 import { createAdminClient } from '@/lib/supabase/admin'
 import { hashCapability, isValidCapabilityFormat } from '@/lib/capability'
 import { isValidRoomCodeFormat } from '@/lib/room-code'
+import { logRoomDiagnostic } from '@/lib/room-request-security'
 import {
   getParticipantDisplayName,
   isRoomPresenceKey,
@@ -164,6 +165,8 @@ export async function authorizeRoomCapability(
     if (
       !participantRecord ||
       !hostRecord ||
+      // Do not authorize from an expiry snapshot taken before slow lookups.
+      Date.parse(roomData.expires_at) <= new Date().getTime() ||
       !isRoomPresenceKey(participantRecord.presence_key) ||
       !isRoomPresenceKey(hostRecord.presence_key)
     ) {
@@ -185,7 +188,7 @@ export async function authorizeRoomCapability(
         typeof roomData.finalized_at !== 'string' ||
         !isPhotoStripRenderConfig(roomData.finalized_render_config)
       ) {
-        console.error('[Room Validation] Invalid finalized strip state:', roomData.id)
+        logRoomDiagnostic('authorization', 'invalid_database_result')
         return null
       }
 
@@ -209,9 +212,9 @@ export async function authorizeRoomCapability(
       isHost,
       finalization,
     }
-  } catch (error) {
+  } catch {
     // Unexpected error - log server-side, deny access
-    console.error('[Room Validation] Unexpected error:', error)
+    logRoomDiagnostic('authorization', 'unexpected_failure')
     return null
   }
 }
