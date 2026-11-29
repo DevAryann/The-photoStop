@@ -190,7 +190,7 @@ Remaining known gap: no row records the P1a request-size budgets as distinct fro
 
 **Ask the auditor instead of re-reading everything:** run `/next` (agent `.opencode/agents/progress.md`). It reads the ledger, MVP scope, matrix and git state, flags drift, and prints one paste-ready prompt for a fresh Build tab. It cannot edit or commit.
 
-**Record it with one command:** after you accept a slice, run `/record <commit>` (agent `.opencode/agents/scribe.md`). It updates only `docs/project-roadmap/` — matrix rows, counter, position, checkboxes, log entry - and prints the exact `git add` / `git commit` / `git push` lines. It cannot commit or push.
+**Commit and record with two commands:** after the build agent reports, run `/ship` (agent `.opencode/agents/ship.md`). It reads `git status`, separates source from docs and from files that must never be committed, and prints one `git add` / `git commit` / `git push` block with the exact paths. Then run `/record` with no argument (agent `.opencode/agents/scribe.md`); it records HEAD in the matrix and ledger and prints the docs commit block. Neither agent can stage, commit, or push.
 
 **Session end (before you close the chat)**
 1. Update the matrix rows the slice actually changed — with the date and the command that proved it.
