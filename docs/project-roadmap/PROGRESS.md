@@ -26,14 +26,14 @@ Status vocabulary is the matrix's, deliberately unchanged: **A** verified · **B
 | Field | Value |
 | --- | --- |
 | Launch definition | [MVP_SCOPE.md](MVP_SCOPE.md) — proposal awaiting your approval |
-| Last shipped capability | Shared read-only synchronized gallery (`a25138c`, 2026-11-09) |
-| Active phase | **P1-lite — entry honesty** |
-| Active slice | **P1a landed** in `c17e9ea`; next is P1b-lite (copy code + truthful copy) |
-| Next slice | **P1b-lite** — copy-room-code control and corrected landing/room copy |
-| Blocked / waiting on you | Approve the MVP cut list; then one real two-device run |
-| Working tree | `docs/project-roadmap/*`, `.opencode/`, `scripts/progress-report.mjs`, `package.json` (uncommitted) |
+| Last shipped capability | P1b-lite entry honesty (`0711dc8`, 2026-11-29) |
+| Active phase | **P1-lite — entry honesty** (implemented, awaiting your device check) |
+| Active slice | **P1b-lite landed** in `0711dc8` |
+| Next slice | **P3-lite A** — composition table + GET/PUT, no UI |
+| Blocked / waiting on you | Manual two-device run; approval to add/apply migration 009 |
+| Working tree | Clean |
 
-Fresh checks run for this snapshot (2026-11-28):
+Fresh checks from the 2026-11-28 snapshot, before `0711dc8`. Tests were not recorded for `0711dc8`:
 
 | Check | Result |
 | --- | --- |
@@ -56,18 +56,18 @@ Run `npm run progress` (or `node scripts/progress-report.mjs`) to regenerate. Do
 
 | Scope | Total | A verified | B implemented | C partial | D absent |
 | --- | --- | --- | --- | --- | --- |
-| All in-scope requirements (§1–§5) | 101 | 6 | 41 | 17 | 37 |
-| Launch-essential (`L…`) only | 84 | 6 | 41 | 17 | 20 |
+| All in-scope requirements (§1–§5) | 101 | 6 | 43 | 16 | 36 |
+| Launch-essential (`L…`) only | 84 | 6 | 43 | 16 | 19 |
 
 By area (in-scope rows only):
 
 | Area | Total | A | B | C | D |
 | --- | --- | --- | --- | --- | --- |
-| 1. Entry, rooms and access | 18 | 0 | 9 | 1 | 8 |
+| 1. Entry, rooms and access | 18 | 0 | 10 | 1 | 7 |
 | 2. Camera, capture and transport | 18 | 2 | 12 | 1 | 3 |
 | 3. Gallery, persistence and collaboration | 21 | 2 | 9 | 1 | 9 |
 | 4. Editor, preview, download and sharing | 22 | 0 | 6 | 5 | 11 |
-| 5. UX, security and operational readiness | 22 | 2 | 5 | 9 | 6 |
+| 5. UX, security and operational readiness | 22 | 2 | 6 | 8 | 6 |
 
 **Honest reading:** the capture → gallery pipeline exists end to end in source. Nothing downstream of it exists: no shared composition, no synchronized editor, no renderer/export, no retention/cleanup. Entry is still the weakest launch surface.
 
@@ -80,9 +80,8 @@ Cut items are deliberately absent. Read [MVP_SCOPE.md](MVP_SCOPE.md) §3 before 
 ### P1-lite — entry honesty
 - [x] Cryptographic room-code RNG (`randomInt`) — `c17e9ea`
 - [x] Origin / content-type / body-size / field-allowlist protection on room mutations — `c17e9ea`
-- [ ] Copy room code control with manual fallback
-- [ ] Truthful landing copy (still says "four moments… download in seconds")
-- [ ] Terminal access-loss message outside the gallery
+- [x] Copy room code control with manual fallback
+- [x] Truthful landing copy (landing and room now match shipped behavior)
 - [ ] *(cut)* invite URL, distributed rate limits, cookie-replacement warning
 
 ### P2-lite — one real journey
@@ -146,6 +145,14 @@ Remaining known gap: no row records the P1a request-size budgets as distinct fro
 ## 7. Session log (newest first, append-only)
 
 ```
+2026-11-29  0711dc8  feat(rooms): add room code copying and show local expiry
+  P1b-lite: copy button with selectable fallback and aria-live feedback,
+  local deadline in the room code card, landing copy rewritten to six
+  synchronized moments / twelve photos / classic four-photo editor / 30-minute
+  rooms. No API, schema, or auth changes. Physical clipboard and AT checks
+  still pending. Commit bundled docs/tooling and supabase/.temp/cli-latest;
+  keep future slices single-purpose.
+
 2026-11-28  Right-sized scope + progress agent
   Added MVP_SCOPE.md (cut list awaiting your approval), .opencode/agents/progress.md,
   /next command, and npm run progress. Corrected two stale matrix rows.
@@ -182,6 +189,8 @@ Remaining known gap: no row records the P1a request-size budgets as distinct fro
 3. State the slice contract from [DEVELOPMENT_WORKFLOW.md](DEVELOPMENT_WORKFLOW.md#before-every-implementation-request).
 
 **Ask the auditor instead of re-reading everything:** run `/next` (agent `.opencode/agents/progress.md`). It reads the ledger, MVP scope, matrix and git state, flags drift, and prints one paste-ready prompt for a fresh Build tab. It cannot edit or commit.
+
+**Record it with one command:** after you accept a slice, run `/record <commit>` (agent `.opencode/agents/scribe.md`). It updates only `docs/project-roadmap/` — matrix rows, counter, position, checkboxes, log entry - and prints the exact `git add` / `git commit` / `git push` lines. It cannot commit or push.
 
 **Session end (before you close the chat)**
 1. Update the matrix rows the slice actually changed — with the date and the command that proved it.

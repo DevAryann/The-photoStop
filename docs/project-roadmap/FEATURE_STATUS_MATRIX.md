@@ -48,7 +48,7 @@ All references are current source unless labelled historical/proposed. Test scri
 | Protected room/content access | B | ROOM, SHARE, CAP, GAL-S; code/ref alone does not authorize reads. | L | Actual foreign/expired/role/Storage tests. |
 | Absolute creation + 30-minute lifetime | B | DB and ROOM/GAL: activity/download do not renew. PROD inactivity wording is stale. | L | Post-lock clock/provider expiry tests and truthful copy. |
 | Waiting/active/ended UI and host end | B | ROOM + FINAL + DB 003; not the original exact completed/expired state model. | L | P2 lifecycle/access-loss regression. |
-| Copy room code | D | ROOM only instructs sharing the code; no clipboard control. | L | P1 copy feedback/manual fallback. |
+| Copy room code | B | ROOM: copy button, selectable read-only code, aria-live feedback (`0711dc8`, 2026-11-29). Physical clipboard/AT unverified. | L | P2 device clipboard + screen-reader check. |
 | Copy invite/admission URL | D | No invite-copy control found; protected room URL is not fresh-member admission. | L | P1 public non-content admission surface and join POST. |
 | Fresh-browser direct-link join | D | ROOM denies absent/foreign capability; no admission branch. | L | P1 explicit join action; no state-changing GET or weakened gallery guard. |
 | Native invitation share | D | CLASSIC shares output files, not invitations. | O enhancement within P1 | Feature-detect and retain copy fallback if included. |
@@ -144,7 +144,7 @@ All references are current source unless labelled historical/proposed. Test scri
 | Accessible keyboard/dialog/label/error experience | C | GAL has focused dialog behavior/isolated regression; no full app screen-reader/keyboard pass. | L | P2/P4/P6 WCAG AA acceptance. |
 | High-contrast global text/actions | C | Static tokens: tertiary/background 2.55:1; white/primary 2.75:1; white/secondary 3.22:1. | L | P1/P4 targeted role-aware contrast correction and rendered verification. |
 | App-wide reduced-motion alternatives | C | GAL scoped support; global CSS has none. | L | P2/P4 inventory and informative nondecorative alternatives. |
-| Truthful landing/progress/expiry copy | C | ENTRY still promises four moments/download in seconds despite default read-only six-moment flow. | L | P1 truthful shipped state; P5 update only accepted new outcome. |
+| Truthful landing/progress/expiry copy | B | ENTRY rewritten to six moments/twelve photos/classic editor/30-minute rooms; room shows local deadline (`0711dc8`, 2026-11-29). No AT pass. | L | P2 rendered copy + device check; update again after P5 output ships. |
 | Loading/empty/not-ready/photo-error/connection states | B | ROOM/CLASSIC/CAP/GAL state branches exist. | L | Live recovery/no-dead-end acceptance, not simply branch presence. |
 | New collaborative saving/conflict/lock/export states | D | M4 proposal; no composition implementation. | L | P3–P5 explicit actions and announcements. |
 | Private JPEG Storage / closed browser DB grants | B | DB migration definitions and server routes. | L | P2 actual anon/authenticated/service-role and object-policy execution. |
