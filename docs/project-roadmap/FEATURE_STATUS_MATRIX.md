@@ -1,6 +1,6 @@
 # Photobooth feature status matrix
 
-**Date:** 2026-11-10 · **Status:** evidence-backed planning baseline; not deployment certification.
+**Date:** 2026-11-10 · **Updated:** 2026-11-28 (`c17e9ea`) · **Status:** evidence-backed planning baseline; not deployment certification.
 
 [Reassessment](PROJECT_REASSESSMENT.md) · [Vision/priorities](PRODUCT_VISION.md) · [Roadmap](MASTER_ROADMAP.md) · [Workflow](DEVELOPMENT_WORKFLOW.md)
 
@@ -33,7 +33,7 @@ All references are current source unless labelled historical/proposed. Test scri
 | GAL-C | [Metadata hook](../../src/hooks/use-capture-gallery.ts), [preview hook](../../src/hooks/use-capture-gallery-previews.ts), [preview cache](../../src/lib/capture-gallery-preview-cache.ts), [client contract](../../src/lib/capture-gallery-client.ts). |
 | DB | [Migrations 001–008](../../supabase/migrations). No deployed history/grants audit performed. |
 | OPS | [Health endpoint](../../src/app/api/health/route.ts), [package scripts](../../package.json), [classic operational notes](../SHARED_PHOTO_STRIP_V1.md). |
-| TEST | [Capture tests](../../scripts/test-synchronized-capture.mjs), [gallery tests](../../scripts/test-capture-gallery.mjs), [WebRTC tests](../../scripts/test-webrtc.mjs), [origin tests](../../scripts/test-webrtc-origin.mjs). 13 + 30 + 10 + 14 = 67 groups passed. |
+| TEST | [Capture tests](../../scripts/test-synchronized-capture.mjs), [gallery tests](../../scripts/test-capture-gallery.mjs), [WebRTC tests](../../scripts/test-webrtc.mjs), [origin tests](../../scripts/test-webrtc-origin.mjs), [admission tests](../../scripts/test-room-admission.mjs), [request-security tests](../../scripts/test-room-request-security.mjs). 13 + 30 + 10 + 14 + 25 + 38 = 130 groups passed (2026-11-28). |
 | M4 | [M4 proposal](../reconstruction/M4_ARCHITECTURE.md); future write/render contract suggestions, not implementation. |
 | HIST | [M4.1 historical completion](../reconstruction/M4_1_COMPLETION_REPORT.md); build/Chromium claims not rerun. |
 
@@ -58,7 +58,7 @@ All references are current source unless labelled historical/proposed. Test scri
 | Lost-cookie / cross-device identity recovery | D | Single cookie; URL cannot recover participant identity. | N | Disclose limitation; no credential transfer/account redesign in launch. |
 | Independent simultaneous rooms in one cookie jar | D | Single cookie replacement prevents independent credentials. | N | Do not promise multi-room support. |
 | Create/join rate limits and resource quotas | D | ENTRY lacks limits; RTC signaling has separate DB limits. | L | P1 shared/multi-instance-safe policy, 429/backpressure acceptance. |
-| Cryptographically generated discovery codes | D | ENTRY generator uses `Math.random()` and roughly 9,000 possibilities. | L | P1 RNG plus explicit code-space/admission-risk decision. |
+| Cryptographically generated discovery codes | B | ENTRY: `randomInt` from `node:crypto` (`c17e9ea`, 2026-11-24); admission/collision retry tested. Code space is still ~9,000 and rate limits are absent. | L | P1 approve code-space/admission policy; add multi-instance-safe limits. |
 
 ## 2. Camera, capture and transport
 
@@ -148,7 +148,7 @@ All references are current source unless labelled historical/proposed. Test scri
 | Loading/empty/not-ready/photo-error/connection states | B | ROOM/CLASSIC/CAP/GAL state branches exist. | L | Live recovery/no-dead-end acceptance, not simply branch presence. |
 | New collaborative saving/conflict/lock/export states | D | M4 proposal; no composition implementation. | L | P3–P5 explicit actions and announcements. |
 | Private JPEG Storage / closed browser DB grants | B | DB migration definitions and server routes. | L | P2 actual anon/authenticated/service-role and object-policy execution. |
-| Uniform mutation origin/body/header protection | C | RTC/GAL stricter than ENTRY/SHARE/FINAL/capture creation. | L | P1 endpoint-specific policy and regression. |
+| Uniform mutation origin/body/header protection | B | `room-request-security.ts` applied to room mutations (`c17e9ea`, 2026-11-24); 38 isolated groups pass. Deployed proxy origins unverified. | L | P2 real deployment Origin/Host/proxy checks. |
 | Consistent remaining-room-lifetime read URL policy | C | GAL clips/rechecks; SHARE/latest capture use five-minute TTL. | L | P2 explicit expiry policy/provider testing. |
 | Privacy-safe public hints/logging | C | GAL minimal safe logging; LIVE advisory public channels; older routes raw provider errors. | L | P1/P2 redaction and spoof/dropped-signal tests. |
 | Capture-aware scheduled cleanup/orphan reconciliation | D | No deployed job evidenced; OPS proposal, SHARE opportunistic classic cleanup only. | L | Design P1/P2, implement/verify P6 before public retention promises. |

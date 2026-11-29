@@ -103,7 +103,10 @@ export default function Home() {
             </p>
           </div>
           <p className="text-base leading-6 text-[var(--text-secondary)] max-w-[40ch]">
-            Create photo strips together. Capture four moments, customize with filters and stickers, download in seconds.
+            Create a room and share the code with a friend. Capture six synchronized
+            moments together, then you&apos;ll both see the same twelve photos.
+            Inside the room, the classic four-photo strip editor offers filters,
+            backgrounds, stickers, and a caption.
           </p>
         </div>
 
@@ -211,14 +214,15 @@ export default function Home() {
         </div>
 
         {/* Subtle Visual Indicator */}
-        <div className="flex items-center gap-2 text-xs uppercase tracking-wider text-[var(--text-tertiary)] font-medium">
+        <div className="flex items-center gap-2 text-xs uppercase tracking-wider text-[var(--text-secondary)] font-medium">
           <svg
             width="16"
             height="16"
             viewBox="0 0 16 16"
             fill="none"
             xmlns="http://www.w3.org/2000/svg"
-            className="opacity-50"
+            className="shrink-0 opacity-50"
+            aria-hidden="true"
           >
             <rect
               x="2"
@@ -232,7 +236,7 @@ export default function Home() {
             <circle cx="8" cy="8" r="2" stroke="currentColor" strokeWidth="1.5" />
             <path d="M5 1.5h6" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
           </svg>
-          <span>4 photos • Unlimited rooms</span>
+          <span>Rooms are private and close 30 minutes after creation.</span>
         </div>
       </div>
     </main>

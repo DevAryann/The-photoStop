@@ -1,7 +1,7 @@
 'use client'
 
 import Link from 'next/link'
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import { useRoomRealtime } from '@/hooks/use-room-realtime'
 import { useSharedRoomPhotos } from '@/hooks/use-shared-room-photos'
 import { useCamera } from '@/hooks/use-camera'
@@ -65,6 +65,8 @@ const ACTIVITY_DETAILS: Record<
     indicatorClassName: 'bg-[var(--success)]',
   },
 }
+
+const subscribeToNothing = () => () => {}
 
 /**
  * Client-side room UI with real-time state updates
@@ -189,8 +191,25 @@ function RoomSession({
   const [finalizeError, setFinalizeError] = useState<string | null>(null)
   const [finalizedAppliedId, setFinalizedAppliedId] = useState<string | null>(null)
   const [hasLostRoomAccess, setHasLostRoomAccess] = useState(false)
+  const [copyFeedback, setCopyFeedback] = useState({ message: '', attempt: 0 })
   const endDialogRef = useRef<HTMLDialogElement>(null)
   const finalizeDialogRef = useRef<HTMLDialogElement>(null)
+
+  // Wait for hydration to format the deadline in the viewer's time zone.
+  const hasHydrated = useSyncExternalStore(subscribeToNothing, () => true, () => false)
+
+  const handleCopyCode = async () => {
+    let message = 'Select the code and copy it.'
+    try {
+      if (navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(code)
+        message = 'Room code copied.'
+      }
+    } catch {
+      // The manual instruction also applies when clipboard access is denied.
+    }
+    setCopyFeedback(({ attempt }) => ({ message, attempt: attempt + 1 }))
+  }
 
   const handleWebRtcAccessLost = useCallback(() => {
     setHasLostRoomAccess(true)
@@ -757,18 +776,41 @@ function RoomSession({
 
         {/* Room Code Display - Only show when camera view is active */}
         {!isFinalized && viewMode === 'camera' && (
-          <div className="w-full flex flex-col items-center gap-3 p-6 rounded-lg bg-[var(--surface)] border border-[var(--border)]">
-            <span className="text-xs uppercase tracking-wider text-[var(--text-tertiary)] font-medium">
+          <div className="w-full flex flex-col items-center gap-3 p-4 sm:p-6 rounded-lg bg-[var(--surface)] border border-[var(--border)]">
+            <label htmlFor="room-code" className="text-xs uppercase tracking-wider text-[var(--text-secondary)] font-medium">
               Room Code
-            </span>
-            <div className="text-4xl font-bold tracking-wider font-mono">
-              {code}
+            </label>
+            <div className="flex w-full flex-wrap items-center justify-center gap-2">
+              <input
+                id="room-code"
+                type="text"
+                value={code}
+                size={code.length}
+                readOnly
+                onFocus={(event) => event.currentTarget.select()}
+                className="min-h-11 max-w-full bg-transparent text-center text-xl font-bold tracking-wider font-mono select-text focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--primary)] sm:text-4xl"
+              />
+              <button
+                type="button"
+                onClick={handleCopyCode}
+                className="min-h-11 shrink-0 rounded-md border border-[var(--border-active)] px-2 text-sm font-semibold text-[var(--text-primary)] transition-colors hover:border-[var(--primary)] hover:bg-[var(--primary)]/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--primary)] sm:px-3"
+              >
+                Copy code
+              </button>
             </div>
-            <p className="text-sm text-[var(--text-secondary)] text-center">
-              {isWaiting
-                ? 'Share this code with a friend to start'
-                : 'Ready to capture photos together'}
+            <p aria-live="polite" aria-atomic="true" className="text-sm text-[var(--text-secondary)] text-center">
+              {copyFeedback.message ? (
+                <span key={copyFeedback.attempt}>{copyFeedback.message}</span>
+              ) : isWaiting ? 'Share this code with a friend to start' : 'Ready to capture photos together'}
             </p>
+            {hasHydrated && (
+              <p className="text-sm text-[var(--text-secondary)] text-center">
+                This room closes at{' '}
+                <time dateTime={roomExpiresAt}>
+                  {new Date(roomExpiresAt).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })}
+                </time>
+              </p>
+            )}
           </div>
         )}
 

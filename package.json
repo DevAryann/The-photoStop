@@ -7,7 +7,8 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
-    "test:capture": "node scripts/test-synchronized-capture.mjs && node scripts/test-capture-gallery.mjs"
+    "test:capture": "node scripts/test-synchronized-capture.mjs && node scripts/test-capture-gallery.mjs",
+    "progress": "node scripts/progress-report.mjs"
   },
   "dependencies": {
     "@supabase/ssr": "^0.12.5",
