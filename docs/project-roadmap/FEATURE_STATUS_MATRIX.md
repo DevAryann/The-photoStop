@@ -1,6 +1,6 @@
 # Photobooth feature status matrix
 
-**Date:** 2026-11-10 · **Updated:** 2026-11-28 (`c17e9ea`) · **Status:** evidence-backed planning baseline; not deployment certification.
+**Date:** 2026-11-10 · **Updated:** 2026-12-01 (`1e9e497`) · **Status:** evidence-backed planning baseline; not deployment certification.
 
 [Reassessment](PROJECT_REASSESSMENT.md) · [Vision/priorities](PRODUCT_VISION.md) · [Roadmap](MASTER_ROADMAP.md) · [Workflow](DEVELOPMENT_WORKFLOW.md)
 
@@ -31,7 +31,7 @@ All references are current source unless labelled historical/proposed. Test scri
 | GAL | [Gallery route](../../src/app/room/[code]/gallery/page.tsx), [UI](../../src/components/gallery/capture-gallery.tsx), [client](../../src/components/gallery/capture-gallery-client.tsx), [resume](../../src/components/gallery/capture-gallery-resume.tsx), [CSS](../../src/components/gallery/capture-gallery.module.css). |
 | GAL-S | [Gallery contracts](../../src/lib/capture-gallery.ts), [server](../../src/lib/capture-gallery-server.ts), [API helpers](../../src/lib/capture-gallery-api.ts), [metadata route](../../src/app/api/rooms/[code]/capture-session/gallery/route.ts), [preview route](../../src/app/api/rooms/[code]/capture-session/gallery/previews/route.ts). |
 | GAL-C | [Metadata hook](../../src/hooks/use-capture-gallery.ts), [preview hook](../../src/hooks/use-capture-gallery-previews.ts), [preview cache](../../src/lib/capture-gallery-preview-cache.ts), [client contract](../../src/lib/capture-gallery-client.ts). |
-| DB | [Migrations 001–008](../../supabase/migrations). No deployed history/grants audit performed. |
+| DB | [Migrations 001–009](../../supabase/migrations). No deployed history/grants audit performed; 009 is unapplied. |
 | OPS | [Health endpoint](../../src/app/api/health/route.ts), [package scripts](../../package.json), [classic operational notes](../SHARED_PHOTO_STRIP_V1.md). |
 | TEST | [Capture tests](../../scripts/test-synchronized-capture.mjs), [gallery tests](../../scripts/test-capture-gallery.mjs), [WebRTC tests](../../scripts/test-webrtc.mjs), [origin tests](../../scripts/test-webrtc-origin.mjs), [admission tests](../../scripts/test-room-admission.mjs), [request-security tests](../../scripts/test-room-request-security.mjs). 13 + 30 + 10 + 14 + 25 + 38 = 130 groups passed (2026-11-28). |
 | M4 | [M4 proposal](../reconstruction/M4_ARCHITECTURE.md); future write/render contract suggestions, not implementation. |
@@ -100,10 +100,10 @@ All references are current source unless labelled historical/proposed. Test scri
 | Complete-attempt uniqueness enforced by DB index | D | DB lacks one-complete-attempt-per-moment partial unique index; resolver rejects ambiguity. | L integrity gate | P2 audit historical duplicates before approved additive index. |
 | Individually owned persistent favourites | D | No table/write API/control; M4 only proposal. | I | P7 approved ownership/visibility/CAS/receipt semantics. |
 | My/partner/both favourite filters | D | M4 proposal only; not source selection. | I | Never gate composition on favourite availability. |
-| One persisted shared composition | D | No composition/item/RPC schema; classic context is local. | L | P3 initialize-once, bounded source refs, revisions/receipts. |
+| One persisted shared composition | B | `1e9e497`, 2026-12-01: [migration 009](../../supabase/migrations/009_capture_compositions.sql) adds `capture_compositions` (session PK, `config` jsonb, `revision`, `locked_at`); [composition route](../../src/app/api/rooms/[code]/capture-session/composition/route.ts) GET/PUT calls service-role `load_`/`save_capture_composition`. Boundary: no UI writes; SQL never executed against Postgres. | L | P3/P4 client draft + live SQL acceptance. |
 | Shared source selection and ordered slots | D | Gallery browsing is not composition; classic fixed sources do not satisfy this. | L foundation; four-image chooser I | P3 canonical paired items; optional explicit selection templates after approval. |
-| Collaboratively persisted render configuration | D | CLASSIC state local until classic final pin; no shared draft writes. | L | P3/P4 separate config/version/schema. |
-| Conflict-safe concurrent edits and retry receipts | D | No collaborative composition CAS/receipt/reconciliation implementation. | L | P3 transactional idempotency, visible unsaved/conflict state. |
+| Collaboratively persisted render configuration | C | `1e9e497`, 2026-12-01: `config` jsonb persisted per session with revisions and initialize-once in [migration 009](../../supabase/migrations/009_capture_compositions.sql); [contract](../../src/lib/capture-composition.ts) enforces the exact classic preset shape. Boundary: no editor or client reads/writes it yet, so collaboration is unproven. | L | P4 editor reads/writes; P2 live SQL acceptance. |
+| Conflict-safe concurrent edits and retry receipts | C | `1e9e497`, 2026-12-01: `save_capture_composition` compares `p_expected_revision` under room/session locks and returns `revision_conflict` with current revision/config; [route](../../src/app/api/rooms/[code]/capture-session/composition/route.ts) maps it to 409. Boundary: no receipt table (cut), no visible unsaved/conflict UI; mocked calls and SQL text only. | L | P4 visible conflict notice; P2 live concurrent-save acceptance. |
 | Live presence/disconnect indicators | B | LIVE/RTC advisory state and resubscription behavior. | L feedback | P2 spoof/dropped-hint/access-loss tests; not authorization. |
 | Universal access-loss/missed-publication recovery | C | GAL recovery exists; LIVE ignores non-OK room polls; SHARE lacks continuous photo poll. | L | P1/P2 targeted terminal handling/reconciliation; do not generalize gallery guarantees. |
 | Durable offline edits | D | No offline draft queue; source persistence is not offline editing. | N | Launch restores acknowledged state only. |
