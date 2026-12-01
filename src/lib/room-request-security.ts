@@ -11,6 +11,7 @@ export const ROOM_REQUEST_BYTE_LIMITS = {
   captureImage: 16 * 1024,
   signaling: 110 * 1024,
   galleryPreviews: 16 * 1024,
+  composition: 16 * 1024,
 } as const
 
 export const ROOM_PRIVATE_RESPONSE_HEADERS = {
@@ -164,6 +165,7 @@ export async function readRoomMutationJson(
 type DiagnosticEndpoint =
   | 'create' | 'join' | 'end' | 'finalize' | 'photos'
   | 'capture_session' | 'capture_image' | 'signaling' | 'gallery' | 'authorization'
+  | 'composition'
 type DiagnosticCategory =
   | 'database_failure' | 'invalid_database_result' | 'broadcast_failure'
   | 'storage_failure' | 'cleanup_failure' | 'origin_rejected'
