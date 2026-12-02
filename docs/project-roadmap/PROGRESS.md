@@ -1,6 +1,6 @@
 # Photobooth progress ledger
 
-**Snapshot:** 2026-12-01 · code `1e9e497` · **This file records reality, not intent.**
+**Snapshot:** 2026-12-02 · code `69eb1bd` · **This file records reality, not intent.**
 
 [Feature matrix](FEATURE_STATUS_MATRIX.md) · [MVP scope](MVP_SCOPE.md) · [Roadmap](MASTER_ROADMAP.md) · [Vision](PRODUCT_VISION.md) · [Workflow](DEVELOPMENT_WORKFLOW.md)
 
@@ -26,12 +26,12 @@ Status vocabulary is the matrix's, deliberately unchanged: **A** verified · **B
 | Field | Value |
 | --- | --- |
 | Launch definition | [MVP_SCOPE.md](MVP_SCOPE.md) — proposal awaiting your approval |
-| Last shipped capability | P3-lite A shared composition draft (`1e9e497`, 2026-12-01) |
-| Active phase | **P3-lite — one shared draft** (API landed, no UI) |
-| Active slice | **P3-lite A landed** in `1e9e497` — table + GET/PUT, no UI |
-| Next slice | **P3-lite B** — client reads/writes the draft and shows Saved / Not saved / conflict |
-| Blocked / waiting on you | Migration 009 unapplied to any live database; manual two-device run still outstanding |
-| Working tree | Clean at `1e9e497`; this ledger edit is the only uncommitted change |
+| Last shipped capability | P3-lite B client composition draft editor (`69eb1bd`, 2026-12-02) |
+| Active phase | **P3-lite — one shared draft** (schema, GET/PUT and gallery draft editor landed; no lock, no renderer) |
+| Active slice | **P3-lite B landed** in `69eb1bd` — gallery editor with Saved / Not saved / conflict |
+| Next slice | **P4-lite or P5-lite** — applying the draft to the twelve photos needs a renderer, which is P5; pick one explicitly |
+| Blocked / waiting on you | Migration 009 unapplied to any live database; the new client suite has not been run or reported; manual two-device run still outstanding |
+| Working tree | Clean at `69eb1bd`; this ledger edit is the only uncommitted change |
 
 Fresh checks from the 2026-11-28 snapshot, before `0711dc8`. Tests were not recorded for `0711dc8`:
 
@@ -48,6 +48,8 @@ Fresh checks from the 2026-11-28 snapshot, before `0711dc8`. Tests were not reco
 
 For `1e9e497` only `node scripts/test-capture-composition.mjs` was rerun: **14 groups pass, 2026-12-01**. That suite's own footer states it exercises SQL text patterns and mocked route calls — no Postgres, no browser. The other suites and `tsc`/`lint`/`build` were not rerun for this commit.
 
+For `69eb1bd` **no test output was recorded**, in the commit or by you. `scripts/test-capture-composition-client.mjs` (465 lines) is wired into `npm run test:capture` in `package.json`, but its own footer says it covers "Node helpers, mocked hook requests/timers and static markup only; no Postgres or browser execution." Until it is run, its checks are unverified.
+
 Everything above is isolated Node/contract level. **No live Postgres, Storage, TURN, proxy or physical-device acceptance exists for this snapshot.**
 
 ---
@@ -58,8 +60,8 @@ Run `npm run progress` (or `node scripts/progress-report.mjs`) to regenerate. Do
 
 | Scope | Total | A verified | B implemented | C partial | D absent |
 | --- | --- | --- | --- | --- | --- |
-| All in-scope requirements (§1–§5) | 101 | 6 | 44 | 18 | 33 |
-| Launch-essential (`L…`) only | 84 | 6 | 44 | 18 | 16 |
+| All in-scope requirements (§1–§5) | 101 | 6 | 46 | 18 | 31 |
+| Launch-essential (`L…`) only | 84 | 6 | 46 | 18 | 14 |
 
 By area (in-scope rows only):
 
@@ -67,11 +69,11 @@ By area (in-scope rows only):
 | --- | --- | --- | --- | --- | --- |
 | 1. Entry, rooms and access | 18 | 0 | 10 | 1 | 7 |
 | 2. Camera, capture and transport | 18 | 2 | 12 | 1 | 3 |
-| 3. Gallery, persistence and collaboration | 21 | 2 | 10 | 3 | 6 |
-| 4. Editor, preview, download and sharing | 22 | 0 | 6 | 5 | 11 |
-| 5. UX, security and operational readiness | 22 | 2 | 6 | 8 | 6 |
+| 3. Gallery, persistence and collaboration | 21 | 2 | 12 | 1 | 6 |
+| 4. Editor, preview, download and sharing | 22 | 0 | 6 | 6 | 10 |
+| 5. UX, security and operational readiness | 22 | 2 | 6 | 9 | 5 |
 
-**Honest reading:** the capture → gallery pipeline exists end to end in source, and a shared composition draft now exists as a schema plus a revision-checked GET/PUT with no UI. Nothing downstream of the draft exists: no editor, no renderer/export, no lock action, no retention/cleanup. Entry is still the weakest launch surface.
+**Honest reading:** the capture → gallery pipeline exists end to end in source, and a shared composition draft now has a schema, a revision-checked GET/PUT and a gallery editor that saves background, frame, filter and caption with Saved / Not saved / conflict feedback. Nothing downstream of the draft exists: no photo selection or ordering, no live preview, no renderer/export, no lock action, no retention/cleanup. Entry is still the weakest launch surface.
 
 ---
 
@@ -94,7 +96,7 @@ Cut items are deliberately absent. Read [MVP_SCOPE.md](MVP_SCOPE.md) §3 before 
 ### P3-lite — one shared draft
 - [x] `capture_compositions` row: session unique, `config` jsonb, `revision`, `locked_at` — `1e9e497`
 - [x] GET/PUT with revision check, initialize-once — `1e9e497`
-- [ ] Saved / Not saved / conflict notice
+- [x] Saved / Not saved / conflict notice — `69eb1bd`
 - [ ] *(cut)* item table, request receipts, CAS replay machinery
 
 ### P4-lite — shared editor
@@ -121,7 +123,7 @@ Cut items are deliberately absent. Read [MVP_SCOPE.md](MVP_SCOPE.md) §3 before 
 | P0 scope/evidence | Docs delivered; MVP scope proposed — **awaiting your approval** | `73708b3`, this snapshot |
 | P1-lite entry honesty | **In progress** — P1a landed | `c17e9ea` + 63 isolated groups |
 | P2-lite one real journey | Not started | — |
-| P3-lite shared draft | **In progress** — P3a (schema + GET/PUT) landed; no UI | `1e9e497` + 14 isolated groups |
+| P3-lite shared draft | **In progress** — schema, GET/PUT and gallery draft editor landed; no lock, no renderer | `1e9e497` + 14 isolated groups; `69eb1bd` untested |
 | P4-lite shared editor | Not started | — |
 | P5-lite lock + output | Not started | — |
 | P6-lite retention | Not started | — |
@@ -147,6 +149,25 @@ Remaining known gap: no row records the P1a request-size budgets as distinct fro
 ## 7. Session log (newest first, append-only)
 
 ```
+2026-12-02  69eb1bd  feat(capture): add client composition draft editor
+  P3-lite B: src/lib/capture-composition-client.ts builds a draft from the
+  server snapshot, detects dirtiness, builds the PUT body with
+  expectedRevision, validates the caption and parses the 200 / 409
+  revision_conflict / locked / not-ready replies; use-capture-composition.ts
+  loads the draft from the gallery, saves only on request, adopts the
+  conflict revision/config on "load latest", and stops on room access loss
+  or deadline. composition-draft.tsx + .module.css render background, frame,
+  filter and caption controls with Loading draft / Saving / Saved / Not
+  saved / Conflict notices; capture-gallery-client.tsx mounts it inside the
+  keyed session fragment. package.json adds scripts/test-capture-composition-client.mjs
+  to test:capture. Tests not recorded in this commit: the new 465-line suite
+  has not been reported as run, and its footer states Node helpers, mocked
+  requests/timers and static markup only — no Postgres, no browser. tsc,
+  lint, build and the other suites were not rerun. Matrix moved render-config
+  and conflict rows C→B, editor and collaborative-state rows D→C, and
+  rewrote the "no UI writes" boundary on the persisted-composition row. No
+  unrelated work bundled.
+
 2026-12-01  1e9e497  feat(capture): add shared composition draft with revisions
   P3-lite A: migration 009 adds capture_compositions (session_id PK,
   config jsonb, revision >= 1, locked_at, RLS, service-role-only
