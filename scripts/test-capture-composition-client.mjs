@@ -1,0 +1,465 @@
+import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
+import { setImmediate } from 'node:timers/promises'
+import { runInNewContext } from 'node:vm'
+import { createElement, Fragment, useId, useRef } from 'react'
+import { renderToStaticMarkup } from 'react-dom/server'
+import * as jsxRuntime from 'react/jsx-runtime'
+import ts from 'typescript'
+
+function compileSource(path) {
+  const source = readFileSync(new URL(`../${path}`, import.meta.url), 'utf8')
+  const { outputText } = ts.transpileModule(source, {
+    compilerOptions: {
+      module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, jsx: ts.JsxEmit.ReactJSX, esModuleInterop: true,
+    },
+    fileName: path,
+  })
+  return (mocks = {}, globals = {}) => {
+    const compiledModule = { exports: {} }
+    runInNewContext(outputText, {
+      module: compiledModule, exports: compiledModule.exports,
+      require(name) {
+        assert.ok(Object.hasOwn(mocks, name), `Missing isolated dependency: ${name}`)
+        return mocks[name]
+      },
+      AbortController, SyntaxError, ...globals,
+    }, { filename: path })
+    return compiledModule.exports
+  }
+}
+
+const finalization = compileSource('src/lib/photo-strip-finalization.ts')()
+const composition = compileSource('src/lib/capture-composition.ts')({
+  '@/lib/photo-strip-finalization': finalization,
+  '@/lib/webrtc-signaling': compileSource('src/lib/webrtc-signaling.ts')(),
+})
+const helpers = compileSource('src/lib/capture-composition-client.ts')({
+  '@/lib/capture-composition': composition, '@/lib/photo-strip-finalization': finalization,
+})
+const loadHook = compileSource('src/hooks/use-capture-composition.ts')
+const loadPanel = compileSource('src/components/gallery/composition-draft.tsx')
+const loadGalleryClient = compileSource('src/components/gallery/capture-gallery-client.tsx')
+
+const roomCode = 'MOON-47'
+const sessionId = 'aabbccdd-1234-4234-8234-aabbccddeeff'
+const otherSessionId = 'ddeeccbb-4321-4321-8321-ffeeddccbbaa'
+const expiresAt = '2026-11-15T10:30:00.000Z'
+const deadline = Date.parse(expiresAt)
+const endpoint = `/api/rooms/${roomCode}/capture-session/composition`
+const defaults = { backgroundColor: '#ffffff', stripStyle: 'plain', photoFilter: 'original', caption: '' }
+const stickers = Object.freeze([
+  Object.freeze({ id: '11111111-0000-4000-8000-000000000001', emoji: '🌸', slot: 7 }),
+  Object.freeze({ id: '22222222-0000-4000-8000-000000000002', emoji: '⭐', slot: 0 }),
+])
+const savedConfig = { ...defaults, stripStyle: 'polaroid', caption: 'Together 😊\nNov 15', stickers }
+const saved = (revision = 0, config = null, lockedAt = null) => ({ status: 'ready', sessionId, expiresAt, revision, config, lockedAt })
+const failure = (status, code, detail = {}) => Response.json({ error: 'Server message', code, ...detail }, { status })
+const parse = (status, body, expectedRevision) => helpers.parseCaptureCompositionReply(status, body, sessionId, deadline, expectedRevision)
+
+// Follow the existing VM hook tests: drive React state/effect slots, a fake
+// timer and an injected fetch. This never launches a browser or HTTP server.
+function mountDraft(handleRequest, { now = deadline - 60_000, roomState = 'active' } = {}) {
+  const slots = []
+  const effects = []
+  const timers = new Map()
+  const calls = []
+  let cursor = 0
+  let timerId = 0
+  let timerNow = 0
+  let accessLosses = 0
+  const depsChanged = (index, deps) => !slots[index] || deps.some((value, i) => !Object.is(value, slots[index].deps[i]))
+  const react = {
+    useState(initial) {
+      const index = cursor++
+      slots[index] ??= { value: initial }
+      const slot = slots[index]
+      return [slot.value, (next) => { slot.value = typeof next === 'function' ? next(slot.value) : next }]
+    },
+    useRef(initial) {
+      slots[cursor] ??= { current: initial }
+      return slots[cursor++]
+    },
+    useCallback(callback, deps) {
+      const index = cursor++
+      if (depsChanged(index, deps)) slots[index] = { deps, callback }
+      return slots[index].callback
+    },
+    useEffect(effect, deps) {
+      const index = cursor++
+      if (!depsChanged(index, deps)) return
+      const previous = slots[index]
+      const slot = slots[index] = { deps }
+      effects.push(() => { previous?.cleanup?.(); slot.cleanup = effect() })
+    },
+  }
+  const { useCaptureComposition: renderMockedHook } = loadHook({ react, '@/lib/capture-composition-client': helpers }, {
+    Date: class extends Date { static now() { assert.fail('Do not read the device wall clock') } },
+    window: {
+      setTimeout(callback, delay) { timers.set(++timerId, { callback, at: timerNow + delay }); return timerId },
+      clearTimeout(id) { timers.delete(id) },
+    },
+    fetch: async (url, init) => {
+      const call = { url, init, method: init.method ?? 'GET', body: init.body && JSON.parse(init.body) }
+      calls.push(call)
+      return handleRequest(call)
+    },
+  })
+  const props = { roomCode, sessionId, expiresAt, nowMs: now, roomState, getServerNow: () => now, onAccessLost: () => { accessLosses++ } }
+  function render(overrides) {
+    Object.assign(props, overrides)
+    cursor = 0
+    const view = renderMockedHook(props)
+    for (const effect of effects.splice(0)) effect()
+    return view
+  }
+  function advance(ms) {
+    now += ms
+    timerNow += ms
+    for (const [id, timer] of [...timers]) {
+      if (timer.at <= timerNow && timers.delete(id)) timer.callback()
+    }
+  }
+  render()
+  return {
+    calls, timers, render, advance,
+    setServerNow(next) { now = next },
+    get accessLosses() { return accessLosses },
+    async load() { advance(0); await setImmediate(); return render() },
+    unmount() { for (const slot of slots) slot.cleanup?.() },
+  }
+}
+
+let passed = 0
+async function check(name, run) {
+  await run()
+  passed += 1
+  console.log(`PASS ${name}`)
+}
+
+await check('Revision zero creates pristine defaults; every editable field participates in dirty detection', () => {
+  const draft = helpers.createCaptureCompositionDraft({ revision: 0, config: null })
+  assert.deepEqual(structuredClone(draft.config), defaults)
+  assert.equal(draft.confirmed, false)
+  assert.equal(helpers.isCaptureCompositionDirty(draft), false)
+  assert.deepEqual(structuredClone(helpers.buildCaptureCompositionBody(sessionId, draft)), {
+    sessionId, expectedRevision: 0, config: { ...defaults, stickers: [] },
+  })
+  for (const [field, value] of Object.entries({ backgroundColor: '#fde8e8', stripStyle: 'retro', photoFilter: 'warm', caption: 'A photo' })) {
+    const edited = { ...draft, config: { ...draft.config, [field]: value } }
+    assert.equal(helpers.isCaptureCompositionDirty(edited), true)
+    assert.equal(helpers.isCaptureCompositionDirty({ ...edited, config: { ...edited.config, [field]: defaults[field] } }), false)
+  }
+})
+
+await check('Save projects only the allowed config and request keys, echoing server sticker order and values', () => {
+  const draft = helpers.createCaptureCompositionDraft({ revision: 5, config: savedConfig })
+  assert.equal(draft.confirmed, true)
+  const config = { ...draft.config, caption: 'Edit', stickers: [], unexpected: true }
+  const body = helpers.buildCaptureCompositionBody(sessionId, { ...draft, config, lockedAt: 'ignored' })
+  assert.strictEqual(body.config.stickers, stickers)
+  assert.deepEqual(structuredClone(body), { sessionId, expectedRevision: 5, config: { ...savedConfig, caption: 'Edit' } })
+})
+
+await check('Only validated ready records for the current session and deadline can load or acknowledge a save', () => {
+  assert.equal(parse(200, saved()).status, 'ready')
+  assert.equal(parse(200, saved(1, savedConfig), 0).status, 'ready')
+  const locked = saved(2, savedConfig, '2026-11-15T10:29:00.000Z')
+  assert.equal(parse(200, locked).locked, true)
+  assert.equal(helpers.parseCaptureCompositionReply(200, locked, sessionId.toUpperCase(), deadline).status, 'ready')
+  for (const invalid of [null, [], {}, { ...saved(), sessionId: otherSessionId }, { ...saved(), expiresAt: '2026-11-15T10:31:00Z' },
+    { ...saved(), expiresAt: 'bad' }, { ...saved(), status: 'not_ready' }, saved(0, savedConfig), saved(2, null),
+    saved(1, savedConfig, 'bad'), saved(2, { ...savedConfig, theme: 'retro' }), { ...saved(), extra: true }]) {
+    assert.equal(parse(200, invalid).status, 'unavailable')
+  }
+  assert.equal(parse(200, saved(2, savedConfig), 0).status, 'unavailable')
+  assert.equal(parse(201, saved()).status, 'unavailable')
+})
+
+await check('Conflicts require a different, coherent revision and config and are allowed only on PUT', () => {
+  const conflict = { error: 'Changed', code: 'revision_conflict', revision: 2, config: savedConfig }
+  assert.deepEqual(structuredClone(parse(409, conflict, 1)), { status: 'conflict', draft: { revision: 2, config: savedConfig } })
+  assert.equal(parse(409, { ...conflict, revision: 0, config: null }, 1).status, 'conflict')
+  for (const [status, body, expectedRevision] of [
+    [409, conflict], [400, conflict, 1], [409, conflict, 2], [409, { ...conflict, config: null }, 1],
+    [409, { ...conflict, revision: 0 }, 1], [409, { ...conflict, revision: 2_147_483_648 }, 1],
+    [409, { ...conflict, config: { ...savedConfig, photoFilter: 'other' } }, 1],
+  ]) assert.equal(parse(status, body, expectedRevision).status, 'unavailable')
+})
+
+await check('Caption validation matches the route’s UTF-16 limit and handles invalid Unicode', () => {
+  for (const caption of ['', 'é'.repeat(80), '😊'.repeat(40), 'Line 1\nLine 2']) {
+    assert.equal(helpers.getCompositionCaptionError(caption), null)
+  }
+  for (const caption of ['é'.repeat(81), '😊'.repeat(41), 'NUL\u0000', '\uD800', '\uDC00']) {
+    assert.equal(typeof helpers.getCompositionCaptionError(caption), 'string')
+  }
+})
+
+await check('Mount reads with the opaque session; only explicit save writes and adopts the server acknowledgement', async () => {
+  let record = saved()
+  const server = ({ method, body }) => {
+    if (method === 'PUT') record = saved(record.revision + 1, { ...body.config, caption: 'Acknowledged' })
+    return Response.json(record)
+  }
+  const client = mountDraft(server)
+  const initial = await client.load()
+  assert.equal(client.calls[0].url, `${endpoint}?sessionId=${sessionId}`)
+  assert.equal(client.calls[0].method, 'GET')
+  assert.equal(initial.saved, false)
+  assert.equal(initial.canSave, false)
+  await initial.save()
+  initial.edit('caption', 'Unacknowledged')
+  assert.equal(client.calls.length, 1)
+  const edited = client.render()
+  assert.equal(edited.canSave, true)
+  const inFlight = edited.save()
+  void edited.save()
+  const saving = client.render()
+  assert.equal(saving.status, 'saving')
+  assert.equal(saving.canEdit, false)
+  assert.equal(saving.canSave, false)
+  await inFlight
+  assert.equal(client.calls.length, 2)
+  const put = client.calls[1]
+  assert.equal(put.url, endpoint)
+  assert.equal(put.method, 'PUT')
+  assert.deepEqual(put.body, { sessionId, expectedRevision: 0, config: { ...defaults, caption: 'Unacknowledged', stickers: [] } })
+  assert.deepEqual(structuredClone(put.init.headers), { 'Content-Type': 'application/json' })
+  for (const { init } of client.calls) {
+    assert.equal(init.credentials, 'same-origin')
+    assert.equal(init.cache, 'no-store')
+    assert.equal(init.redirect, 'error')
+  }
+  assert.equal(client.render().saved, true)
+  assert.equal(client.render().config.caption, 'Acknowledged')
+  assert.equal(client.render().canSave, false)
+  client.unmount()
+  const reopened = await mountDraft(server).load()
+  assert.equal(reopened.config.caption, 'Acknowledged')
+  assert.equal(reopened.saved, true)
+})
+
+await check('Two clients preserve conflicting edits until Load latest draft accepts the server snapshot', async () => {
+  let record = saved(1, savedConfig)
+  const server = ({ method, body }) => {
+    if (method === 'GET') return Response.json(record)
+    if (body.expectedRevision !== record.revision) {
+      return failure(409, 'revision_conflict', { revision: record.revision, config: record.config })
+    }
+    record = saved(record.revision + 1, body.config)
+    return Response.json(record)
+  }
+  const a = mountDraft(server)
+  const b = mountDraft(server)
+  const [first, second] = await Promise.all([a.load(), b.load()])
+  first.edit('photoFilter', 'warm')
+  second.edit('caption', 'My edit')
+  await a.render().save()
+  await b.render().save()
+  const conflict = b.render()
+  assert.equal(conflict.status, 'conflict')
+  assert.equal(conflict.config.caption, 'My edit')
+  assert.equal(conflict.canSave, false)
+  await conflict.save()
+  assert.equal(record.revision, 2)
+  conflict.loadLatest()
+  assert.equal(b.calls.length, 2)
+  const latest = b.render()
+  assert.equal(latest.saved, true)
+  assert.equal(latest.config.caption, savedConfig.caption)
+  assert.equal(latest.config.photoFilter, 'warm')
+  latest.edit('caption', 'New edit')
+  await b.render().save()
+  assert.equal(b.calls[2].body.expectedRevision, 2)
+  assert.deepEqual(b.calls[2].body.config.stickers, stickers)
+  assert.equal(record.revision, 3)
+})
+
+await check('Lost connections and 503s retain unsaved edits and repeat the same expected revision only on retry', async () => {
+  let attempts = 0
+  const client = mountDraft(({ method, body }) => {
+    if (method === 'GET') return Response.json(saved(4, savedConfig))
+    attempts++
+    if (attempts === 1) throw new TypeError('Network error')
+    if (attempts === 2) return failure(503, 'composition_unavailable')
+    if (attempts === 3) return { status: 200, json: async () => { throw new TypeError('Interrupted response body') } }
+    return Response.json(saved(5, body.config))
+  })
+  const initial = await client.load()
+  initial.edit('backgroundColor', '#d4f1f0')
+  for (let retry = 1; retry <= 3; retry++) {
+    await client.render().save()
+    await setImmediate()
+    const failed = client.render()
+    assert.equal(failed.status, 'retryable')
+    assert.equal(failed.config.backgroundColor, '#d4f1f0')
+    assert.equal(failed.saved, false)
+    assert.equal(failed.canSave, true)
+    assert.equal(attempts, retry)
+  }
+  await client.render().save()
+  assert.equal(client.render().saved, true)
+  for (const { body } of client.calls.slice(1)) assert.equal(body.expectedRevision, 4)
+})
+
+await check('Invalid settings retain edits, while an invalid caption blocks requests locally', async () => {
+  const client = mountDraft(({ method }) => method === 'GET' ? Response.json(saved()) : failure(400, 'invalid_render_config'))
+  const initial = await client.load()
+  initial.edit('caption', '\uD800')
+  const invalid = client.render()
+  assert.equal(invalid.canSave, false)
+  assert.ok(invalid.captionError)
+  await invalid.save()
+  assert.equal(client.calls.length, 1)
+  invalid.edit('caption', 'Keep this')
+  await client.render().save()
+  const rejected = client.render()
+  assert.equal(rejected.status, 'invalid_render_config')
+  assert.equal(rejected.config.caption, 'Keep this')
+  assert.equal(rejected.canEdit, true)
+  assert.equal(rejected.saved, false)
+  rejected.edit('caption', 'Try this')
+  assert.equal(client.render().status, 'ready')
+})
+
+await check('Lock and lifecycle failures make the panel read-only; ended rooms can still load', async () => {
+  const roomEnded = mountDraft(() => Response.json(saved(1, savedConfig)), { roomState: 'ended' })
+  const view = await roomEnded.load()
+  assert.equal(view.config.caption, savedConfig.caption)
+  assert.equal(view.canEdit, false)
+  const locked = await mountDraft(() => Response.json(saved(1, savedConfig, '2026-11-15T10:29:00Z'))).load()
+  assert.equal(locked.status, 'composition_locked')
+  assert.equal(locked.canEdit, false)
+  for (const code of ['composition_locked', 'composition_not_ready', 'session_changed']) {
+    const client = mountDraft(({ method }) => method === 'GET' ? Response.json(saved()) : failure(409, code))
+    const initial = await client.load()
+    initial.edit('caption', 'Keep this')
+    const waiting = client.render({ roomState: 'waiting' })
+    assert.equal(waiting.canSave, false)
+    await waiting.save()
+    assert.equal(client.calls.length, 1)
+    await client.render({ roomState: 'active' }).save()
+    const rejected = client.render()
+    assert.equal(rejected.status, code)
+    assert.equal(rejected.canEdit, false)
+    assert.equal(rejected.config.caption, 'Keep this')
+  }
+})
+
+await check('A 401 clears the draft and stops composition and gallery access on load or save', async () => {
+  const denied = mountDraft(() => failure(401, 'room_access_denied'))
+  assert.equal((await denied.load()).status, 'room_access_denied')
+  assert.equal(denied.accessLosses, 1)
+  const revoked = mountDraft(({ method }) => method === 'GET' ? Response.json(saved(1, savedConfig)) : failure(401, 'room_access_denied'))
+  const initial = await revoked.load()
+  initial.edit('caption', 'Unsaved')
+  const { save } = revoked.render()
+  await save()
+  assert.equal(revoked.accessLosses, 1)
+  assert.equal(revoked.render().config, null)
+  assert.equal(revoked.render().canSave, false)
+  await save() // Even a stale event handler cannot restart requests.
+  assert.equal(revoked.calls.length, 2)
+})
+
+await check('Expiry uses the current gallery clock even before a render, and aborts pending work at the deadline', async () => {
+  const client = mountDraft(() => Response.json(saved()), { now: deadline - 5 })
+  const initial = await client.load()
+  initial.edit('caption', 'Past the deadline')
+  const beforeExpiry = client.render()
+  assert.equal(beforeExpiry.canSave, true)
+  client.setServerNow(deadline)
+  await beforeExpiry.save()
+  assert.equal(client.calls.length, 1)
+  const expired = client.render({ nowMs: deadline })
+  assert.equal(expired.status, 'expired')
+  assert.equal(expired.canSave, false)
+  assert.equal(expired.config, null)
+  client.advance(0)
+  assert.equal(client.accessLosses, 1)
+
+  let respond
+  const pending = mountDraft(() => new Promise((resolve) => { respond = resolve }), { now: deadline - 5 })
+  pending.advance(0)
+  pending.advance(5)
+  assert.equal(pending.accessLosses, 1)
+  assert.equal(pending.calls[0].init.signal.aborted, true)
+  respond(Response.json(saved(1, savedConfig)))
+  await setImmediate()
+  assert.equal(pending.render({ nowMs: deadline }).config, null)
+})
+
+await check('Load failures can be retried explicitly; malformed JSON is unavailable; unmount aborts requests', async () => {
+  const retrying = mountDraft(() => retrying.calls.length === 1 ? failure(503, 'composition_unavailable') : Response.json(saved()))
+  const failed = await retrying.load()
+  assert.equal(failed.status, 'retryable')
+  await failed.retryLoad()
+  assert.equal(retrying.render().status, 'ready')
+  const malformed = await mountDraft(() => new Response('not JSON')).load()
+  assert.equal(malformed.status, 'unavailable')
+  assert.equal(malformed.canSave, false)
+
+  let respond
+  const pending = mountDraft(() => new Promise((resolve) => { respond = resolve }))
+  pending.advance(0)
+  pending.unmount()
+  assert.equal(pending.calls[0].init.signal.aborted, true)
+  assert.equal(pending.timers.size, 0)
+  respond(Response.json(saved(1, savedConfig)))
+  await setImmediate()
+  assert.equal(pending.render().config, null)
+})
+
+await check('Static markup labels the editors, announces conflicts, and links rejected settings to the fields', () => {
+  function panel(state) {
+    const { CompositionDraft } = loadPanel({
+      react: { useId, useRef }, 'react/jsx-runtime': jsxRuntime,
+      '@/hooks/use-capture-composition': { useCaptureComposition: () => ({ config: defaults, ...state }) },
+      '@/lib/photo-strip-finalization': finalization, './composition-draft.module.css': {},
+    })
+    return renderToStaticMarkup(createElement(CompositionDraft, { roomState: 'active' }))
+  }
+  const conflict = panel({ status: 'conflict', loadLatest() {} })
+  assert.match(conflict, /aria-live="polite"[^>]*><strong>Conflict<\/strong>/)
+  assert.match(conflict, /Your changes weren’t saved/)
+  assert.match(conflict, /<button[^>]+>Load latest draft<\/button>/)
+  assert.match(conflict, /<button type="submit" disabled="">Save<\/button>/)
+  const invalid = panel({ status: 'invalid_render_config', canEdit: true, canSave: true })
+  for (const label of ['Background color', 'Strip style', 'Photo filter', 'Caption']) assert.ok(invalid.includes(label))
+  const id = invalid.match(/id="([^"]+-settings-error)" role="alert"/)?.[1]
+  assert.ok(id)
+  assert.equal([...invalid.matchAll(/aria-describedby="([^"]+)"/g)].filter((match) => match[1].split(' ').includes(id)).length, 4)
+  assert.match(invalid, /maxLength="80"/i)
+})
+
+await check('Only a ready gallery mounts the panel; its session and server clock come from the snapshot', () => {
+  const nowMs = deadline - 60_000
+  const getServerNow = () => nowMs
+  const loseAccess = () => {}
+  const gallery = { sessionId, expiresAt, roomState: 'active', participantPosition: 'B' }
+  const state = { gallery, nowMs, getServerNow, loseAccess, status: 'ready' }
+  const draftProps = []
+  const { CaptureGalleryClient } = loadGalleryClient({
+    react: { Fragment }, 'react/jsx-runtime': jsxRuntime,
+    '@/hooks/use-capture-gallery': { useCaptureGallery: () => state },
+    '@/hooks/use-capture-gallery-previews': { useCaptureGalleryPreviews: () => ({}) },
+    './capture-gallery': {
+      CaptureGallery: () => null, CaptureGalleryShell: ({ children }) => children, CaptureGalleryState: () => null,
+    },
+    './composition-draft': { CompositionDraft: (props) => { draftProps.push(props); return null } },
+  })
+  const element = createElement(CaptureGalleryClient, { code: roomCode, initialResult: { status: 'ready', gallery } })
+  renderToStaticMarkup(element)
+  assert.equal(draftProps.length, 1)
+  assert.equal(draftProps[0].sessionId, sessionId)
+  assert.equal(draftProps[0].expiresAt, expiresAt)
+  assert.equal(draftProps[0].nowMs, nowMs)
+  assert.equal(draftProps[0].getServerNow, getServerNow)
+  assert.equal(draftProps[0].onAccessLost, loseAccess)
+  Object.assign(state, { gallery: null, status: 'not_ready' })
+  renderToStaticMarkup(element)
+  assert.equal(draftProps.length, 1)
+})
+
+console.log(`\n${passed} capture-composition-client test groups passed. Node helpers, mocked hook requests/timers and static markup only; no Postgres or browser execution.`)
