@@ -7,7 +7,7 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
-    "test:capture": "node scripts/test-synchronized-capture.mjs && node scripts/test-capture-gallery.mjs && node scripts/test-capture-composition.mjs && node scripts/test-capture-composition-client.mjs",
+    "test:capture": "node scripts/test-synchronized-capture.mjs && node scripts/test-capture-gallery.mjs && node scripts/test-capture-composition.mjs && node scripts/test-capture-composition-client.mjs && node scripts/test-capture-strip-preview.mjs",
     "progress": "node scripts/progress-report.mjs"
   },
   "dependencies": {

@@ -1,9 +1,9 @@
 'use client'
 
-import { Fragment } from 'react'
+import { Fragment, useCallback, useRef } from 'react'
 import { useCaptureGallery } from '@/hooks/use-capture-gallery'
 import { useCaptureGalleryPreviews } from '@/hooks/use-capture-gallery-previews'
-import type { CaptureGalleryFailure, CaptureGalleryResponse } from '@/lib/capture-gallery'
+import { galleryPhotoKey, type CaptureGalleryFailure, type CaptureGalleryResponse, type GalleryPhotoRef } from '@/lib/capture-gallery'
 import { CaptureGallery, CaptureGalleryLoading, CaptureGalleryShell, CaptureGalleryState } from './capture-gallery'
 import { CompositionDraft } from './composition-draft'
 
@@ -26,18 +26,45 @@ export function CaptureGalleryClient(props: CaptureGalleryClientProps) {
 function CaptureGallerySession({ code, initialResult, initialFailure = null }: CaptureGalleryClientProps) {
   const state = useCaptureGallery(code, initialResult, initialFailure)
   const previews = useCaptureGalleryPreviews(code, state.gallery, state.getServerNow, state.loseAccess, state.retry)
+  const { setVisible } = previews
+  const visibleKeys = useRef({ gallery: new Set<string>(), strip: new Set<string>() })
+
+  // The cache tracks one visibility flag per photo, so keep demand while either view needs it.
+  const setViewVisible = useCallback((view: 'gallery' | 'strip', refs: GalleryPhotoRef[], visible: boolean) => {
+    const current = visibleKeys.current[view]
+    const other = visibleKeys.current[view === 'gallery' ? 'strip' : 'gallery']
+    const changed = refs.filter((ref) => {
+      const key = galleryPhotoKey(ref)
+      if (current.has(key) === visible) return false
+      if (visible) current.add(key)
+      else current.delete(key)
+      return !other.has(key)
+    })
+    if (changed.length) setVisible(changed, visible)
+  }, [setVisible])
+  const setGalleryVisible = useCallback((refs: GalleryPhotoRef[], visible: boolean) => {
+    setViewVisible('gallery', refs, visible)
+  }, [setViewVisible])
+  const setStripVisible = useCallback((refs: GalleryPhotoRef[], visible: boolean) => {
+    setViewVisible('strip', refs, visible)
+  }, [setViewVisible])
+
   return <CaptureGalleryShell code={code}>
     {state.gallery ? <Fragment key={state.gallery.sessionId}>
       <CaptureGallery
         gallery={state.gallery} nowMs={state.nowMs} entries={previews.entries}
         error={state.error} isRefreshing={state.isRefreshing} onRetry={() => void state.retry()}
-        onVisible={previews.setVisible} onSelectPhoto={previews.selectPhoto}
+        onVisible={setGalleryVisible} onSelectPhoto={previews.selectPhoto}
         onRetryPhoto={previews.retryPhoto} onImageFailed={previews.imageFailed}
       />
       <CompositionDraft
         roomCode={code} sessionId={state.gallery.sessionId} roomState={state.gallery.roomState}
         expiresAt={state.gallery.expiresAt} nowMs={state.nowMs} getServerNow={state.getServerNow}
         onAccessLost={state.loseAccess}
+        preview={{
+          photos: state.gallery.photos, participants: state.gallery.participants, entries: previews.entries,
+          onVisible: setStripVisible, onRetryPhoto: previews.retryPhoto, onImageFailed: previews.imageFailed,
+        }}
       />
     </Fragment> : state.status === 'loading' ? <CaptureGalleryLoading /> : <CaptureGalleryState
       code={code} status={state.status} failure={state.error} busy={state.isRefreshing} onRetry={() => void state.retry()}

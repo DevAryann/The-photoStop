@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { setImmediate } from 'node:timers/promises'
 import { runInNewContext } from 'node:vm'
-import { createElement, Fragment, useId, useRef } from 'react'
+import { createElement, Fragment, useCallback, useId, useRef } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import * as jsxRuntime from 'react/jsx-runtime'
 import ts from 'typescript'
@@ -417,6 +417,7 @@ await check('Static markup labels the editors, announces conflicts, and links re
       react: { useId, useRef }, 'react/jsx-runtime': jsxRuntime,
       '@/hooks/use-capture-composition': { useCaptureComposition: () => ({ config: defaults, ...state }) },
       '@/lib/photo-strip-finalization': finalization, './composition-draft.module.css': {},
+      './composition-strip-preview': { CompositionStripPreview: () => null },
     })
     return renderToStaticMarkup(createElement(CompositionDraft, { roomState: 'active' }))
   }
@@ -437,13 +438,14 @@ await check('Only a ready gallery mounts the panel; its session and server clock
   const nowMs = deadline - 60_000
   const getServerNow = () => nowMs
   const loseAccess = () => {}
-  const gallery = { sessionId, expiresAt, roomState: 'active', participantPosition: 'B' }
+  const gallery = { sessionId, expiresAt, roomState: 'active', participantPosition: 'B', photos: [], participants: [] }
   const state = { gallery, nowMs, getServerNow, loseAccess, status: 'ready' }
   const draftProps = []
   const { CaptureGalleryClient } = loadGalleryClient({
-    react: { Fragment }, 'react/jsx-runtime': jsxRuntime,
+    react: { Fragment, useCallback, useRef }, 'react/jsx-runtime': jsxRuntime,
     '@/hooks/use-capture-gallery': { useCaptureGallery: () => state },
-    '@/hooks/use-capture-gallery-previews': { useCaptureGalleryPreviews: () => ({}) },
+    '@/hooks/use-capture-gallery-previews': { useCaptureGalleryPreviews: () => ({ entries: {}, setVisible() {} }) },
+    '@/lib/capture-gallery': { galleryPhotoKey: ({ attemptId, position }) => `${attemptId}:${position}` },
     './capture-gallery': {
       CaptureGallery: () => null, CaptureGalleryShell: ({ children }) => children, CaptureGalleryState: () => null,
     },

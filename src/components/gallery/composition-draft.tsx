@@ -8,6 +8,7 @@ import {
   type PhotoFilter,
   type PhotoStripStyle,
 } from '@/lib/photo-strip-finalization'
+import { CompositionStripPreview, type CompositionStripPreviewProps } from './composition-strip-preview'
 import styles from './composition-draft.module.css'
 
 const BACKGROUND_LABELS: Record<(typeof FINALIZED_BACKGROUND_COLORS)[number], string> = {
@@ -26,7 +27,11 @@ const DRAFT_NOTICES: Partial<Record<ReturnType<typeof useCaptureComposition>['st
   expired: 'The room has expired. The shared draft is no longer available.',
 }
 
-export function CompositionDraft(props: Parameters<typeof useCaptureComposition>[0]) {
+type CompositionDraftProps = Parameters<typeof useCaptureComposition>[0] & {
+  preview: Omit<CompositionStripPreviewProps, 'config' | 'nowMs'>
+}
+
+export function CompositionDraft(props: CompositionDraftProps) {
   const draft = useCaptureComposition(props)
   const { config, status } = draft
   const id = useId()
@@ -45,7 +50,7 @@ export function CompositionDraft(props: Parameters<typeof useCaptureComposition>
       : null
   )
 
-  return <section className={styles.panel} aria-labelledby={titleId}>
+  return <section className={config ? `${styles.panel} ${styles.panelWithPreview}` : styles.panel} aria-labelledby={titleId}>
     <header className={styles.heading}>
       <h2 id={titleId}>Shared strip draft</h2>
       <p>Save your strip settings to share them with your partner.</p>
@@ -106,5 +111,6 @@ export function CompositionDraft(props: Parameters<typeof useCaptureComposition>
         {config && <button type="submit" className={styles.save} disabled={!draft.canSave}>Save</button>}
       </div>
     </form>
+    {config && <CompositionStripPreview {...props.preview} config={config} nowMs={props.nowMs} />}
   </section>
 }
