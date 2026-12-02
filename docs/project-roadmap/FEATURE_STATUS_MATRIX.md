@@ -1,6 +1,6 @@
 # Photobooth feature status matrix
 
-**Date:** 2026-11-10 · **Updated:** 2026-12-02 (`69eb1bd`) · **Status:** evidence-backed planning baseline; not deployment certification.
+**Date:** 2026-11-10 · **Updated:** 2026-12-02 (`16be8e1`) · **Status:** evidence-backed planning baseline; not deployment certification.
 
 [Reassessment](PROJECT_REASSESSMENT.md) · [Vision/priorities](PRODUCT_VISION.md) · [Roadmap](MASTER_ROADMAP.md) · [Workflow](DEVELOPMENT_WORKFLOW.md)
 
@@ -125,7 +125,7 @@ All references are current source unless labelled historical/proposed. Test scri
 | Selectable spatial layouts | D | Classic fixed vertical geometry; no actual grid/collage selector. | I by default | P3/P4 four-image synchronized templates if approved; no classic cardinality change. |
 | Undo/redo | D | No edit-history stack found. | I | Conflict-aware bounded history; explicit conflict recovery remains L. |
 | Filter intensity | D | Presets only; no intensity slider. | O | Preview/export/persistence contract if added. |
-| Unified synchronized composition editor | C | `69eb1bd`, 2026-12-02: [composition draft editor](../../src/components/gallery/composition-draft.tsx) mounts in [the gallery client](../../src/components/gallery/capture-gallery-client.tsx) as one session-scoped editor for background, frame style, filter and caption, persisted through the composition route. Boundary: no photo selection/ordering, no live preview of the twelve photos, no renderer, no lock; verified only by mocked/static-markup tests, no browser. | L | P4 source/slot editing and live preview; P5 lock and render. |
+| Unified synchronized composition editor | B | `16be8e1`, 2026-12-02: [strip preview](../../src/components/gallery/composition-strip-preview.tsx) renders all twelve cached photos in a fixed vertical strip using the draft's current filter, background, frame preset and caption, mounted by [composition-draft.tsx](../../src/components/gallery/composition-draft.tsx) with visibility demand shared through [the gallery client](../../src/components/gallery/capture-gallery-client.tsx); [preview helpers](../../src/lib/capture-strip-preview.ts) hold the classic filter values and frame tokens. `69eb1bd`, 2026-12-02: persisted background/frame/filter/caption controls in the same editor. Boundary: a DOM/CSS preview of signed preview URLs, not the export renderer; no photo selection/ordering, no lock; tests defined in `scripts/test-capture-strip-preview.mjs` were not recorded as run and no browser was used. | L | P5 lock and canvas render; P2 real-browser preview check. |
 | Classic host final source/config pin | B | FINAL + DB 004 server validation/host authority. | L regression | Real guest/changed-source/concurrent-finalize/end acceptance. |
 | Classic generated PNG preview/download | B | CLASSIC Canvas/toBlob/Blob preview/download. | L regression | P2 actual file inspection, CORS, memory/browser behavior. |
 | Faithful crop/filter parity for variable-aspect classic sources | C | DOM cover versus Canvas stretched fixed 1080×810 frames. | L quality | P2 targeted geometry/filter fixes with tests; no unsupported print claim. |

@@ -1,6 +1,6 @@
 # Photobooth progress ledger
 
-**Snapshot:** 2026-12-02 · code `69eb1bd` · **This file records reality, not intent.**
+**Snapshot:** 2026-12-02 · code `16be8e1` · **This file records reality, not intent.**
 
 [Feature matrix](FEATURE_STATUS_MATRIX.md) · [MVP scope](MVP_SCOPE.md) · [Roadmap](MASTER_ROADMAP.md) · [Vision](PRODUCT_VISION.md) · [Workflow](DEVELOPMENT_WORKFLOW.md)
 
@@ -26,12 +26,12 @@ Status vocabulary is the matrix's, deliberately unchanged: **A** verified · **B
 | Field | Value |
 | --- | --- |
 | Launch definition | [MVP_SCOPE.md](MVP_SCOPE.md) — proposal awaiting your approval |
-| Last shipped capability | P3-lite B client composition draft editor (`69eb1bd`, 2026-12-02) |
-| Active phase | **P3-lite — one shared draft** (schema, GET/PUT and gallery draft editor landed; no lock, no renderer) |
-| Active slice | **P3-lite B landed** in `69eb1bd` — gallery editor with Saved / Not saved / conflict |
-| Next slice | **P4-lite or P5-lite** — applying the draft to the twelve photos needs a renderer, which is P5; pick one explicitly |
-| Blocked / waiting on you | Migration 009 unapplied to any live database; the new client suite has not been run or reported; manual two-device run still outstanding |
-| Working tree | Clean at `69eb1bd`; this ledger edit is the only uncommitted change |
+| Last shipped capability | P4-lite editor preview: live twelve-photo strip preview (`16be8e1`, 2026-12-02) |
+| Active phase | **P4-lite — shared editor** (draft presets and a fixed vertical strip preview landed in source; no lock, no renderer) |
+| Active slice | **P4-lite preview landed** in `16be8e1` — current draft settings rendered over the twelve cached photos |
+| Next slice | **P5-lite** — host lock, then a client canvas render with PNG download and share fallback |
+| Blocked / waiting on you | Migration 009 unapplied to any live database; no test output recorded for `16be8e1` (including the new strip-preview suite); manual two-device run still outstanding |
+| Working tree | Clean at `16be8e1`; this ledger edit is the only uncommitted change |
 
 Fresh checks from the 2026-11-28 snapshot, before `0711dc8`. Tests were not recorded for `0711dc8`:
 
@@ -50,6 +50,8 @@ For `1e9e497` only `node scripts/test-capture-composition.mjs` was rerun: **14 g
 
 For `69eb1bd` **no test output was recorded**, in the commit or by you. `scripts/test-capture-composition-client.mjs` (465 lines) is wired into `npm run test:capture` in `package.json`, but its own footer says it covers "Node helpers, mocked hook requests/timers and static markup only; no Postgres or browser execution." Until it is run, its checks are unverified.
 
+For `16be8e1` **no test output was recorded**, in the commit or by you. `scripts/test-capture-strip-preview.mjs` (273 lines, 7 checks) is wired into `npm run test:capture` in `package.json`, and `scripts/test-capture-composition-client.mjs` was updated only to mock the new imports. The new suite's footer states "Node helpers, static markup and mocked visibility/callbacks only; no browser, Postgres or Storage execution." `tsc`, `lint`, `build` and the other suites were not rerun.
+
 Everything above is isolated Node/contract level. **No live Postgres, Storage, TURN, proxy or physical-device acceptance exists for this snapshot.**
 
 ---
@@ -60,8 +62,8 @@ Run `npm run progress` (or `node scripts/progress-report.mjs`) to regenerate. Do
 
 | Scope | Total | A verified | B implemented | C partial | D absent |
 | --- | --- | --- | --- | --- | --- |
-| All in-scope requirements (§1–§5) | 101 | 6 | 46 | 18 | 31 |
-| Launch-essential (`L…`) only | 84 | 6 | 46 | 18 | 14 |
+| All in-scope requirements (§1–§5) | 101 | 6 | 47 | 17 | 31 |
+| Launch-essential (`L…`) only | 84 | 6 | 47 | 17 | 14 |
 
 By area (in-scope rows only):
 
@@ -70,10 +72,10 @@ By area (in-scope rows only):
 | 1. Entry, rooms and access | 18 | 0 | 10 | 1 | 7 |
 | 2. Camera, capture and transport | 18 | 2 | 12 | 1 | 3 |
 | 3. Gallery, persistence and collaboration | 21 | 2 | 12 | 1 | 6 |
-| 4. Editor, preview, download and sharing | 22 | 0 | 6 | 6 | 10 |
+| 4. Editor, preview, download and sharing | 22 | 0 | 7 | 5 | 10 |
 | 5. UX, security and operational readiness | 22 | 2 | 6 | 9 | 5 |
 
-**Honest reading:** the capture → gallery pipeline exists end to end in source, and a shared composition draft now has a schema, a revision-checked GET/PUT and a gallery editor that saves background, frame, filter and caption with Saved / Not saved / conflict feedback. Nothing downstream of the draft exists: no photo selection or ordering, no live preview, no renderer/export, no lock action, no retention/cleanup. Entry is still the weakest launch surface.
+**Honest reading:** the capture → gallery pipeline exists end to end in source, and a shared composition draft now has a schema, a revision-checked GET/PUT, a gallery editor that saves background, frame, filter and caption with Saved / Not saved / conflict feedback, and a live preview of all twelve photos in a fixed vertical strip. That preview is CSS over signed preview URLs, not a renderer. Nothing downstream of it exists: no photo selection or ordering, no renderer/export, no lock action, no retention/cleanup. Entry is still the weakest launch surface.
 
 ---
 
@@ -100,8 +102,8 @@ Cut items are deliberately absent. Read [MVP_SCOPE.md](MVP_SCOPE.md) §3 before 
 - [ ] *(cut)* item table, request receipts, CAS replay machinery
 
 ### P4-lite — shared editor
-- [ ] Reuse classic filters/backgrounds/frames/caption over all twelve photos
-- [ ] Fixed vertical strip; no drag, resize, layers, or layout selector
+- [x] Reuse classic filters/backgrounds/frames/caption over all twelve photos — `16be8e1` (CSS preview, not the export render; tests not run)
+- [x] Fixed vertical strip; no drag, resize, layers, or layout selector — `16be8e1`
 - [ ] *(cut)* themes, favourites, free stickers, undo/redo
 
 ### P5-lite — lock and output
@@ -124,7 +126,7 @@ Cut items are deliberately absent. Read [MVP_SCOPE.md](MVP_SCOPE.md) §3 before 
 | P1-lite entry honesty | **In progress** — P1a landed | `c17e9ea` + 63 isolated groups |
 | P2-lite one real journey | Not started | — |
 | P3-lite shared draft | **In progress** — schema, GET/PUT and gallery draft editor landed; no lock, no renderer | `1e9e497` + 14 isolated groups; `69eb1bd` untested |
-| P4-lite shared editor | Not started | — |
+| P4-lite shared editor | **Landed in source, unverified** — classic presets and a fixed vertical twelve-photo preview; no lock/render (P5) | `16be8e1`; tests not run, no browser |
 | P5-lite lock + output | Not started | — |
 | P6-lite retention | Not started | — |
 | P7 extras | Not planned for v1 | — |
@@ -149,6 +151,28 @@ Remaining known gap: no row records the P1a request-size budgets as distinct fro
 ## 7. Session log (newest first, append-only)
 
 ```
+2026-12-02  16be8e1  feat(capture): add live strip preview to the shared draft
+  P4-lite: src/lib/capture-strip-preview.ts maps the four filters to the
+  classic CSS values, the three frames to preset gap/inset/footer/border
+  tokens, and slot labels to capture order plus snapshot participant labels;
+  it also normalizes caption whitespace and picks the caption color.
+  composition-strip-preview.tsx renders the twelve cached photos as a fixed
+  vertical figure, gates image src on IntersectionObserver (scroll/resize
+  fallback) demand, shows Loading / unavailable placeholders with per-photo
+  retry, and drops entries past their TTL against the server clock.
+  composition-draft.tsx mounts it inside the draft panel, two columns from
+  880px; capture-gallery-client.tsx ref-counts gallery and strip visibility so
+  one view cannot cancel the other's demand. package.json adds
+  scripts/test-capture-strip-preview.mjs (7 checks) to test:capture;
+  test-capture-composition-client.mjs only updated its mocks. Tests not
+  recorded in this commit: neither the new suite nor the full capture suite
+  was reported as run, and the new suite itself states Node helpers, static
+  markup and mocked visibility/callbacks only — no browser, Postgres or
+  Storage. tsc, lint, build and the other suites were not rerun. Matrix moved
+  the unified composition editor row C→B and corrected its "no live preview"
+  boundary; §4 ticked both P4-lite items at CSS-preview fidelity. No unrelated
+  work bundled.
+
 2026-12-02  69eb1bd  feat(capture): add client composition draft editor
   P3-lite B: src/lib/capture-composition-client.ts builds a draft from the
   server snapshot, detects dirtiness, builds the PUT body with
