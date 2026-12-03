@@ -29,18 +29,19 @@ Status vocabulary: **A** verified · **B** implemented, not fully verified · **
 | Active milestone | **M1 — brand and wizard shell** (not started) |
 | Active task | M1.1 — replace global tokens/font, build the shared shell and home hero |
 | Blocked / waiting on you | Migration 009 unapplied to any live database; no test output recorded for `16be8e1`/`69eb1bd`; manual two-device run outstanding |
-| Working tree | Uncommitted docs overhaul (this change): DESIGN, UI_CLONE_SPEC, roadmap, MVP scope, progress, archive moves, starter-asset cleanup |
+| Working tree | Docs committed at `a076b6e`. Still uncommitted: agent/command prompt updates, `package.json` alias removal, `scripts/progress-report.mjs` deletion, and the five unused `public/*.svg` deletions |
 
-### What changed on 2026-12-03 (docs only)
+### What changed on 2026-12-03 (docs committed; cleanup local)
 
 - Replaced the dark visual system with the light/pink system from the reference screenshots.
 - Added a screen-by-screen clone spec (11 screens, copy, data, states).
 - Replaced the 7-phase roadmap with 4 large milestones.
 - Archived the old product/vision/reassessment/matrix and M1–M4 reconstruction docs under `docs/archive/`.
-- Removed unused Next starter SVGs, the empty `TEst/` folder and the generated `tsconfig.tsbuildinfo`.
-- Removed the obsolete `scripts/progress-report.mjs` and `npm run progress` (they parsed the archived matrix).
-- Rewrote the `progress`, `scribe` and `ship` agent/command prompts for milestone mode.
+- Deleted locally, not yet committed: unused Next starter SVGs, the empty `TEst/` folder and generated `tsconfig.tsbuildinfo`.
+- Deleted locally, not yet committed: the obsolete `scripts/progress-report.mjs` and `npm run progress` (they parsed the archived matrix).
+- Rewrote locally, not yet committed: the `progress`, `scribe` and `ship` agent/command prompts for milestone mode.
 - No application code changed. Verification was still run: `tsc`, `lint`, `test:capture` and `build` all pass (see §5).
+- Docs committed as `a076b6e` (24 files: design system, UI spec, roadmap, scope, ledger, archive moves, README, Claude.md). The tooling/cleanup batch listed above is still uncommitted.
 
 ---
 
@@ -137,21 +138,23 @@ No application code was changed by the docs overhaul; these runs prove the worki
 ## 6. Session log (newest first, append-only)
 
 ```
-2026-12-03  (uncommitted docs overhaul)
+2026-12-03  a076b6e  docs: rebuild design system, UI spec and roadmap
   Replaced DESIGN.md with the light/pink reference system (tokens, Nunito Sans,
   wizard shell, option cards, strip preview, dialogs, motion, responsive,
   accessibility, anti-patterns). Added UI_CLONE_SPEC.md with 11 screens,
   copy, states, data and code map. Rewrote MASTER_ROADMAP.md into four big
-  milestones (M1 shell, M2 shoot/pick, M3 style/output, M4 ship) and
-  MVP_SCOPE.md with the new launch gates and cut list. Rewrote PROGRESS.md.
-  Archived PRODUCT.md, PRODUCT_VISION.md, PROJECT_REASSESSMENT.md,
-  FEATURE_STATUS_MATRIX.md, M1-M4 reconstruction docs and SHARED_PHOTO_STRIP_V1.
-  Removed unused Next starter SVGs, empty TEst/ and generated tsconfig.tsbuildinfo,
-  plus the obsolete progress-report script/npm alias that parsed the archived
-  matrix. Rewrote the progress/scribe/ship agent prompts for milestone mode.
-  No app code changed. Re-ran tsc (pass), lint (0 errors, warnings only),
-  test:capture (13 capture + 30 gallery groups pass) and build (pass).
-  Next: M1.1 tokens + shell.
+  milestones (M1 shell, M2 shoot/pick, M3 style/output, M4 ship),
+  MVP_SCOPE.md with the new launch gates and cut list, PROGRESS.md,
+  DEVELOPMENT_WORKFLOW.md, docs/README.md and archive/README.md. Archived
+  PRODUCT.md, PRODUCT_VISION.md, PROJECT_REASSESSMENT.md,
+  FEATURE_STATUS_MATRIX.md, M1-M4 reconstruction docs and
+  SHARED_PHOTO_STRIP_V1. Added backend-reference banners to ARCHITECTURE.md
+  and DATABASE.md; rewrote README.md and Claude.md for the new direction.
+  Docs only; no app code changed. Re-ran tsc (pass), lint (0 errors, warnings
+  only), test:capture (13 capture + 30 gallery groups pass) and build (pass).
+  Not in this commit, still uncommitted: .opencode prompts, package.json
+  alias removal, scripts/progress-report.mjs deletion, five public/*.svg
+  deletions. Next: M1.1 tokens + shell.
 
 2026-12-02  16be8e1  feat(capture): add live strip preview to the shared draft
   P4-lite: src/lib/capture-strip-preview.ts maps the four filters to CSS
