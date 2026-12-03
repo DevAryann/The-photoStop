@@ -29,19 +29,19 @@ Status vocabulary: **A** verified · **B** implemented, not fully verified · **
 | Active milestone | **M1 — brand and wizard shell** (not started) |
 | Active task | M1.1 — replace global tokens/font, build the shared shell and home hero |
 | Blocked / waiting on you | Migration 009 unapplied to any live database; no test output recorded for `16be8e1`/`69eb1bd`; manual two-device run outstanding |
-| Working tree | Docs committed at `a076b6e`. Still uncommitted: agent/command prompt updates, `package.json` alias removal, `scripts/progress-report.mjs` deletion, and the five unused `public/*.svg` deletions |
+| Working tree | Clean at `daf2a86` |
 
-### What changed on 2026-12-03 (docs committed; cleanup local)
+### What changed on 2026-12-03 (docs + tooling committed)
 
 - Replaced the dark visual system with the light/pink system from the reference screenshots.
 - Added a screen-by-screen clone spec (11 screens, copy, data, states).
 - Replaced the 7-phase roadmap with 4 large milestones.
 - Archived the old product/vision/reassessment/matrix and M1–M4 reconstruction docs under `docs/archive/`.
-- Deleted locally, not yet committed: unused Next starter SVGs, the empty `TEst/` folder and generated `tsconfig.tsbuildinfo`.
-- Deleted locally, not yet committed: the obsolete `scripts/progress-report.mjs` and `npm run progress` (they parsed the archived matrix).
-- Rewrote locally, not yet committed: the `progress`, `scribe` and `ship` agent/command prompts for milestone mode.
+- Deleted unused Next starter SVGs, the empty `TEst/` folder and generated `tsconfig.tsbuildinfo`.
+- Deleted the obsolete `scripts/progress-report.mjs` and `npm run progress` (they parsed the archived matrix).
+- Rewrote the `progress`, `scribe` and `ship` agent/command prompts for milestone mode.
 - No application code changed. Verification was still run: `tsc`, `lint`, `test:capture` and `build` all pass (see §5).
-- Docs committed as `a076b6e` (24 files: design system, UI spec, roadmap, scope, ledger, archive moves, README, Claude.md). The tooling/cleanup batch listed above is still uncommitted.
+- Docs committed as `a076b6e`; tooling/cleanup committed as `daf2a86`.
 
 ---
 
@@ -138,6 +138,16 @@ No application code was changed by the docs overhaul; these runs prove the worki
 ## 6. Session log (newest first, append-only)
 
 ```
+2026-12-03  daf2a86  chore: retire stale progress tooling and starter assets
+  Committed the tooling/cleanup half of the docs overhaul: progress, scribe
+  and ship agents plus next/record/ship commands now describe milestone
+  checkpoints instead of micro-slices; removed the obsolete
+  scripts/progress-report.mjs and the npm run progress alias that parsed the
+  archived feature matrix; deleted the five unused Next starter SVGs in
+  public/. package.json still parses. No app code changed. tsc, lint,
+  test:capture and build were already run green on this tree (see §5).
+  Working tree clean. Next: M1.1 tokens + shell.
+
 2026-12-03  a076b6e  docs: rebuild design system, UI spec and roadmap
   Replaced DESIGN.md with the light/pink reference system (tokens, Nunito Sans,
   wizard shell, option cards, strip preview, dialogs, motion, responsive,
