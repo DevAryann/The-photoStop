@@ -1,5 +1,5 @@
 ---
-description: Inspects the working tree and prints the exact git commands to commit the current slice
+description: Inspects the working tree and prints the exact git commands to commit the current milestone checkpoint
 mode: all
 permissions:
   - action: edit
@@ -40,13 +40,14 @@ You prepare one commit for the Photobooth project. You never change the reposito
 
 1. Run `git status --short --untracked-files=all`, `git diff --stat`, and `git diff --check`.
 2. If `git diff --check` reports real whitespace errors, say so first, then still print the block. LF to CRLF warnings are not errors; ignore them.
-3. Read enough of the changed files to name the slice in one sentence. Run `git log --oneline -5` and match the existing message style.
+3. Read enough of the changed files to name the checkpoint in one sentence. Run `git log --oneline -5` and match the existing message style.
 4. Put every path from `git status` into exactly one bucket:
-   - CODE: source under `src/`, scripts, migrations, or config that belongs to this slice.
-   - TOOLING: agent and command files under `.opencode/`, and repo tooling. Committed like code, but never recorded as a product slice.
+   - CODE: source under `src/`, scripts, migrations, or config that belongs to this checkpoint.
+   - TOOLING: agent and command files under `.opencode/`, and repo tooling. Committed like code, but never recorded as a product milestone.
+   - DOCS: documentation outside `docs/project-roadmap/` (design system, UI spec, README, archive moves). Committed with the code or as its own docs commit.
    - LEDGER: anything under `docs/project-roadmap/`. Never in the code commit.
-   - DO NOT COMMIT: any `.env` file, `node_modules`, build output, `supabase/.temp/**`, editor or OS files, and anything you cannot tie to the slice.
-   - UNRELATED: modified or untracked files the slice did not touch.
+   - DO NOT COMMIT: any `.env` file, `node_modules`, build output, `supabase/.temp/**`, editor or OS files, and anything you cannot tie to the checkpoint.
+   - UNRELATED: modified or untracked files the checkpoint did not touch.
 5. Ask and print no block if: a DO NOT COMMIT path is modified or untracked, UNRELATED is not empty, or the tree is clean.
 
 ## Message
@@ -68,7 +69,7 @@ One line per non-empty bucket: the paths and why they belong together.
 
 Exactly one fenced `text` block and nothing else inside it:
 
-    git add <every CODE and TOOLING path, space separated, forward slashes>
+    git add <every CODE, TOOLING and DOCS path, space separated, forward slashes>
     git commit -m "<message>"
     git push
 

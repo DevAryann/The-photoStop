@@ -1,5 +1,5 @@
 ---
-description: Print the exact git add, commit and push commands for the current slice
+description: Print the exact git add, commit and push commands for the current milestone checkpoint
 agent: ship
 ---
 

@@ -1,9 +1,9 @@
 ---
-description: Record an accepted slice in the progress ledger and matrix
+description: Record an accepted milestone checkpoint in the progress ledger
 agent: scribe
 ---
 
-Record the accepted slice in the progress ledger.
+Record the accepted milestone checkpoint in the progress ledger.
 
 Target commit: $ARGUMENTS
 
