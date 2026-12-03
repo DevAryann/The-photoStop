@@ -1,5 +1,7 @@
 # Photobooth Architecture
 
+> **Status:** backend reference. The UI sections predate the visual rebuild; use [DESIGN.md](DESIGN.md) and [UI_CLONE_SPEC.md](UI_CLONE_SPEC.md) for the current front-of-house direction.
+
 **Version**: 1.0  
 **Last Updated**: 2026-08-25
 

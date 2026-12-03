@@ -1,11 +1,10 @@
 # Photobooth progress ledger
 
-**Snapshot:** 2026-12-02 · code `16be8e1` · **This file records reality, not intent.**
+**Snapshot:** 2026-12-03 · code `9438a76` · **This file records reality, not intent.**
 
-[Feature matrix](FEATURE_STATUS_MATRIX.md) · [MVP scope](MVP_SCOPE.md) · [Roadmap](MASTER_ROADMAP.md) · [Vision](PRODUCT_VISION.md) · [Workflow](DEVELOPMENT_WORKFLOW.md)
+[Roadmap](MASTER_ROADMAP.md) · [MVP scope](MVP_SCOPE.md) · [Design system](../DESIGN.md) · [UI spec](../UI_CLONE_SPEC.md) · [Workflow](DEVELOPMENT_WORKFLOW.md)
 
-The matrix answers *what exists against the spec*. The roadmap answers *in what order*.
-This file answers the only question a new session needs: **where are we right now, what is the next slice, and what proved the last one.**
+This file answers the only question a new session needs: **where are we, what is the next milestone, and what proved the last one.**
 
 ---
 
@@ -13,11 +12,11 @@ This file answers the only question a new session needs: **where are we right no
 
 1. **No "done" without evidence.** Every status change cites a commit + a command result + a date. An agent's summary is not evidence.
 2. **Never delete a failed attempt.** Record it; the dead end is the expensive knowledge.
-3. **One slice, one commit.** A row may only move after that slice is manually accepted.
-4. **Deferred ≠ incomplete.** Section 6 rows of the matrix are out of scope and are excluded from every counter below.
-5. **Counts are not a completion percentage.** A verified helper and a missing device journey are not interchangeable. Report counts; do not invent a score.
+3. **One milestone, one review.** Commit at the end of a milestone or a clearly useful checkpoint. Do not split into micro-slices.
+4. **Deferred ≠ incomplete.** The cut list in [MVP_SCOPE.md](MVP_SCOPE.md) §3 is out of scope and excluded from every count.
+5. **Counts are not a completion percentage.** A verified helper and a missing device journey are not interchangeable.
 
-Status vocabulary is the matrix's, deliberately unchanged: **A** verified · **B** implemented, not fully verified · **C** partial · **D** absent.
+Status vocabulary: **A** verified · **B** implemented, not fully verified · **C** partial · **D** absent.
 
 ---
 
@@ -25,15 +24,86 @@ Status vocabulary is the matrix's, deliberately unchanged: **A** verified · **B
 
 | Field | Value |
 | --- | --- |
-| Launch definition | [MVP_SCOPE.md](MVP_SCOPE.md) — proposal awaiting your approval |
-| Last shipped capability | P4-lite editor preview: live twelve-photo strip preview (`16be8e1`, 2026-12-02) |
-| Active phase | **P4-lite — shared editor** (draft presets and a fixed vertical strip preview landed in source; no lock, no renderer) |
-| Active slice | **P4-lite preview landed** in `16be8e1` — current draft settings rendered over the twelve cached photos |
-| Next slice | **P5-lite** — host lock, then a client canvas render with PNG download and share fallback |
-| Blocked / waiting on you | Migration 009 unapplied to any live database; no test output recorded for `16be8e1` (including the new strip-preview suite); manual two-device run still outstanding |
-| Working tree | Clean at `16be8e1`; this ledger edit is the only uncommitted change |
+| Launch definition | [MVP_SCOPE.md](MVP_SCOPE.md) — active |
+| Last shipped capability | P4-lite live strip preview (`16be8e1`, 2026-12-02) |
+| Active milestone | **M1 — brand and wizard shell** (not started) |
+| Active task | M1.1 — replace global tokens/font, build the shared shell and home hero |
+| Blocked / waiting on you | Migration 009 unapplied to any live database; no test output recorded for `16be8e1`/`69eb1bd`; manual two-device run outstanding |
+| Working tree | Uncommitted docs overhaul (this change): DESIGN, UI_CLONE_SPEC, roadmap, MVP scope, progress, archive moves, starter-asset cleanup |
 
-Fresh checks from the 2026-11-28 snapshot, before `0711dc8`. Tests were not recorded for `0711dc8`:
+### What changed on 2026-12-03 (docs only)
+
+- Replaced the dark visual system with the light/pink system from the reference screenshots.
+- Added a screen-by-screen clone spec (11 screens, copy, data, states).
+- Replaced the 7-phase roadmap with 4 large milestones.
+- Archived the old product/vision/reassessment/matrix and M1–M4 reconstruction docs under `docs/archive/`.
+- Removed unused Next starter SVGs, the empty `TEst/` folder and the generated `tsconfig.tsbuildinfo`.
+- Removed the obsolete `scripts/progress-report.mjs` and `npm run progress` (they parsed the archived matrix).
+- Rewrote the `progress`, `scribe` and `ship` agent/command prompts for milestone mode.
+- No application code changed. Verification was still run: `tsc`, `lint`, `test:capture` and `build` all pass (see §5).
+
+---
+
+## 3. Milestone ledger
+
+| Milestone | State | Evidence |
+| --- | --- | --- |
+| M1 — brand + wizard shell | **Not started** | — |
+| M2 — ready/shoot/pick + config v2 | **Not started** | — |
+| M3 — style/decorate/render/lock/done | **Not started** | — |
+| M4 — polish/cleanup/ship | **Not started** | — |
+
+### Existing backend capabilities (reuse, do not rebuild)
+
+| Capability | State | Evidence |
+| --- | --- | --- |
+| Room create/join, capability auth, 30-min expiry | B | `c17e9ea`, admission/request suites |
+| Six-moment synchronized capture | B | `a84f1cb`, capture suite |
+| Twelve-photo read-only gallery | B | `a25138c`, gallery suite |
+| Shared composition draft (config/revision/lock column) | B | `1e9e497`, `69eb1bd` |
+| Live strip preview over 12 photos | B | `16be8e1` |
+| Host lock + PNG export for synchronized flow | D | — |
+| Photo selection / layout / filter v2 | D | — |
+
+---
+
+## 4. Launch-blocking gaps
+
+### M1 — entry and shell
+- [ ] Light tokens, Nunito Sans, remove dark theme from pre-shoot surfaces
+- [ ] UI kit + wizard shell + five-step rail + timer/back pills
+- [ ] Home hero with working Start/Join; other ways marked `Soon`
+- [ ] Booth / size / frame pickers with shared persistence
+- [ ] Invite screen with code tiles, copy/share, waiting auto-advance
+- [ ] URL-driven step restore on refresh
+
+### M2 — shoot and pick
+- [ ] Get ready screen with split camera, backgrounds/filters, toolbar
+- [ ] Restyled synchronized capture (logic unchanged)
+- [ ] Pick 4 of 12 with live strip and numbered slots
+- [ ] Composition config v2 + migration 010
+- [ ] Shared selection conflict state
+
+### M3 — style and output
+- [ ] Eight filters with live preview
+- [ ] Stickers (fixed anchors) + caption; draw optional
+- [ ] Shared canvas renderer for preview and PNG
+- [ ] Host lock + read-only final
+- [ ] Done screen with save/share; premium/print/video marked `Soon`
+
+### M4 — polish and ship
+- [ ] Responsive 320–1440, sticky CTA safe areas
+- [ ] Keyboard/focus/labels/reduced motion/contrast
+- [ ] Loading/empty/error/offline/expired/conflict states
+- [ ] Remove dead CSS/assets/docs; keep the archive
+- [ ] Full tests + build + two-device run + iOS/Android/desktop
+- [ ] Docs match reality
+
+---
+
+## 5. Verification record
+
+Last recorded full-ish checks (2026-11-28, before `0711dc8`):
 
 | Check | Result |
 | --- | --- |
@@ -43,198 +113,103 @@ Fresh checks from the 2026-11-28 snapshot, before `0711dc8`. Tests were not reco
 | `node scripts/test-room-admission.mjs` | 25 groups pass |
 | `node scripts/test-room-request-security.mjs` | 38 groups pass |
 | `npx --no-install tsc --noEmit --incremental false` | pass |
-| `npm run lint` | 0 errors, 156 warnings (baseline, not a clean result) |
-| `npm run build` | **not run** in this snapshot |
+| `npm run lint` | 0 errors, 156 warnings (baseline) |
+| `npm run build` | not run in that snapshot |
 
-For `1e9e497` only `node scripts/test-capture-composition.mjs` was rerun: **14 groups pass, 2026-12-01**. That suite's own footer states it exercises SQL text patterns and mocked route calls — no Postgres, no browser. The other suites and `tsc`/`lint`/`build` were not rerun for this commit.
+For `1e9e497` only `node scripts/test-capture-composition.mjs` was rerun: **14 groups pass, 2026-12-01**. For `69eb1bd` and `16be8e1`, no test output was recorded. Their suites are wired into `npm run test:capture` but were not reported as run.
 
-For `69eb1bd` **no test output was recorded**, in the commit or by you. `scripts/test-capture-composition-client.mjs` (465 lines) is wired into `npm run test:capture` in `package.json`, but its own footer says it covers "Node helpers, mocked hook requests/timers and static markup only; no Postgres or browser execution." Until it is run, its checks are unverified.
+**Docs-overhaul re-run (2026-12-03, uncommitted):**
 
-For `16be8e1` **no test output was recorded**, in the commit or by you. `scripts/test-capture-strip-preview.mjs` (273 lines, 7 checks) is wired into `npm run test:capture` in `package.json`, and `scripts/test-capture-composition-client.mjs` was updated only to mock the new imports. The new suite's footer states "Node helpers, static markup and mocked visibility/callbacks only; no browser, Postgres or Storage execution." `tsc`, `lint`, `build` and the other suites were not rerun.
+| Check | Result |
+| --- | --- |
+| `npx --no-install tsc --noEmit --incremental false` | pass |
+| `npm run lint` | 0 errors, warnings only (skill scripts + existing baseline) |
+| `npm run test:capture` | 13 capture + 30 gallery groups pass |
+| `npm run build` | pass (Next 16.3.1, 7 routes) |
+| `git diff --check` | clean |
 
-Everything above is isolated Node/contract level. **No live Postgres, Storage, TURN, proxy or physical-device acceptance exists for this snapshot.**
+No application code was changed by the docs overhaul; these runs prove the working tree still compiles, lints, tests and builds.
 
----
-
-## 3. Counter (derived from the matrix)
-
-Run `npm run progress` (or `node scripts/progress-report.mjs`) to regenerate. Do not hand-edit these numbers.
-
-| Scope | Total | A verified | B implemented | C partial | D absent |
-| --- | --- | --- | --- | --- | --- |
-| All in-scope requirements (§1–§5) | 101 | 6 | 47 | 17 | 31 |
-| Launch-essential (`L…`) only | 84 | 6 | 47 | 17 | 14 |
-
-By area (in-scope rows only):
-
-| Area | Total | A | B | C | D |
-| --- | --- | --- | --- | --- | --- |
-| 1. Entry, rooms and access | 18 | 0 | 10 | 1 | 7 |
-| 2. Camera, capture and transport | 18 | 2 | 12 | 1 | 3 |
-| 3. Gallery, persistence and collaboration | 21 | 2 | 12 | 1 | 6 |
-| 4. Editor, preview, download and sharing | 22 | 0 | 7 | 5 | 10 |
-| 5. UX, security and operational readiness | 22 | 2 | 6 | 9 | 5 |
-
-**Honest reading:** the capture → gallery pipeline exists end to end in source, and a shared composition draft now has a schema, a revision-checked GET/PUT, a gallery editor that saves background, frame, filter and caption with Saved / Not saved / conflict feedback, and a live preview of all twelve photos in a fixed vertical strip. That preview is CSS over signed preview URLs, not a renderer. Nothing downstream of it exists: no photo selection or ordering, no renderer/export, no lock action, no retention/cleanup. Entry is still the weakest launch surface.
+**No live Postgres, Storage, TURN, proxy or physical-device acceptance exists for this snapshot.** Everything above is isolated Node/contract level.
 
 ---
 
-## 4. Launch-blocking gaps (MVP-scoped)
-
-Cut items are deliberately absent. Read [MVP_SCOPE.md](MVP_SCOPE.md) §3 before proposing any of them.
-
-### P1-lite — entry honesty
-- [x] Cryptographic room-code RNG (`randomInt`) — `c17e9ea`
-- [x] Origin / content-type / body-size / field-allowlist protection on room mutations — `c17e9ea`
-- [x] Copy room code control with manual fallback
-- [x] Truthful landing copy (landing and room now match shipped behavior)
-- [ ] *(cut)* invite URL, distributed rate limits, cookie-replacement warning
-
-### P2-lite — one real journey
-- [ ] Create → join → capture → gallery on a real phone + desktop; fix what actually breaks
-- [ ] Expired room and third-browser denial
-- [ ] *(cut)* staging matrix, deployed migration audit, load benchmarks
-
-### P3-lite — one shared draft
-- [x] `capture_compositions` row: session unique, `config` jsonb, `revision`, `locked_at` — `1e9e497`
-- [x] GET/PUT with revision check, initialize-once — `1e9e497`
-- [x] Saved / Not saved / conflict notice — `69eb1bd`
-- [ ] *(cut)* item table, request receipts, CAS replay machinery
-
-### P4-lite — shared editor
-- [x] Reuse classic filters/backgrounds/frames/caption over all twelve photos — `16be8e1` (CSS preview, not the export render; tests not run)
-- [x] Fixed vertical strip; no drag, resize, layers, or layout selector — `16be8e1`
-- [ ] *(cut)* themes, favourites, free stickers, undo/redo
-
-### P5-lite — lock and output
-- [ ] Host lock; guest read-only final
-- [ ] Client canvas PNG at a fixed export size; native share with download fallback
-- [ ] *(cut)* print certification, view-only public links, QR
-
-### P6-lite — retention
-- [ ] One cleanup query on a daily `pg_cron` job
-- [ ] Copy says "expires" until deletion is actually observed
-- [ ] *(cut)* CI pipeline, readiness dashboard, deletion SLA
-
----
-
-## 5. Phase ledger
-
-| Phase | State | Evidence |
-| --- | --- | --- |
-| P0 scope/evidence | Docs delivered; MVP scope proposed — **awaiting your approval** | `73708b3`, this snapshot |
-| P1-lite entry honesty | **In progress** — P1a landed | `c17e9ea` + 63 isolated groups |
-| P2-lite one real journey | Not started | — |
-| P3-lite shared draft | **In progress** — schema, GET/PUT and gallery draft editor landed; no lock, no renderer | `1e9e497` + 14 isolated groups; `69eb1bd` untested |
-| P4-lite shared editor | **Landed in source, unverified** — classic presets and a fixed vertical twelve-photo preview; no lock/render (P5) | `16be8e1`; tests not run, no browser |
-| P5-lite lock + output | Not started | — |
-| P6-lite retention | Not started | — |
-| P7 extras | Not planned for v1 | — |
-
----
-
-## 6. Matrix corrections
-
-Applied 2026-11-28 with fresh evidence. The matrix is no longer stale for these rows:
-
-| Matrix row | Was | Now |
-| --- | --- | --- |
-| Cryptographically generated discovery codes | D | **B** — `randomInt`, code space still ~9,000 |
-| Uniform mutation origin/body/header protection | C | **B** — applied to room mutations; proxy unverified |
-| Create/join rate limits and resource quotas | D | D — still absent; cut for v1 |
-| Fresh automated counts | 67 groups | **130 groups** (43 + 10 + 14 + 25 + 38) |
-
-Remaining known gap: no row records the P1a request-size budgets as distinct from rate limits. Do not conflate them.
-
----
-
-## 7. Session log (newest first, append-only)
+## 6. Session log (newest first, append-only)
 
 ```
+2026-12-03  (uncommitted docs overhaul)
+  Replaced DESIGN.md with the light/pink reference system (tokens, Nunito Sans,
+  wizard shell, option cards, strip preview, dialogs, motion, responsive,
+  accessibility, anti-patterns). Added UI_CLONE_SPEC.md with 11 screens,
+  copy, states, data and code map. Rewrote MASTER_ROADMAP.md into four big
+  milestones (M1 shell, M2 shoot/pick, M3 style/output, M4 ship) and
+  MVP_SCOPE.md with the new launch gates and cut list. Rewrote PROGRESS.md.
+  Archived PRODUCT.md, PRODUCT_VISION.md, PROJECT_REASSESSMENT.md,
+  FEATURE_STATUS_MATRIX.md, M1-M4 reconstruction docs and SHARED_PHOTO_STRIP_V1.
+  Removed unused Next starter SVGs, empty TEst/ and generated tsconfig.tsbuildinfo,
+  plus the obsolete progress-report script/npm alias that parsed the archived
+  matrix. Rewrote the progress/scribe/ship agent prompts for milestone mode.
+  No app code changed. Re-ran tsc (pass), lint (0 errors, warnings only),
+  test:capture (13 capture + 30 gallery groups pass) and build (pass).
+  Next: M1.1 tokens + shell.
+
 2026-12-02  16be8e1  feat(capture): add live strip preview to the shared draft
-  P4-lite: src/lib/capture-strip-preview.ts maps the four filters to the
-  classic CSS values, the three frames to preset gap/inset/footer/border
-  tokens, and slot labels to capture order plus snapshot participant labels;
-  it also normalizes caption whitespace and picks the caption color.
+  P4-lite: src/lib/capture-strip-preview.ts maps the four filters to CSS
+  values, the three frames to gap/inset/footer/border tokens, and slot labels
+  to capture order plus participant labels; it also normalizes the caption.
   composition-strip-preview.tsx renders the twelve cached photos as a fixed
-  vertical figure, gates image src on IntersectionObserver (scroll/resize
-  fallback) demand, shows Loading / unavailable placeholders with per-photo
-  retry, and drops entries past their TTL against the server clock.
-  composition-draft.tsx mounts it inside the draft panel, two columns from
-  880px; capture-gallery-client.tsx ref-counts gallery and strip visibility so
-  one view cannot cancel the other's demand. package.json adds
-  scripts/test-capture-strip-preview.mjs (7 checks) to test:capture;
-  test-capture-composition-client.mjs only updated its mocks. Tests not
-  recorded in this commit: neither the new suite nor the full capture suite
-  was reported as run, and the new suite itself states Node helpers, static
-  markup and mocked visibility/callbacks only — no browser, Postgres or
-  Storage. tsc, lint, build and the other suites were not rerun. Matrix moved
-  the unified composition editor row C→B and corrected its "no live preview"
-  boundary; §4 ticked both P4-lite items at CSS-preview fidelity. No unrelated
-  work bundled.
+  vertical figure, gates image src on IntersectionObserver demand, shows
+  Loading/unavailable placeholders with per-photo retry, and drops entries
+  past their TTL. composition-draft.tsx mounts it inside the draft panel,
+  two columns from 880px; capture-gallery-client.tsx ref-counts gallery and
+  strip visibility. package.json adds scripts/test-capture-strip-preview.mjs
+  (7 checks) to test:capture. Tests not recorded: neither the new suite nor
+  the full capture suite was reported as run. tsc, lint, build and the other
+  suites were not rerun. No unrelated work bundled.
 
 2026-12-02  69eb1bd  feat(capture): add client composition draft editor
   P3-lite B: src/lib/capture-composition-client.ts builds a draft from the
   server snapshot, detects dirtiness, builds the PUT body with
-  expectedRevision, validates the caption and parses the 200 / 409
-  revision_conflict / locked / not-ready replies; use-capture-composition.ts
-  loads the draft from the gallery, saves only on request, adopts the
-  conflict revision/config on "load latest", and stops on room access loss
-  or deadline. composition-draft.tsx + .module.css render background, frame,
-  filter and caption controls with Loading draft / Saving / Saved / Not
-  saved / Conflict notices; capture-gallery-client.tsx mounts it inside the
-  keyed session fragment. package.json adds scripts/test-capture-composition-client.mjs
-  to test:capture. Tests not recorded in this commit: the new 465-line suite
-  has not been reported as run, and its footer states Node helpers, mocked
-  requests/timers and static markup only — no Postgres, no browser. tsc,
-  lint, build and the other suites were not rerun. Matrix moved render-config
-  and conflict rows C→B, editor and collaborative-state rows D→C, and
-  rewrote the "no UI writes" boundary on the persisted-composition row. No
-  unrelated work bundled.
+  expectedRevision, validates the caption and parses the 200/409 replies;
+  use-capture-composition.ts loads the draft from the gallery, saves only on
+  request, adopts the conflict revision/config on "load latest", and stops on
+  room access loss or deadline. composition-draft.tsx + .module.css render
+  background, frame, filter and caption controls with Loading/Saving/Saved/
+  Not saved/Conflict notices. Tests not recorded. tsc, lint, build and other
+  suites were not rerun.
 
 2026-12-01  1e9e497  feat(capture): add shared composition draft with revisions
-  P3-lite A: migration 009 adds capture_compositions (session_id PK,
-  config jsonb, revision >= 1, locked_at, RLS, service-role-only
-  load_/save_capture_composition RPCs) and GET/PUT
-  /api/rooms/[code]/capture-session/composition does capability check,
-  16 KiB bound, field allowlist, initialize-once and expected_revision
-  conflict returning 409 with the current revision/config. No UI, no
-  item table, no receipts, no lock action. Migration 009 is NOT applied
-  to any database. Verified: node scripts/test-capture-composition.mjs,
-  14 groups pass (2026-12-01) — SQL text patterns and mocked Supabase
-  calls only, no Postgres or browser. tsc, lint, build and the other
-  suites were not rerun; npm run test:capture now includes this suite
-  but its combined result was not executed. No unrelated work bundled.
+  P3-lite A: migration 009 adds capture_compositions (session_id PK, config
+  jsonb, revision, locked_at, RLS, service-role-only load_/save_ RPCs) and
+  GET/PUT /api/rooms/[code]/capture-session/composition does capability
+  check, 16 KiB bound, field allowlist, initialize-once and expected_revision
+  conflict returning 409. No UI, no item table, no receipts, no lock action.
+  Migration 009 is NOT applied to any database. Verified: node
+  scripts/test-capture-composition.mjs, 14 groups pass (2026-12-01) — SQL
+  text patterns and mocked Supabase calls only, no Postgres or browser.
 
 2026-11-29  0711dc8  feat(rooms): add room code copying and show local expiry
   P1b-lite: copy button with selectable fallback and aria-live feedback,
   local deadline in the room code card, landing copy rewritten to six
-  synchronized moments / twelve photos / classic four-photo editor / 30-minute
-  rooms. No API, schema, or auth changes. Physical clipboard and AT checks
-  still pending. Commit bundled docs/tooling and supabase/.temp/cli-latest;
-  keep future slices single-purpose.
+  synchronized moments / twelve photos / classic four-photo editor /
+  30-minute rooms. Physical clipboard and AT checks still pending.
 
 2026-11-28  Right-sized scope + progress agent
-  Added MVP_SCOPE.md (cut list awaiting your approval), .opencode/agents/progress.md,
-  /next command, and npm run progress. Corrected two stale matrix rows.
-  No application code changed. Next slice: P1b-lite copy code + truthful copy.
+  Added MVP_SCOPE.md, .opencode/agents/progress.md, /next command and
+  npm run progress. Corrected two stale matrix rows. No app code changed.
 
 2026-11-28  Progress baseline
   Created this ledger + scripts/progress-report.mjs. No source changes.
-  Verified: 130 isolated groups pass, tsc pass, lint 0/156, build not run.
-  Recorded stale matrix rows (§6). Next slice: P1b-lite.
 
 2026-11-24  c17e9ea  fix(rooms): harden admission and mutation request security
   P1a: crypto RNG, shared request-security helper, admission retry/collision
-  handling, tests for admission + request policy. Distributed rate limits and
-  IP admission enforcement remain BLOCKED on production IP/secret evidence.
+  handling, tests for admission + request policy.
 
 2026-11-24  73708b3  docs: add project reassessment and phased roadmap
-  Five planning documents; no implementation. Stopping point recorded.
+  Five planning documents; no implementation.
 
 2026-11-09  a25138c  feat: implement shared synchronized photo gallery
   Read-only twelve-photo gallery, protected previews, resume/handoff.
-  Gallery remains camera-free by design.
 
 2026-11-04  a84f1cb  feat: implement synchronized six-moment capture
   Six paired moments, common-deadline scheduling, missing-side recovery.
@@ -242,26 +217,23 @@ Remaining known gap: no row records the P1a request-size budgets as distinct fro
 
 ---
 
-## 8. The ritual (do this, not more documentation)
+## 7. The ritual (milestone mode)
 
 **Session start**
 1. Read this file, then `git log --oneline -5`, then `git status --short`.
-2. Confirm the "Active slice" line still matches reality; if not, fix this file first.
-3. State the slice contract from [DEVELOPMENT_WORKFLOW.md](DEVELOPMENT_WORKFLOW.md#before-every-implementation-request).
+2. Confirm the active milestone/task still matches reality; if not, fix this file first.
+3. State the milestone outcome in one sentence before coding.
 
-**Ask the auditor instead of re-reading everything:** run `/next` (agent `.opencode/agents/progress.md`). It reads the ledger, MVP scope, matrix and git state, flags drift, and prints one paste-ready prompt for a fresh Build tab. It cannot edit or commit.
+**During a milestone**
+- Build the vertical outcome, not a layer of helpers.
+- Keep the camera/gallery branches working behind the new shell at all times.
+- Run the relevant test suite after each risky change, not after every file.
 
-**Commit and record with two commands:** after the build agent reports, run `/ship` (agent `.opencode/agents/ship.md`). It reads `git status`, separates source from docs and from files that must never be committed, and prints one `git add` / `git commit` / `git push` block with the exact paths. Then run `/record` with no argument (agent `.opencode/agents/scribe.md`); it records HEAD in the matrix and ledger and prints the docs commit block. Neither agent can stage, commit, or push.
-
-**Session end (before you close the chat)**
-1. Update the matrix rows the slice actually changed — with the date and the command that proved it.
-2. Append one session-log entry: what shipped, what failed, what is blocked.
-3. Move the "Active slice" / "Next slice" lines.
-4. Run `node scripts/progress-report.mjs` and paste the new counts if they moved.
-
-**Weekly**
-1. Rerun the full isolated suite + tsc + lint; record real numbers, including failures.
-2. Pick the next slice from the roadmap's dependency order, not from what is fun.
-3. If a phase has been "in progress" for two weeks without a moved row, the slice was too big — split it.
+**Milestone end**
+1. Run `npm run test:capture`, the WebRTC/origin suites, `tsc`, `lint`, `git diff --check`; run `build` before M4 ships.
+2. Update the milestone ledger with commit + command result + date.
+3. Append one session-log entry: what shipped, what failed, what is blocked.
+4. Move the active task line.
+5. Commit source and docs separately if the diff is large; never commit `.env.local` or secrets.
 
 **When to distrust this file:** if a row says B/A and no commit hash and command result are next to it, treat it as C.

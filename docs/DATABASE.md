@@ -1,5 +1,7 @@
 # Photobooth Database Schema (V1)
 
+> **Status:** backend reference. Schema/RLS/storage content is current; UI sections predate the visual rebuild.
+
 **Version**: 1.0  
 **Last Updated**: 2026-08-27
 

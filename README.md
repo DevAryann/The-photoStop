@@ -1,41 +1,49 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Photobooth
 
-Project deployment notes:
+A collaborative web photobooth: two people join a room, capture six synchronized moments, pick four photos, style the strip, and download a shared keepsake. No account required.
 
-- [Milestone 1 authoritative capture sessions](docs/AUTHORITATIVE_CAPTURE_SESSION_M1.md)
-- [Milestone 2 dual camera, secure signaling, and TURN](docs/DUAL_CAMERA_M2.md)
+The product is being rebuilt to match a light, pink, five-step photobooth wizard while keeping the existing capture, WebRTC, gallery and Supabase backend.
 
-## Getting Started
+## Stack
 
-First, run the development server:
+- Next.js 16 (App Router) + React 19 + TypeScript
+- Tailwind CSS v4 + CSS Modules
+- Supabase Postgres, Storage and Realtime
+- WebRTC for the paired camera view
+- Native Canvas for the final PNG (no image library)
+
+## Run locally
 
 ```bash
+npm install
+cp .env.example .env.local   # fill in Supabase + TURN values
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Open http://localhost:3000.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+## Checks
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+```bash
+npm run test:capture
+node scripts/test-webrtc.mjs
+node scripts/test-webrtc-origin.mjs
+node scripts/test-room-admission.mjs
+node scripts/test-room-request-security.mjs
+npx --no-install tsc --noEmit --incremental false
+npm run lint
+npm run build
+```
 
-## Learn More
+## Documentation
 
-To learn more about Next.js, take a look at the following resources:
+Start at [`docs/README.md`](docs/README.md).
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+- [`docs/DESIGN.md`](docs/DESIGN.md) — visual system.
+- [`docs/UI_CLONE_SPEC.md`](docs/UI_CLONE_SPEC.md) — screen-by-screen build spec.
+- [`docs/project-roadmap/MASTER_ROADMAP.md`](docs/project-roadmap/MASTER_ROADMAP.md) — four milestones.
+- [`docs/project-roadmap/PROGRESS.md`](docs/project-roadmap/PROGRESS.md) — current state and next task.
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+## Current status
 
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+The backend journey (rooms, synchronized capture, twelve-photo gallery, shared composition draft) exists in source. The UI is mid-rebuild: the light design system and wizard shell are the next milestone. See `PROGRESS.md` for evidence and known gaps.

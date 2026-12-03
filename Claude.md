@@ -42,22 +42,29 @@ The experience should feel playful, smooth, fast, and premium.
 
 ## Design Direction
 
-The product should feel like:
+The product should feel like the supplied reference screenshots:
 
-modern digital photobooth + nostalgic physical photo strip.
+light, pink, playful, premium photobooth wizard + nostalgic physical photo strip.
+
+Authoritative visual rules live in `docs/DESIGN.md`. Screen content and data live in
+`docs/UI_CLONE_SPEC.md`. Read both before building or restyling a screen.
 
 Prioritize:
-- smooth transitions
-- strong visual hierarchy
-- responsive design
-- playful micro-interactions
-- tasteful motion
-- excellent mobile experience
+- light near-white canvas, white cards, pink gradient primary CTAs
+- five-step wizard shell: Frame → Shoot → Pick → Style → Done
+- big, confident, sentence-case headings (34–56px, weight 800)
+- pill controls, 16–22px card radius, soft shadows
+- one decision per screen, one bottom CTA
+- live strip preview from Pick onward
+- smooth transitions, strong hierarchy, mobile-first layout
 - polished empty/loading/error states
 
-Avoid generic AI-generated SaaS aesthetics.
-
-Do not use unnecessary cards, gradients, excessive rounded containers, or generic layouts.
+Avoid:
+- the old dark navy theme
+- generic SaaS dashboards, sidebars, data tables
+- gradients on every surface (only the CTA and home hero)
+- tiny text, 4px radii, heavy shadows, icon-only navigation
+- fake actions (paywall, video, print, games, solo/group) that cannot work
 
 Use the Impeccable skill when designing or improving frontend UI.
 
@@ -148,9 +155,16 @@ Do not repeat large code blocks in explanations.
 
 Do not build features that have not been explicitly approved.
 
-Build the project incrementally.
+Work in the four milestones defined in `docs/project-roadmap/MASTER_ROADMAP.md`.
+Each milestone is a vertical, user-visible outcome, not a layer of helpers.
+Do not split work into micro-slices; commit at milestone checkpoints.
 
-Keep the existing application working after every milestone.
+Keep the existing capture/gallery backend working behind the new UI at all times.
+Reuse the existing APIs, hooks and Supabase schema. Add only additive config fields
+and migration 010 when required.
+
+No fake features: if a button cannot do the thing, mark it `Soon` or omit it.
+
 
 <!-- BEGIN:nextjs-agent-rules -->
 

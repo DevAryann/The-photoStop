@@ -1,813 +1,425 @@
-# Photobooth Visual Design Direction
+# Photobooth visual design system
 
-**Product Identity**: Modern digital photobooth × nostalgic physical photo strip
+**Status:** authoritative visual direction · supersedes the previous dark theme.
+**Reference:** the eleven supplied screenshots (getangie-style light photobooth wizard).
+**Product identity:** a playful, premium, physical-photo-strip experience. Light, soft, pink, tactile. Not a SaaS dashboard.
 
-**Target Feel**: Premium but playful, continuous session flow, Korean photobooth-inspired
-
----
-
-## 1. Color Philosophy
-
-### Foundation
-- **Background**: Near-black atmospheric (`#0a0e14` / `hsl(210, 32%, 6%)`)
-- **Surface**: Dark navy elevated surfaces (`#141b24` / `hsl(210, 28%, 11%)`)
-- **Canvas**: Photo presentation area (`#1a2332` / `hsl(210, 28%, 15%)`)
-
-### Accents
-- **Primary (Blue)**: `#4a9eff` — actions, selected states, progress
-- **Secondary (Pink/Red)**: `#ff4a7d` — highlights, CTAs, special moments
-- **Tertiary (Soft Purple)**: `#9d7fff` — tertiary actions, badges
-
-### Neutrals
-- **Text Primary**: `#f5f7fa` (near-white, high contrast)
-- **Text Secondary**: `#8a95a5` (muted, labels)
-- **Text Tertiary**: `#4a5563` (disabled, placeholders)
-- **Border**: `#2a3342` (subtle divisions)
-- **Border Active**: `#3a4555` (hover, focus states)
-
-### Semantic
-- **Success**: `#4ade80` — capture success, upload complete
-- **Warning**: `#fbbf24` — payment required, storage limit
-- **Error**: `#f87171` — camera denied, upload failed
-- **Info**: `#60a5fa` — tips, room codes
-
-### Usage Rules
-- Dark backgrounds create theatre-like focus on photos
-- Thin borders (1px) in neutral tones for subtle structure
-- Accent colors reserved for interactive elements and photos
-- Never use accent colors for large background fills
-- Photos are the primary visual element — UI recedes
+This file answers "how should it look and feel". [UI_CLONE_SPEC.md](UI_CLONE_SPEC.md) answers "which screen contains what".
 
 ---
 
-## 2. Typography Direction
+## 1. Non-negotiables
 
-### Font Stack
+1. **Light, not dark.** The app lives on a near-white canvas. Photos and the strip provide the colour.
+2. **Pink is the action colour.** A single pink gradient owns primary CTAs, active steps, selection rings and the brand mark.
+3. **Big, confident type.** Screen titles are 40–56px, weight 800, tight tracking. Body copy is quiet and grey.
+4. **Pill-first controls.** Primary buttons, back buttons, tabs, filters and category chips are fully rounded. Cards use 16–24px radius, never 4px.
+5. **One decision per screen.** Each wizard screen has one headline, one short subtitle, one choice surface and one bottom CTA.
+6. **The strip is always visible when it matters.** From Pick onward, the live strip preview sits beside (desktop) or above/below (mobile) the controls.
+7. **Soft depth only.** White surfaces, 1px warm-grey borders, low-spread shadows. No glassmorphism, no neon, no heavy gradients except the CTA and the home hero.
+8. **Playful, not childish.** Rounded and warm, but the typography and spacing stay premium. No clip-art UI chrome, no emoji as icons outside the sticker picker.
+
+---
+
+## 2. Colour tokens
+
+Add these to `src/app/globals.css` and expose them through Tailwind's `@theme inline`.
+
 ```css
---font-body: system-ui, -apple-system, 'Segoe UI', sans-serif;
---font-display: system-ui, -apple-system, 'Segoe UI', sans-serif;
---font-mono: 'SF Mono', Monaco, 'Cascadia Code', monospace;
+:root {
+  /* Canvas */
+  --bg: #f6f6f8;
+  --bg-soft: #fbfbfc;
+  --surface: #ffffff;
+  --surface-muted: #f1f1f4;
+  --surface-pink: #fff0f6;
+
+  /* Ink */
+  --ink: #17171c;
+  --ink-2: #62626e;
+  --ink-3: #9797a3;
+  --ink-inverse: #ffffff;
+
+  /* Lines */
+  --line: #e8e8ee;
+  --line-strong: #d8d8e2;
+
+  /* Brand */
+  --pink-50: #fff0f6;
+  --pink-100: #ffe1ec;
+  --pink-200: #ffc7dc;
+  --pink-300: #f9a3c4;
+  --pink-400: #f57aa9;
+  --pink-500: #ef4f8c;
+  --pink-600: #e33c7d;
+  --pink-700: #c92c69;
+
+  /* Accents (secondary only) */
+  --violet: #8b7cf6;
+  --violet-soft: #eeeafe;
+  --blue: #5b9cf8;
+  --blue-soft: #eaf2ff;
+  --mint: #8ed9bd;
+  --mint-soft: #e8f8f1;
+  --cream: #f2e3c6;
+  --slate: #6b7280;
+
+  /* Semantic */
+  --success: #1fa971;
+  --warning: #e59a12;
+  --error: #e5484d;
+  --info: #3f7fe8;
+
+  /* Gradients */
+  --gradient-cta: linear-gradient(100deg, #ee4b8a 0%, #f46aa0 55%, #f47fb0 100%);
+  --gradient-hero: linear-gradient(135deg, #f36a9f 0%, #d96bc4 45%, #8a7cf0 100%);
+
+  /* Radius */
+  --radius-pill: 999px;
+  --radius-xs: 8px;
+  --radius-sm: 12px;
+  --radius-md: 16px;
+  --radius-lg: 22px;
+  --radius-xl: 30px;
+
+  /* Shadow */
+  --shadow-xs: 0 1px 2px rgb(20 20 30 / 0.04);
+  --shadow-sm: 0 2px 8px rgb(20 20 30 / 0.05), 0 1px 2px rgb(20 20 30 / 0.04);
+  --shadow-md: 0 10px 30px rgb(20 20 30 / 0.08);
+  --shadow-lg: 0 28px 70px rgb(20 20 30 / 0.14);
+  --shadow-pink: 0 10px 30px rgb(239 79 140 / 0.28);
+}
 ```
 
-### Type Scale
-- **Display**: 48px / 56px (700) — hero moments only
-- **H1**: 32px / 40px (700) — screen titles
-- **H2**: 24px / 32px (600) — section headers
-- **H3**: 18px / 28px (600) — subsections
-- **Body**: 16px / 24px (400) — default text
-- **Small**: 14px / 20px (400) — secondary labels
-- **Caption**: 12px / 16px (500, uppercase, tracked) — tiny labels, room codes
+### Usage rules
 
-### Styling Patterns
-- **Labels**: 12px uppercase, 0.05em letter-spacing, 500 weight, secondary color
-- **Room Codes**: monospace, slightly larger tracking
-- **Countdown**: tabular-nums for alignment
-- **Photo Metadata**: small, secondary color, subtle
-- **Retro Details**: Use monospace sparingly for pixel-inspired elements (timers, counters)
+| Token | Use |
+| --- | --- |
+| `--bg` | Every wizard page background |
+| `--surface` | Cards, option tiles, dialogs, camera panels |
+| `--surface-pink` | Selected option background, soft callouts |
+| `--pink-500` / `--gradient-cta` | Primary CTA, active step, selected ring, brand accents |
+| `--violet` / `--blue` | Secondary highlights, gradient tails, "new" badges |
+| `--ink` | Headlines and primary labels |
+| `--ink-2` | Subtitles and helper copy |
+| `--ink-3` | Placeholders, disabled labels, timestamps |
+| `--line` | 1px card and input borders |
+| `--error` | Destructive actions and inline errors only |
 
-### Rules
-- Use font weight for hierarchy, not size jumps
-- Small uppercase labels for UI chrome (filters, options)
-- Body text rarely exceeds 60 characters width
-- Generous line-height for readability (1.5–1.6)
-- Avoid italic except for subtle emphasis
+**Do not** use pink as a large page background except the home hero. **Do not** mix more than one accent gradient on a screen.
 
 ---
 
-## 3. Spacing Philosophy
+## 3. Typography
 
-### Base Unit: 4px
+### Font
+
+Use **Nunito Sans** (Google Fonts, `next/font/google`) for both display and body. It matches the reference's warm, heavy, rounded-but-clean headings.
+
+```ts
+import { Nunito_Sans } from 'next/font/google'
+
+export const nunito = Nunito_Sans({
+  subsets: ['latin'],
+  weight: ['400', '600', '700', '800', '900'],
+  variable: '--font-nunito',
+})
+```
+
+Fallback: `system-ui, -apple-system, "Segoe UI", sans-serif`.
+No second display face. No monospace except the room-code tiles.
 
 ### Scale
-```
-1 → 4px    (tight)
-2 → 8px    (compact)
-3 → 12px   (cozy)
-4 → 16px   (comfortable, default inline)
-6 → 24px   (roomy, default block)
-8 → 32px   (spacious)
-12 → 48px  (generous section)
-16 → 64px  (large section)
-24 → 96px  (screen padding)
-```
 
-### Application
-- **Inline spacing**: 16px default (buttons, inputs)
-- **Block spacing**: 24px default (stacked components)
-- **Section spacing**: 48px (major sections)
-- **Screen padding**: 24px mobile, 48px desktop
-- **Photo grid gaps**: 8px (tight), 16px (comfortable)
-- **Option selectors**: 12px between items
+| Role | Size / line | Weight | Tracking |
+| --- | --- | --- | --- |
+| Display (home) | `clamp(44px, 7vw, 76px)` / 1.02 | 900 | -0.03em |
+| Page title | `clamp(34px, 4.6vw, 52px)` / 1.08 | 800 | -0.025em |
+| Section title | 24–28px / 1.2 | 800 | -0.02em |
+| Card title | 18px / 1.3 | 700 | -0.01em |
+| Body | 16px / 1.55 | 400 | 0 |
+| Body small | 14px / 1.5 | 400 | 0 |
+| Caption / label | 12px / 1.3 | 700 | 0.02em |
+| Button | 16–17px / 1 | 800 | 0 |
 
-### Negative Space Philosophy
-- Generous empty space emphasizes the photo as hero
-- Center compositions with balanced margins
-- Never cram — fewer elements with breathing room beats density
+Rules:
+- Titles are **sentence case**, never all-caps. ("Pick a frame", not "PICK A FRAME".)
+- Subtitles are `--ink-2`, max ~52ch, centred under the title.
+- Labels under option cards are 13–14px, weight 600, `--ink`.
+- Helper text is 13px, `--ink-3`.
+- No italic. No letter-spaced body copy.
 
 ---
 
-## 4. Border/Radius Philosophy
+## 4. Spacing, radius, depth
 
-### Borders
-- **Standard**: 1px solid `var(--border)`
-- **Active/Hover**: 1px solid `var(--border-active)`
-- **Accent**: 1px solid accent color (selected states)
-- **None**: Photo containers (photos touch edges)
+- Base unit: **4px**.
+- Page gutter: 20px mobile, 32px tablet, 48px desktop.
+- Content max-width: **1180px**; control column max-width **560px**.
+- Title → subtitle: 10px. Subtitle → choice surface: 28px. Choice surface → CTA: 32px.
+- Option grid gap: 12px mobile, 16px desktop.
+- Card padding: 16px mobile, 20–24px desktop.
+- Section gap: 40–56px.
 
-### Border Radius
-- **Minimal**: 4px (small buttons, inputs, chips)
-- **Standard**: 8px (cards, modals, panels)
-- **Large**: 12px (photo containers, major surfaces)
-- **Round**: 9999px (avatars, icon buttons, pills)
+Radius:
+- Pills and CTAs: `--radius-pill`.
+- Option cards / panels: `--radius-md` (16px) or `--radius-lg` (22px).
+- Dialogs: `--radius-xl` (30px).
+- Photo inside a strip: 2–4px (physical print feel).
+- Never use 4px on a container, never 40px on a small chip.
 
-### Rules
-- Subtle radius — avoid excessive rounding
-- Photos get 12px radius for friendly feel
-- UI controls get 4–8px for precision
-- Thin borders, never thick outlines
-- Use border sparingly — negative space preferred
-
----
-
-## 5. Button Styles
-
-### Primary
-```
-Background: Linear gradient (blue to pink, subtle)
-Text: White (--text-primary)
-Padding: 12px 24px
-Border Radius: 8px
-Font: 14px / 600 / uppercase / tracked
-Hover: Brightness lift + subtle scale (1.02)
-Active: Scale down (0.98)
-```
-
-### Secondary
-```
-Background: Transparent
-Border: 1px solid --border-active
-Text: --text-primary
-Padding: 12px 24px
-Hover: Border → accent color, subtle bg tint
-```
-
-### Ghost
-```
-Background: Transparent
-Text: --text-secondary
-Padding: 8px 16px
-Hover: Text → --text-primary, subtle bg tint
-```
-
-### Icon Button
-```
-Size: 40×40px
-Background: Transparent or subtle surface
-Border Radius: 9999px (round)
-Icon: 20×20px
-Hover: Background tint + scale
-```
-
-### Capture Button (Special)
-```
-Size: 80×80px (large touch target)
-Shape: Round
-Background: Gradient or solid accent
-Icon: Camera or countdown number
-Pulse animation on idle
-Press: Scale + haptic (if supported)
-```
-
-### Rules
-- Touch targets minimum 44×44px
-- Prominent CTAs use gradient or solid accent
-- Disabled: 50% opacity + cursor not-allowed
-- Loading: Spinner replaces text, button stays same size
-- Avoid text-transform except small uppercase labels
+Depth:
+- Default card: `--shadow-sm` + 1px `--line`.
+- Selected card: 2px `--pink-500` ring + `--surface-pink` background + `--shadow-sm`.
+- Floating pills (Back, timer): `--shadow-sm`.
+- Dialog: `--shadow-lg`.
+- Primary CTA: `--shadow-pink` at rest; lift 2px on hover.
 
 ---
 
-## 6. Input Styles
+## 5. Page architecture
 
-### Text Input
+Every wizard screen uses the same shell:
+
 ```
-Background: --surface (elevated)
-Border: 1px solid --border
-Padding: 12px 16px
-Border Radius: 8px
-Font: 16px (prevents iOS zoom)
-Placeholder: --text-tertiary
-
-Focus:
-  Border → accent color
-  Subtle glow (0 0 0 3px accent at 20% opacity)
-
-Error:
-  Border → error color
-  Error message below (12px, error color)
-```
-
-### Select / Dropdown
-```
-Same as text input
-Chevron icon right-aligned
-Dropdown: Elevated surface, 8px radius, subtle shadow
-Options: Hover background tint
+┌──────────────────────────────────────────────────────────┐
+│ [‹ Back]              ●—●—●—●—●              [⏱ 4:18]   │  top bar (72px)
+│                     Frame Shoot Pick Style Done          │
+│                                                          │
+│                    Pick a frame                          │  title block
+│             Your photos go in the white boxes.           │
+│                                                          │
+│   ┌──────────────────────────────────────────────────┐   │
+│   │                 choice surface                   │   │
+│   └──────────────────────────────────────────────────┘   │
+│                                                          │
+│                    [      Next      ]                    │  sticky bottom CTA
+└──────────────────────────────────────────────────────────┘
 ```
 
-### Checkbox / Radio
-```
-Size: 20×20px
-Border: 2px solid --border-active
-Border Radius: 4px (checkbox), 9999px (radio)
-Checked: Accent fill + white checkmark/dot
-Focus: Outline ring (accessibility)
-```
+### Top bar
+- Left: **Back** pill — white, 1px `--line`, `--shadow-sm`, 44px height, pink chevron, label `Back`. Always navigates one step, never loses captured photos without confirmation.
+- Centre: **StepRail** (five steps: Frame, Shoot, Pick, Style, Done).
+- Right: **Timer** pill — white, clock icon, `mm:ss`, tabular numerals. Shown from Frame through Done when a room deadline exists.
+- Mobile: Back pill and timer share the first row; rail sits below with smaller labels.
 
-### Slider / Range
-```
-Track: 4px height, --surface, rounded ends
-Thumb: 20×20px circle, accent color, subtle shadow
-Active: Scale thumb to 24×24px
-```
+### StepRail
+- 5 nodes on a dotted connector line.
+- Completed: pink fill + white check.
+- Active: pink fill + 4px white ring + pink outer ring; label `--ink` weight 800.
+- Upcoming: white fill + `--line-strong` border; label `--ink-3`.
+- Connector: 2px dotted `--line-strong`; completed segment pink.
+- Clicking a completed step is allowed. Clicking an upcoming step is disabled.
 
-### Rules
-- Always pair label with input (accessibility)
-- Error states immediately visible
-- Focus states prominent for keyboard navigation
-- Inputs stack vertically with 16px gap
-- Group related inputs visually
+### Bottom CTA
+- Full width of the control column, max 520px, 56px height, pill.
+- Primary: `--gradient-cta`, white 800 text, `--shadow-pink`.
+- Disabled: `--surface-muted`, `--ink-3`, no shadow, `cursor: not-allowed`.
+- On mobile it sticks above the safe area with a white-to-transparent fade behind it.
+- Secondary CTA: white pill, 1px `--line`, `--ink`, 800 text.
 
 ---
 
-## 7. Photo Presentation
+## 6. Core components
 
-### Photo Container
-```
-Aspect Ratio: Enforce (4:3 for capture, flexible for strips)
-Border Radius: 12px
-Background: --canvas (while loading)
-Object Fit: Cover (no distortion)
-Border: None (photo fills container edge-to-edge)
-```
+### 6.1 Buttons
 
-### Photo Grid
+**PrimaryCta**
 ```
-Gap: 8px (tight) or 16px (comfortable)
-Layout: CSS Grid, responsive columns
-Hover: Subtle lift (translateY(-2px)) + shadow
-Selected: Accent border (2px) + slight scale
+height: 56px; radius: pill; background: var(--gradient-cta); color: white;
+font: 800 17px; box-shadow: var(--shadow-pink);
+hover: translateY(-1px) brightness(1.02); active: scale(.985);
+focus-visible: 3px white ring + 2px pink offset;
 ```
 
-### Photo Strip Preview (Final Output)
+**SecondaryButton**
 ```
-Background: White (physical photo aesthetic)
-Padding: 16px (photo border simulation)
-Photos: Stacked vertically, equal height
-Metadata Strip: Bottom, small uppercase text, centered
-Shadow: Prominent drop shadow (physical object)
+height: 52px; radius: pill; background: white; border: 1px solid var(--line);
+color: var(--ink); font: 800 16px;
+hover: border-color: var(--pink-300); background: var(--pink-50);
 ```
 
-### Loading State
+**BackPill** — 44px, white, `--shadow-sm`, 1px `--line`, pink chevron + `Back` 800 14px.
+
+**IconButton** — 44×44 circle, white, 1px `--line`; hover `--surface-muted`.
+
+**TabPill** — inside a `--surface-muted` track with 4px padding. Active tab: white pill + `--shadow-xs` + `--ink` 800. Inactive: transparent + `--ink-2` 600. Used for Background/Face filter and Stickers/Draw/Text.
+
+### 6.2 Option card
+
+Used for booths, sizes, frames, filters, backgrounds.
+
 ```
-Skeleton: Animated gradient sweep (--surface to lighter)
-Blur-up: Low-res preview → full quality fade-in
+background: white; border: 1px solid var(--line); border-radius: var(--radius-md);
+padding: 10px; transition: 180ms ease;
+hover: border-color: var(--line-strong); transform: translateY(-2px); box-shadow: var(--shadow-sm);
+selected: border: 2px solid var(--pink-500); background: var(--pink-50); box-shadow: var(--shadow-sm);
+label: centred below preview, 13px 700;
 ```
 
-### Rules
-- Photos are always the visual hero
-- Maintain aspect ratio — never distort
-- Use subtle shadows to lift photos off background
-- Loading states feel fast (optimistic UI)
-- Physical photo strip gets white borders + shadow for tactile feel
+Selected state must never rely on colour alone: add a small pink check badge in the top-right.
+
+### 6.3 Frame preview
+
+A miniature vertical strip, not a photo. 4 stacked 4:3 rectangles with a 6–10px frame border and a 28px footer. Render it with CSS, no image asset. Frame colours: Black `#17171c`, White `#ffffff`, Cream `#f2e3c6`, Pink `#f7a8c4`, Blue `#9cc4f5`, Mint `#a9e2c8`, Slate `#6b7280`. Selected frame gets a 2px pink ring around the card, not around the strip.
+
+### 6.4 Photo strip preview
+
+The hero object. Always a real vertical strip:
+
+```
+width: 220–300px (desktop), 160–220px (mobile)
+background: selected frame colour
+padding: 10–14px
+photos: 4 × aspect-ratio 4/3, object-fit: cover, 2px gap
+footer: 28–36px, centred date + optional caption, 11–12px 700
+shadow: var(--shadow-md)
+transform: rotate(-1.5deg) on home hero only; straight in the wizard
+```
+
+- Never stretch a portrait into 4:3. Crop with `object-fit: cover`.
+- Loading: each slot shows a soft `--surface-muted` block with a tiny spinner, not a grey void.
+- Empty: dashed 1px `--line-strong` slot with a plus icon.
+- On mobile, the preview may collapse to a sticky mini-strip (72px wide) at the top of the controls.
+
+### 6.5 Choice grids
+
+- **Booth grid:** 6 cards, 3 columns desktop / 2 tablet / 1.5 mobile (horizontal scroll-snap on mobile).
+- **Size grid:** 4 cards, 2×2 mobile / 4 across desktop.
+- **Frame colours:** 7 cards, 4 across mobile / 7 across desktop.
+- **Filter grid:** 3 columns desktop / 2 mobile; each card shows a cropped sample of the first selected photo with the filter applied, plus the name.
+- **Background grid:** circular 64–72px thumbnails, 5–6 per row, grouped by category label.
+- **Sticker grid:** 5 columns desktop / 4 mobile; 56–64px tiles; pagination `‹ 1/4 ›` below.
+
+### 6.6 Dialogs
+
+- Overlay: `rgb(20 20 30 / 0.45)`, `backdrop-filter: blur(6px)`.
+- Panel: white, `--radius-xl`, `--shadow-lg`, max-width 520px, padding 28px.
+- Title 28px/800; subtitle 15px `--ink-2`; close button top-right 36px circle.
+- Mobile: bottom sheet, top radius 28px, drag handle, max-height 88dvh, scroll inside.
+- Always close on Escape and backdrop click unless the action is destructive.
+
+### 6.7 Room code
+
+- Five tiles, 56×64px, `--ink` background, white 30px 900 character, radius 12px, 8px gap.
+- Copy link + Share buttons below: white pills with pink text and 1px pink-200 border.
+- Waiting line: small pink spinner + `Waiting for your partner…` in `--ink-2`.
+- Manual fallback: the code is selectable text and a `Copy code` button; never rely on clipboard only.
+
+### 6.8 Toasts / inline feedback
+
+- Toast: white, `--shadow-md`, 1px `--line`, left 3px semantic bar, 14px text, bottom-centre mobile / top-right desktop.
+- Inline error: 13px `--error`, 6px above the control, icon optional.
+- Save state: `Saving…` / `Saved` / `Not saved` in 12px `--ink-3`, never a modal.
 
 ---
 
-## 8. Selection Controls
+## 7. Screen blueprints
 
-### Horizontal Option Selector (Filters, Layouts, Themes)
-```
-Layout: Horizontal scroll, snap-aligned
-Item: 80×80px (mobile) / 100×100px (desktop)
-Gap: 12px
-Border: 1px solid --border
-Border Radius: 8px
-Selected: Accent border (2px), subtle scale (1.05)
-Hover: Border → --border-active
-Label: Below item, 12px caption, centered
-```
+Detailed content, copy and states live in [UI_CLONE_SPEC.md](UI_CLONE_SPEC.md). Visual summary:
 
-### Thumbnail Grid (Stickers, Backgrounds)
-```
-Layout: Responsive grid (3–4 columns mobile, 6–8 desktop)
-Item: Square, flexible size
-Selected: Accent border + checkmark badge
-Hover: Lift + border change
-```
-
-### Toggle Group
-```
-Layout: Horizontal pills, connected
-Item: Padding 8px 16px, transparent
-Selected: Accent background, white text
-Border: Shared 1px border between items
-```
-
-### Rules
-- Touch-friendly sizing (minimum 44px targets)
-- Visual feedback immediate (no delay)
-- Selected state unmistakable (color + scale/border)
-- Scroll indicators visible on overflow
-- Labels always visible (not icon-only unless obvious)
+| Step | Screen | Visual centrepiece |
+| --- | --- | --- |
+| 0 | Home | Pink→violet gradient, white hero card, hanging strip mock |
+| 1 | Pick a booth | 6 wide cards with mini strip art + pink arrow |
+| 2 | Pick a size | 4 large cards with outline strip diagrams |
+| 3 | Pick a frame | Category chips + 7 colour strip cards |
+| 4 | Invite | 5 code tiles + copy/share + waiting |
+| 5 | Get ready | Split camera preview + background/filter grid + toolbar |
+| 6 | Shoot | Full camera stage, big countdown, 6 progress dots |
+| 7 | Pick your 4 | 6 thumbnails with numbered badges + live strip |
+| 8 | Pick a filter | 8 filtered samples + live strip |
+| 9 | Decorate | Stickers / Draw / Text tabs + sticker grid |
+| 10 | Done | Final strip + save/share/print + premium card |
 
 ---
 
-## 9. Navigation
+## 8. Motion
 
-### Pattern: Fixed Bottom Bar (Mobile) / Sidebar (Desktop)
-
-### Mobile Bottom Nav
-```
-Position: Fixed bottom
-Background: --surface with backdrop blur
-Height: 64px
-Items: 3–5 icons + labels
-Active: Accent color + slight scale
-Shadow: Elevated above content
-```
-
-### Desktop Sidebar
-```
-Position: Fixed left
-Width: 240px
-Background: --background (darkest)
-Padding: 24px
-Items: Vertical stack, icon + label
-Active: Accent border-left (3px) + background tint
-```
-
-### Progress Indicator (Multi-step Flow)
-```
-Position: Top, horizontal
-Style: Thin line (2px) or dots
-Active Step: Accent color
-Completed: Success color
-Upcoming: Muted
-Animation: Smooth fill transition
-```
-
-### Rules
-- Navigation never obscures photos
-- Current step always visible
-- Back action always accessible
-- Progress indicator shows where user is in flow
-- Mobile: bottom bar, desktop: sidebar or top minimal nav
+- Durations: 150ms hover, 220ms selection, 320ms step transition, 600ms capture flash.
+- Easing: `cubic-bezier(.22,1,.36,1)` for entrances; `ease-out` for exits.
+- Step transition: current content fades/translates 12px up, next content fades/translates in from 12px below. 260ms.
+- Option selection: border/background 180ms; preview cross-fade 220ms.
+- Strip build: photos drop in one by one, 70ms stagger, 260ms each.
+- Countdown: number scales 1.15 → 1 with a 120ms pop each second.
+- Respect `prefers-reduced-motion`: remove transforms, keep opacity fades under 100ms.
+- No parallax, no autoplay carousels, no bouncing UI chrome.
 
 ---
 
-## 10. Modal/Dialog Style
+## 9. Responsive rules
 
-### Overlay
-```
-Background: rgba(10, 14, 20, 0.8) (dark scrim)
-Backdrop Filter: blur(8px)
-Animation: Fade in (200ms)
-```
+| Breakpoint | Layout |
+| --- | --- |
+| `< 640px` | Single column; rail compact; controls below preview; CTA sticky; dialogs become sheets |
+| `640–1024px` | Two columns for preview + controls where useful; grids 2–3 columns |
+| `> 1024px` | Max 1180px container; 2-column editor (preview left, controls right); 4–7 column grids |
+| `> 1440px` | Same max width; increase outer breathing room only |
 
-### Dialog
-```
-Background: --surface
-Border Radius: 12px
-Padding: 24px
-Max Width: 480px (mobile: 90vw)
-Shadow: Large elevated shadow
-Animation: Fade + scale from 0.95
-```
-
-### Structure
-```
-Header: Title (H2) + close button (top-right icon)
-Body: Content, comfortable line-height
-Footer: Actions right-aligned, primary CTA right-most
-Gap: 24px between sections
-```
-
-### Sheet (Mobile Alternative)
-```
-Position: Fixed bottom
-Border Radius: 16px top corners only
-Slide Up: Animation from bottom
-Drag Handle: Centered pill (visual cue)
-```
-
-### Rules
-- Click outside to dismiss (unless critical action)
-- Escape key closes modal
-- Focus trap within modal (accessibility)
-- Mobile: prefer bottom sheets over center modals
-- Always provide close button (explicit exit)
+- No horizontal page scroll. Deliberate carousels only (booth cards on mobile, sticker categories).
+- Touch targets ≥ 44px. Space between tap targets ≥ 8px.
+- Safe-area padding for sticky CTAs: `padding-bottom: max(16px, env(safe-area-inset-bottom))`.
+- Camera stage: 4:3 on desktop, full-width portrait-friendly on mobile; never crop the participant labels.
 
 ---
 
-## 11. Loading States
+## 10. Accessibility
 
-### Skeleton Loader
-```
-Background: --surface
-Overlay: Animated gradient sweep (--surface → lighter → --surface)
-Border Radius: Match target component
-Duration: 1.5s infinite
-```
-
-### Spinner
-```
-Size: 20px (inline), 40px (page-level)
-Style: Circular, accent color, rotating arc
-Animation: 0.8s linear infinite
-```
-
-### Progress Bar
-```
-Height: 4px
-Background: --surface
-Fill: Accent color gradient
-Animation: Smooth width transition or indeterminate sweep
-Position: Top of container or inline
-```
-
-### Photo Upload
-```
-Style: Circular progress ring around photo thumbnail
-Percentage: Optional text overlay
-Complete: Checkmark icon, success color flash
-```
-
-### Countdown (Photo Capture)
-```
-Size: Large (64px number)
-Style: Tabular nums, bold, accent color
-Animation: Scale pulse on each second
-Sound: Optional beep/tick
-```
-
-### Rules
-- Never block UI without showing progress
-- Fast operations (<500ms): no spinner
-- Optimistic UI: show success immediately, revert on error
-- Skeleton matches final layout (prevents jarring shift)
-- Countdowns prominent and clear (capture prep)
+- Contrast: `--ink` on white ≈ 15:1; `--ink-2` ≈ 5.5:1; pink CTA text is white on `#ef4f8c` (≈ 4.6:1) — verify with the actual gradient stop.
+- Every icon-only button has an `aria-label`; every step has a visible text label.
+- Focus ring: 3px white + 2px `--pink-500`, offset 2px, on every interactive element.
+- Keyboard: Tab order follows visual order; arrow keys move within grids; Escape closes dialogs; Enter/Space activates.
+- Live regions for countdown, upload, save state, waiting-for-partner.
+- `prefers-reduced-motion` honoured.
+- Selected state uses ring + check + background, not colour alone.
+- Alt text: `Moment 3, you` / `Moment 3, partner`, never "image".
 
 ---
 
-## 12. Empty States
+## 11. Anti-patterns (do not ship)
 
-### Pattern: Icon + Heading + Description + Action
-
-### Visual Structure
-```
-Icon: 64×64px, secondary color, centered
-Heading: H3, primary color, centered
-Description: Body text, secondary color, centered, max 40ch
-Action: Primary button, centered below
-Spacing: 24px between elements
-```
-
-### Context-Specific Examples
-
-**No Photos Captured Yet**
-- Icon: Camera outline
-- Text: "Ready to capture memories"
-- Action: "Take your first photo"
-
-**No Room Found**
-- Icon: Search or room outline
-- Text: "Room not found"
-- Action: "Create a new room"
-
-**No Stickers Selected**
-- Icon: Sticker/star outline
-- Text: "Make it fun"
-- Action: Browse sticker library (horizontal scroll)
-
-### Rules
-- Friendly, encouraging tone
-- Always provide clear next action
-- Icon reflects context (not generic)
-- Avoid long explanations
-- Empty ≠ broken — make it inviting
+- Dark navy backgrounds, neon blue accents, uppercase micro-labels everywhere.
+- Generic SaaS: grey dashboard cards, 8px radius, sidebar navigation, data tables.
+- Pink gradients on every surface; the gradient is for primary action and the home hero only.
+- More than two font weights per screen; more than three type sizes.
+- Tiny 12px body copy; 4px-radius cards; heavy drop shadows on every tile.
+- Icon-only navigation with no labels.
+- Fake features: a paywall that cannot charge, a "video" button with no video, a "Group of 4" tile that cannot start a room. Show them as `Soon` or omit them.
+- Auto-playing music or animation.
+- Centred paragraphs longer than two lines.
 
 ---
 
-## 13. Error States
+## 12. Implementation map
 
-### Toast Notification (Transient Errors)
-```
-Position: Top-center or bottom-center
-Background: --surface with red accent border-left (4px)
-Padding: 16px 20px
-Border Radius: 8px
-Shadow: Elevated
-Duration: 4–6s (dismissible)
-Icon: Error icon, error color
-```
+| Concern | File |
+| --- | --- |
+| Tokens, base styles, font variable | `src/app/globals.css`, `src/app/layout.tsx` |
+| Shared UI primitives | `src/components/ui/*` (new) |
+| Wizard shell + step rail | `src/components/wizard/*` (new) |
+| Home hero | `src/app/page.tsx` |
+| Room wizard route/state | `src/app/room/[code]/page.tsx`, `src/components/room/room-client.tsx` |
+| Booth/size/frame pickers | `src/components/wizard/steps/*` (new) |
+| Invite screen | `src/components/wizard/invite-step.tsx` (new) |
+| Get ready | restyle `src/components/camera/synchronized-capture-view.tsx` + new setup panel |
+| Pick 4 | `src/components/wizard/pick-step.tsx` (new) + gallery data |
+| Filter/decorate | `src/components/editor/photo-strip-editor.tsx` + new step wrappers |
+| Final strip render | `src/lib/strip-renderer.ts` (new) + canvas |
+| Done screen | `src/components/wizard/done-step.tsx` (new) |
 
-### Inline Error (Form Validation)
-```
-Position: Below input field
-Text: 12px, error color
-Icon: Small warning icon (optional)
-Animation: Slide down + fade in
-```
-
-### Error Page (Critical Failures)
-```
-Layout: Centered content
-Icon: 64×64px, error color
-Heading: Clear error message (not "Error 500")
-Description: What happened + what to do
-Actions: Primary CTA (retry, go home)
-Secondary: Contact support (if severe)
-```
-
-### Examples
-
-**Camera Permission Denied**
-- "Camera access is required"
-- "Please enable camera permissions in your browser settings"
-- Action: "Open settings guide" / "Try again"
-
-**Upload Failed**
-- "Photo upload failed"
-- "Check your connection and try again"
-- Action: "Retry upload"
-
-**Room Full**
-- "This room is full"
-- "The maximum number of participants has been reached"
-- Action: "Create a new room"
-
-### Rules
-- Explain what happened (not just "Error")
-- Provide actionable next step
-- Never blame the user
-- Technical details in collapsed section (if needed)
-- Toast for non-blocking, inline for forms, page for critical
+Keep Tailwind v4 and CSS Modules. Do not add a component library for this.
 
 ---
 
-## 14. Motion/Animation Principles
+## 13. Acceptance checklist
 
-### Duration Scale
-```
-Instant: 0ms (no animation)
-Fast: 150ms (hover, focus)
-Standard: 250ms (transitions, reveals)
-Slow: 400ms (page transitions, major state changes)
-Very Slow: 600ms (capture countdown, special moments)
-```
-
-### Easing
-```
-Ease Out: Entering elements (ease-out, cubic-bezier(0, 0, 0.2, 1))
-Ease In: Exiting elements (ease-in, cubic-bezier(0.4, 0, 1, 1))
-Ease In-Out: State changes (ease-in-out, cubic-bezier(0.4, 0, 0.2, 1))
-Spring: Playful interactions (consider for photo capture feedback)
-```
-
-### Animation Targets
-
-**Hover/Focus**: Scale (1.02–1.05), brightness, border color
-**Click/Press**: Scale down (0.98), then release
-**Photo Capture**: Flash (white overlay fade), shutter sound, haptic
-**Page Transition**: Fade + subtle slide (20px)
-**Modal Open**: Fade overlay + scale dialog (0.95 → 1)
-**Loading**: Skeleton sweep, spinner rotation, progress fill
-**Success Moment**: Confetti (sparingly), checkmark scale + bounce
-**Photo Strip Build**: Photos slide/stack in sequence
-
-### Physical-Inspired Animations
-- Photo slides into frame (like dropping into a slot)
-- Photo strip prints down from top (sequential reveal)
-- Stickers "stick" with slight bounce
-- Countdown numbers flip/rotate (mechanical feel)
-
-### Rules
-- Respect `prefers-reduced-motion` (disable decorative animations)
-- Animations enhance, never delay (fast defaults)
-- Avoid animation on every element (creates chaos)
-- Performance: GPU-accelerated properties only (transform, opacity)
-- Special moments (capture, final preview) earn longer animations
-- Never animate layout-shifting properties (width, height, top, left)
-
----
-
-## 15. Responsive Behavior
-
-### Breakpoints
-```
-Mobile: < 640px
-Tablet: 640px – 1024px
-Desktop: > 1024px
-Large Desktop: > 1440px
-```
-
-### Layout Patterns
-
-**Mobile (< 640px)**
-- Single column
-- Bottom navigation
-- Full-width photos
-- Horizontal scrolling option selectors
-- Modals → bottom sheets
-- Screen padding: 24px
-- Camera: Full viewport (portrait)
-
-**Tablet (640–1024px)**
-- Two-column grids (where applicable)
-- Side navigation (collapsible)
-- Photo grid: 2–3 columns
-- Increased spacing
-- Screen padding: 48px
-- Camera: Constrained to reasonable size
-
-**Desktop (> 1024px)**
-- Sidebar navigation
-- Photo grid: 3–4 columns
-- Horizontal tool palettes
-- More generous spacing
-- Screen padding: 64–96px
-- Camera: Constrained center, tools on sides
-
-### Responsive Rules
-- Touch targets: 44×44px minimum (mobile)
-- Font sizes: Fluid scale (clamp)
-- Images: Responsive srcset for performance
-- Navigation: Bottom bar (mobile) → sidebar (desktop)
-- Modals: Bottom sheet (mobile) → centered dialog (desktop)
-- Camera: Portrait (mobile) → landscape options (desktop)
-- Never horizontal scroll for core content (only deliberate carousels)
-
-### Container Queries (where supported)
-- Use for component-level responsive (option selectors, photo grids)
-- Allows components to adapt to their container, not just viewport
-
----
-
-## 16. Accessibility Principles
-
-### Keyboard Navigation
-- All interactive elements focusable
-- Focus indicator: 2px accent outline with 2px offset
-- Tab order logical (top-to-bottom, left-to-right)
-- Escape closes modals
-- Enter/Space activates buttons
-- Arrow keys navigate option selectors
-
-### Screen Readers
-- Semantic HTML (button, nav, main, section)
-- Alt text on all photos (user-provided or "Photo {n}")
-- ARIA labels on icon-only buttons
-- ARIA live regions for dynamic content (countdown, upload progress)
-- Skip links (skip to main content)
-
-### Color & Contrast
-- Text contrast: Minimum 4.5:1 (body), 3:1 (large text)
-- Interactive elements: Minimum 3:1 against background
-- Never rely on color alone (use icons, labels, patterns)
-- Status colors paired with text/icons
-
-### Motion & Animation
-- Respect `prefers-reduced-motion`
-- Disable decorative animations when set
-- Keep essential transitions (instant instead of animated)
-
-### Touch & Input
-- Touch targets: 44×44px minimum
-- Adequate spacing between interactive elements (8px+)
-- Support for different input methods (mouse, touch, keyboard, stylus)
-
-### Visual Affordances
-- Buttons look clickable (not flat text)
-- Links underlined or clearly distinguished
-- Disabled states visually obvious (not just color)
-- Interactive elements have hover/focus states
-
-### Testing Checklist
-- Tab through entire flow
-- Test with screen reader (NVDA, JAWS, VoiceOver)
-- Test at 200% zoom
-- Test with high contrast mode
-- Test keyboard-only navigation
-- Test with reduced motion enabled
-
----
-
-## 17. Component Visual Rules
-
-### Cards
-**Avoid unless necessary** — prefer borderless sections with spacing
-- If used: Subtle border, 8–12px radius, minimal shadow
-- No heavy shadows or excessive elevation
-- Use sparingly (modals, elevated panels, photo containers)
-
-### Lists
-- Vertical stack, 16–24px gap
-- Dividers: 1px border, optional (prefer spacing)
-- Hover: Subtle background tint
-- Active/selected: Accent border-left (3px) or background tint
-
-### Badges/Pills
-- Small (20–24px height), rounded (9999px)
-- Background: Accent color or muted surface
-- Text: 12px, 600 weight, white or primary text
-- Use for counts, status, labels
-
-### Avatars
-- Round (9999px)
-- Sizes: 32px (small), 40px (default), 64px (large)
-- Fallback: Initials on accent background
-- Border: Optional 2px white ring (on dark backgrounds)
-
-### Dividers
-- Use sparingly (spacing preferred)
-- 1px, --border color
-- Horizontal: full-width or inset 16px
-- Vertical: Rare, use for tall side-by-side sections
-
-### Tooltips
-- Dark background (--surface + elevation), white text
-- Small text (14px), comfortable padding (8px 12px)
-- Border radius: 6px
-- Arrow/pointer: Optional
-- Delay: 500ms (not instant)
-- Touch: Show on tap, dismiss on second tap or outside click
-
----
-
-## 18. Things to Avoid
-
-### Visual Antipatterns
-❌ Generic SaaS dashboard aesthetic (big cards, lots of rounded corners)
-❌ Excessive gradients (one accent gradient is enough)
-❌ Rainbow colors (stick to defined palette)
-❌ Heavy drop shadows everywhere (use subtly)
-❌ Overly rounded corners (4–12px is plenty)
-❌ Excessive borders (use spacing instead)
-❌ Clutter (generous negative space always)
-❌ Tiny touch targets on mobile (<44px)
-❌ Long horizontal scrolls (except deliberate carousels)
-❌ Automatic carousels (user-controlled only)
-
-### Interaction Antipatterns
-❌ Animations on every hover (distracting)
-❌ Slow animations by default (respect user time)
-❌ Hover-only controls on touch devices
-❌ Modal on top of modal (flatten the flow)
-❌ Disabled buttons with no explanation why
-❌ Generic error messages ("Something went wrong")
-❌ Blocking loading spinners with no progress indication
-❌ Auto-play video/audio
-
-### Layout Antipatterns
-❌ Centered text for long paragraphs (hard to read)
-❌ Justified text (creates awkward spacing)
-❌ Tiny font sizes (<14px for body)
-❌ All-caps for long text (labels only)
-❌ Poor contrast (light gray on white)
-❌ Overly wide text blocks (>80ch)
-❌ Inconsistent spacing (use the scale)
-
-### Component Antipatterns
-❌ Icon-only buttons without tooltips
-❌ Mystery meat navigation (unclear labels)
-❌ Pagination when infinite scroll is better (or vice versa)
-❌ Carousels for critical content (easy to miss)
-❌ Too many font weights/sizes (stick to the scale)
-❌ Mixing border styles (be consistent)
-❌ Color-only status indicators (add icon/label)
-
-### Content Antipatterns
-❌ Lorem ipsum in production
-❌ Technical jargon in user-facing errors
-❌ Empty states with no action
-❌ Vague button labels ("Click here", "Submit")
-❌ No feedback after actions (silent failures)
-
----
-
-## Summary
-
-This design system prioritizes:
-
-1. **Photos as hero** — UI recedes, photos take center stage
-2. **Dark atmospheric aesthetic** — near-black backgrounds, subtle borders, accent pops
-3. **Continuous flow** — smooth transitions, one session feel
-4. **Playful premium** — tasteful motion, nostalgic details, polished states
-5. **Accessible by default** — contrast, keyboard nav, screen readers, reduced motion
-6. **Responsive everywhere** — mobile-first, touch-friendly, desktop-enhanced
-7. **Performance-conscious** — optimistic UI, fast animations, efficient rendering
-8. **Minimal but complete** — no unnecessary libraries, native browser features preferred
-
-When designing new screens or components, return to this document to ensure consistency.
-
-**Next Step**: Use this design system to build the photobooth interface incrementally, starting with the home/room creation flow.
+- [ ] Every wizard page uses `--bg`, white surfaces and the shared shell.
+- [ ] The five-step rail is visible and accurate on every step.
+- [ ] Primary CTA uses the pink gradient and is the only pink gradient on the screen.
+- [ ] Titles are 34–52px, weight 800, sentence case.
+- [ ] Cards use 16–22px radius, 1px `--line`, `--shadow-sm`.
+- [ ] Selected states have ring + check + tint.
+- [ ] The live strip preview is present from Pick onward.
+- [ ] Mobile 375px and desktop 1440px both look intentional.
+- [ ] Keyboard, reduced-motion and contrast checks pass.
+- [ ] No fake paywall, video, group or print action is clickable.
