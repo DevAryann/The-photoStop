@@ -8,6 +8,7 @@ Active documents only. Historical material lives in [`archive/`](archive/).
 | --- | --- |
 | [DESIGN.md](DESIGN.md) | Colour, type, spacing, components, motion, responsive and accessibility rules |
 | [UI_CLONE_SPEC.md](UI_CLONE_SPEC.md) | Every screen, copy, state, data and code map for the 11-screen wizard |
+| [REFERENCE.md](REFERENCE.md) | Map of the local-only reference screenshots, flow order, and what not to copy |
 | [project-roadmap/MASTER_ROADMAP.md](project-roadmap/MASTER_ROADMAP.md) | The four milestones and what each one ships |
 | [project-roadmap/MVP_SCOPE.md](project-roadmap/MVP_SCOPE.md) | Launch definition, in-scope list, cut list, gates |
 | [project-roadmap/PROGRESS.md](project-roadmap/PROGRESS.md) | What is actually done, with evidence, and the next task |

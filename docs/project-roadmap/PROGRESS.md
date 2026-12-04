@@ -29,7 +29,7 @@ Status vocabulary: **A** verified · **B** implemented, not fully verified · **
 | Active milestone | **M1 — brand and wizard shell** (not started) |
 | Active task | M1.1 — replace global tokens/font, build the shared shell and home hero |
 | Blocked / waiting on you | Migration 009 unapplied to any live database; no test output recorded for `16be8e1`/`69eb1bd`; manual two-device run outstanding |
-| Working tree | Clean at `daf2a86` |
+| Working tree | Clean — no uncommitted source or docs changes |
 
 ### What changed on 2026-12-03 (docs + tooling committed)
 
