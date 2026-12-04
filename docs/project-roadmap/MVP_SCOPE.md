@@ -67,7 +67,7 @@ That is the product. Everything else waits.
 
 | Milestone | What it becomes | Rough size |
 | --- | --- | --- |
-| M1 | Tokens, font, UI kit, wizard shell, home, booth/size/frame, invite | 2–3 sessions |
+| M1 | Tokens, font, UI kit, wizard shell, home, booth, invite, size/frame | 2-3 sessions |
 | M2 | Get ready, restyled shoot, pick 4, config v2 | 2–3 sessions |
 | M3 | Filters, decorate, canvas render, host lock, done/download | 2–3 sessions |
 | M4 | Responsive, a11y, states, cleanup, real-device, ship | 1–2 sessions |

@@ -39,11 +39,9 @@ Home → Pick a booth → Invite → Pick a size → Pick a frame → Get ready
      → Pick your 4 → Pick a filter → Decorate → Done
 ```
 
-`UI_CLONE_SPEC.md` currently lists **size → frame → invite**. The screenshots put **invite before size/frame**, and show the step rail only once size/frame begins (Frame active).
+The screenshots put **invite before size/frame**, and show the step rail only once size/frame begins (Frame active). `UI_CLONE_SPEC.md` now follows that order.
 
-**Decision:** follow the screenshots — booth, then invite, then size, then frame. The partner can join while the host is still choosing the strip. Do not build an invite screen that blocks size/frame.
-
-If this is changed later, update both this file and `UI_CLONE_SPEC.md` §1/§6.
+**Decision (accepted 2026-12-04):** booth, then invite, then size, then frame. The host shares the code right after the booth; both then continue through size and frame. `UI_CLONE_SPEC.md`, `DESIGN.md` and the roadmap use this order.
 
 ---
 

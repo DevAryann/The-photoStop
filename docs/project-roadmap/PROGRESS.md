@@ -43,6 +43,13 @@ Status vocabulary: **A** verified · **B** implemented, not fully verified · **
 - No application code changed. Verification was still run: `tsc`, `lint`, `test:capture` and `build` all pass (see §5).
 - Docs committed as `a076b6e`; tooling/cleanup committed as `daf2a86`.
 
+### Flow decision (2026-12-04)
+
+Accepted the reference order: **booth → invite → size → frame → ready**.
+Updated `UI_CLONE_SPEC.md` (§1, §4–§6, screen/code and acceptance maps),
+`DESIGN.md` screen table, `MASTER_ROADMAP.md` M1, `MVP_SCOPE.md` and
+`REFERENCE.md`. The invite screen now auto-advances to size when the partner joins.
+
 ---
 
 ## 3. Milestone ledger
@@ -74,8 +81,9 @@ Status vocabulary: **A** verified · **B** implemented, not fully verified · **
 - [ ] Light tokens, Nunito Sans, remove dark theme from pre-shoot surfaces
 - [ ] UI kit + wizard shell + five-step rail + timer/back pills
 - [ ] Home hero with working Start/Join; other ways marked `Soon`
-- [ ] Booth / size / frame pickers with shared persistence
-- [ ] Invite screen with code tiles, copy/share, waiting auto-advance
+- [ ] Booth picker with shared persistence
+- [ ] Invite screen with code tiles, copy/share, waiting auto-advance to size
+- [ ] Size and frame pickers with shared persistence
 - [ ] URL-driven step restore on refresh
 
 ### M2 — shoot and pick

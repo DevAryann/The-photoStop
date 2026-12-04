@@ -15,11 +15,11 @@ Home
                                 ▼
                     Pick a booth (6)
                                 ▼
+                    Invite partner (5-letter code)
+                                ▼
                     Pick a size (4)
                                 ▼
                     Pick a frame (7)
-                                ▼
-                    Invite partner (5-letter code)
                                 ▼
                     Get ready (camera + backgrounds)
                                 ▼
@@ -34,7 +34,7 @@ Home
                     Done (final strip + save/share)
 ```
 
-Routes: keep `/` and `/room/[code]`. Put the step in the URL: `/room/[code]?step=booth|size|frame|invite|ready|shoot|pick|style|decorate|done`. This makes refresh/back work without a client-only wizard state.
+Routes: keep `/` and `/room/[code]`. Put the step in the URL: `/room/[code]?step=booth|invite|size|frame|ready|shoot|pick|style|decorate|done`. This makes refresh/back work without a client-only wizard state.
 
 Server remains the source of truth for:
 - room state, participant count, host, deadline;
@@ -42,7 +42,7 @@ Server remains the source of truth for:
 - composition draft revision/config/lock.
 
 The wizard step is **derived**, not trusted:
-- no session yet → `booth`/`size`/`frame`/`invite`;
+- no session yet → `booth`/`invite`/`size`/`frame`;
 - session ready but not completed → `ready`/`shoot`;
 - completed session → `pick`/`style`/`decorate`/`done`;
 - locked → `done` read-only.
@@ -112,7 +112,29 @@ No new API. Persist `boothId` in the draft config once the session exists; befor
 
 ---
 
-## 4. Pick a size — `?step=size`
+## 4. Invite — `?step=invite`
+
+### Layout
+- Title `Send this code to your partner`, subtitle `They type it in, or open your link.`
+- White card, max 520px, with five code tiles (or as many characters as the room code uses).
+- Two outline buttons: `Copy link`, `Share`.
+- Waiting line: pink spinner + `Waiting for your partner…`.
+- Below the card: text button `Take photos alone instead` — **Soon** for now; do not route to a broken solo flow.
+- When the second participant joins, auto-advance to `size` (and show a 1.2s success state: check + `Partner joined`).
+
+This screen comes **after the booth and before size/frame**, matching the reference. The host waits here for the partner to join, then both continue through size and frame. Do not block the room forever: keep the existing room deadline visible (timer appears once the wizard rail starts).
+
+### Copy/share
+- `Copy link` copies `${origin}/room/${code}`.
+- `Share` uses `navigator.share` when available; fallback to copy with a toast.
+- Keep a selectable code fallback for clipboard-denied browsers.
+
+### Backend reuse
+Existing room code, presence and room-state polling. No new endpoint.
+
+---
+
+## 5. Pick a size — `?step=size`
 
 ### Layout
 - Title `Pick a size`, subtitle `Tap one. Either of you can choose.`
@@ -134,7 +156,7 @@ Store `sizeId`.
 
 ---
 
-## 5. Pick a frame — `?step=frame`
+## 6. Pick a frame — `?step=frame`
 
 ### Layout
 - Title `Pick a frame`, subtitle `Your photos go in the white boxes.`
@@ -149,26 +171,6 @@ Store `sizeId`.
 - Patterns can be CSS (dots, stripes) in M3 if time allows.
 
 Store `frameId` (`black|white|cream|pink|blue|mint|slate`) and map to `backgroundColor` for the existing renderer.
-
----
-
-## 6. Invite — `?step=invite`
-
-### Layout
-- Title `Send this code to your partner`, subtitle `They type it in, or open your link.`
-- White card, max 520px, with five code tiles (or as many characters as the room code uses).
-- Two outline buttons: `Copy link`, `Share`.
-- Waiting line: pink spinner + `Waiting for your partner…`.
-- Below the card: text button `Take photos alone instead` — **Soon** for now; do not route to a broken solo flow.
-- When the second participant joins, auto-advance to `ready` (and show a 1.2s success state: check + `Partner joined`).
-
-### Copy/share
-- `Copy link` copies `${origin}/room/${code}`.
-- `Share` uses `navigator.share` when available; fallback to copy with a toast.
-- Keep a selectable code fallback for clipboard-denied browsers.
-
-### Backend reuse
-Existing room code, presence and room-state polling. No new endpoint.
 
 ---
 
@@ -380,9 +382,9 @@ Implementation notes:
 | Home | `src/app/page.tsx` | room create/join APIs |
 | Shell + rail | `src/components/wizard/wizard-shell.tsx`, `step-rail.tsx` | room state/deadline |
 | Booth | `src/components/wizard/steps/booth-step.tsx` | local setup state |
+| Invite | `.../invite-step.tsx` | room presence, code |
 | Size | `.../size-step.tsx` | local setup state |
 | Frame | `.../frame-step.tsx` | composition config |
-| Invite | `.../invite-step.tsx` | room presence, code |
 | Ready | `.../ready-step.tsx`, restyled camera components | `use-camera`, `use-room-webrtc` |
 | Shoot | restyled `synchronized-capture-view.tsx` | capture session APIs |
 | Pick | `.../pick-step.tsx` | gallery snapshot, composition |
@@ -413,9 +415,9 @@ Keep components small. No barrel files. No new state library: React state + the 
 | --- | --- |
 | Home | Start and Join both work on phone + desktop; no dead tiles; gradient hero looks intentional at 375px and 1440px |
 | Booth | Selection persists on refresh; partner sees the same booth after joining |
+| Invite | Code is readable, copy/share work, waiting state auto-advances to Size when partner joins |
 | Size | Four cards render; selected size drives the strip preview geometry |
 | Frame | Seven colours render; selected frame updates the live preview |
-| Invite | Code is readable, copy/share work, waiting state auto-advances when partner joins |
 | Ready | Camera permission, partner preview, background/filter tabs and toolbar render; `I'm ready` starts capture |
 | Shoot | Six moments capture with countdown, progress and retry; auto-advance to Pick |
 | Pick | Exactly 4 selected, live preview, refresh retains selection, partner conflict is visible |

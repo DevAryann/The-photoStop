@@ -322,9 +322,9 @@ Detailed content, copy and states live in [UI_CLONE_SPEC.md](UI_CLONE_SPEC.md). 
 | --- | --- | --- |
 | 0 | Home | Pink→violet gradient, white hero card, hanging strip mock |
 | 1 | Pick a booth | 6 wide cards with mini strip art + pink arrow |
-| 2 | Pick a size | 4 large cards with outline strip diagrams |
-| 3 | Pick a frame | Category chips + 7 colour strip cards |
-| 4 | Invite | 5 code tiles + copy/share + waiting |
+| 2 | Invite | 5 code tiles + copy/share + waiting |
+| 3 | Pick a size | 4 large cards with outline strip diagrams |
+| 4 | Pick a frame | Category chips + 7 colour strip cards |
 | 5 | Get ready | Split camera preview + background/filter grid + toolbar |
 | 6 | Shoot | Full camera stage, big countdown, 6 progress dots |
 | 7 | Pick your 4 | 6 thumbnails with numbered badges + live strip |
@@ -399,7 +399,7 @@ Detailed content, copy and states live in [UI_CLONE_SPEC.md](UI_CLONE_SPEC.md). 
 | Wizard shell + step rail | `src/components/wizard/*` (new) |
 | Home hero | `src/app/page.tsx` |
 | Room wizard route/state | `src/app/room/[code]/page.tsx`, `src/components/room/room-client.tsx` |
-| Booth/size/frame pickers | `src/components/wizard/steps/*` (new) |
+| Booth/invite/size/frame pickers | `src/components/wizard/steps/*` (new) |
 | Invite screen | `src/components/wizard/invite-step.tsx` (new) |
 | Get ready | restyle `src/components/camera/synchronized-capture-view.tsx` + new setup panel |
 | Pick 4 | `src/components/wizard/pick-step.tsx` (new) + gallery data |

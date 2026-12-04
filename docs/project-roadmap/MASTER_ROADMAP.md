@@ -28,7 +28,7 @@ Companion docs:
 ## 2. Milestone map
 
 ```
-M1  Brand + wizard shell + pre-shoot choices        (home → booth → size → frame → invite)
+M1  Brand + wizard shell + pre-shoot choices        (home → booth → invite → size → frame)
 M2  Camera setup + shoot + pick 4                   (ready → shoot → pick)
 M3  Style + decorate + final output                 (filter → decorate → done, lock, PNG)
 M4  Polish + cleanup + ship                         (responsive, a11y, errors, real-device, deploy)
@@ -40,24 +40,25 @@ Estimated effort: **M1 2–3 sessions · M2 2–3 · M3 2–3 · M4 1–2.** The
 
 ## M1 — Brand and wizard shell
 
-**Outcome:** a stranger can open the site, start or join a room, choose booth/size/frame, and land on a working invite screen. It looks like the reference. The camera still works underneath.
+**Outcome:** a stranger can open the site, start or join a room, pick a booth, share the invite code, and then choose size and frame. It looks like the reference. The camera still works underneath.
 
 ### Deliverables
 1. **Design tokens and font.** Replace the dark variables in `src/app/globals.css` with the light/pink tokens from DESIGN.md. Load Nunito Sans in `src/app/layout.tsx`. Remove dark-only utility classes from the surfaces touched in this milestone.
 2. **UI kit.** New `src/components/ui/` primitives: `button`, `pill`, `option-card`, `segmented-control`, `dialog`, `toast`, `icons`, `strip-preview`. Keep each under ~120 lines. Inline SVG icons; no icon package.
 3. **Wizard shell.** `src/components/wizard/wizard-shell.tsx` + `step-rail.tsx` + `timer-pill.tsx` + `back-pill.tsx`. Five steps (Frame, Shoot, Pick, Style, Done), URL-driven step, mobile-compact rail.
 4. **Home.** Rebuild `src/app/page.tsx` as the gradient hero with white card, Start/Join, three pastel "other ways" tiles marked `Soon`, and the hanging strip mock.
-5. **Booth / size / frame screens.** New step components with the grids from UI_CLONE_SPEC. Persist choices in `sessionStorage` until a composition exists; then write them to the draft config.
-6. **Invite screen.** Five code tiles, copy link, share, waiting state, auto-advance on partner join. Reuse the existing room code and presence.
-7. **Route/step state.** `/room/[code]?step=…` derived from server state. Back preserves choices. Refresh restores the step.
+5. **Booth screen.** New step component with the six-card grid from UI_CLONE_SPEC. Persist the choice in `sessionStorage` until a composition exists; then write it to the draft config.
+6. **Invite screen.** Five code tiles, copy link, share, waiting state, auto-advance to size on partner join. Reuse the existing room code and presence.
+7. **Size and frame screens.** New step components with the grids from UI_CLONE_SPEC. Persist choices in `sessionStorage` until a composition exists; then write them to the draft config.
+8. **Route/step state.** `/room/[code]?step=…` derived from server state. Back preserves choices. Refresh restores the step.
 
 ### Files
 `src/app/page.tsx`, `src/app/layout.tsx`, `src/app/globals.css`, `src/app/room/[code]/page.tsx`, `src/components/room/room-client.tsx`, new `src/components/ui/*`, new `src/components/wizard/*`, `src/lib/room-setup.ts` (new, local setup state).
 
 ### Acceptance
-- Home, booth, size, frame and invite are visually consistent with DESIGN.md at 375/768/1440.
+- Home, booth, invite, size and frame are visually consistent with DESIGN.md at 375/768/1440.
 - Create and join still work; the room cookie still survives navigation.
-- Invite auto-advances when the second participant joins.
+- Invite auto-advances to size when the second participant joins.
 - Refresh on any step restores the same step and choices.
 - No dark-theme remnants on these screens.
 - `tsc`, `lint`, and the existing tests still pass.
@@ -170,7 +171,7 @@ Estimated effort: **M1 2–3 sessions · M2 2–3 · M3 2–3 · M4 1–2.** The
 ## 4. Dependency order and handoff
 
 ```
-M1 tokens/shell/home/booth/size/frame/invite
+M1 tokens/shell/home/booth/invite/size/frame
   └→ M2 ready/shoot/pick + config v2
        └→ M3 filter/decorate/render/lock/done
             └→ M4 polish/cleanup/ship
