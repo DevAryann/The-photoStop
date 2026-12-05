@@ -1,6 +1,6 @@
 # Photobooth progress ledger
 
-**Snapshot:** 2026-12-03 · code `9438a76` · **This file records reality, not intent.**
+**Snapshot:** 2026-12-05 · code `0526cf4` · **This file records reality, not intent.**
 
 [Roadmap](MASTER_ROADMAP.md) · [MVP scope](MVP_SCOPE.md) · [Design system](../DESIGN.md) · [UI spec](../UI_CLONE_SPEC.md) · [Workflow](DEVELOPMENT_WORKFLOW.md)
 
@@ -25,11 +25,12 @@ Status vocabulary: **A** verified · **B** implemented, not fully verified · **
 | Field | Value |
 | --- | --- |
 | Launch definition | [MVP_SCOPE.md](MVP_SCOPE.md) — active |
-| Last shipped capability | P4-lite live strip preview (`16be8e1`, 2026-12-02) |
-| Active milestone | **M1 — brand and wizard shell** (not started) |
-| Active task | M1.1 — replace global tokens/font, build the shared shell and home hero |
-| Blocked / waiting on you | Migration 009 unapplied to any live database; no test output recorded for `16be8e1`/`69eb1bd`; manual two-device run outstanding |
-| Working tree | Clean — no uncommitted source or docs changes |
+| Last shipped capability | M1 checkpoint: light/pink tokens, wizard shell and restyled home/room entry (`0526cf4`, 2026-12-05) |
+| Active milestone | **M1 — brand and wizard shell** (in progress) |
+| Active task | M1.5 — booth picker screen (tokens, shell, home and room entry shipped; remaining UI primitives added only as needed) |
+| Next task | M1.6 invite screen, then M1.7 size/frame, then M1.8 URL-driven step restore |
+| Blocked / waiting on you | Migration 009 unapplied to any live database; no test run recorded for `0526cf4`; manual two-device run outstanding; booth/invite/size/frame screens not built |
+| Working tree | Clean source; this ledger update is the only uncommitted change |
 
 ### What changed on 2026-12-03 (docs + tooling committed)
 
@@ -56,7 +57,7 @@ Updated `UI_CLONE_SPEC.md` (§1, §4–§6, screen/code and acceptance maps),
 
 | Milestone | State | Evidence |
 | --- | --- | --- |
-| M1 — brand + wizard shell | **Not started** | — |
+| M1 — brand + wizard shell | **In progress** | `0526cf4` (2026-12-05): light/pink tokens + Nunito, `ui/button`, wizard shell/step rail/timer/back pills, restyled home and room entry/ended states. Booth, invite, size/frame and step restore not built |
 | M2 — ready/shoot/pick + config v2 | **Not started** | — |
 | M3 — style/decorate/render/lock/done | **Not started** | — |
 | M4 — polish/cleanup/ship | **Not started** | — |
@@ -78,9 +79,9 @@ Updated `UI_CLONE_SPEC.md` (§1, §4–§6, screen/code and acceptance maps),
 ## 4. Launch-blocking gaps
 
 ### M1 — entry and shell
-- [ ] Light tokens, Nunito Sans, remove dark theme from pre-shoot surfaces
-- [ ] UI kit + wizard shell + five-step rail + timer/back pills
-- [ ] Home hero with working Start/Join; other ways marked `Soon`
+- [x] Light tokens, Nunito Sans, dark theme gone from the surfaces that exist (home, room entry/ended); camera/gallery kept behind `.legacy-room` until M2
+- [x] Wizard shell + five-step rail + timer/back pills; UI kit has only `ui/button` — pill, option-card, segmented, dialog, toast, icons, strip-preview still missing
+- [x] Home hero with working Start/Join; "other ways" tiles omitted rather than faked
 - [ ] Booth picker with shared persistence
 - [ ] Invite screen with code tiles, copy/share, waiting auto-advance to size
 - [ ] Size and frame pickers with shared persistence
@@ -139,6 +140,8 @@ For `1e9e497` only `node scripts/test-capture-composition.mjs` was rerun: **14 g
 
 No application code was changed by the docs overhaul; these runs prove the working tree still compiles, lints, tests and builds.
 
+**M1 UI checkpoint (`0526cf4`, 2026-12-05):** no verification output recorded for this commit. It changed 12 UI files; `tsc`, `lint`, `npm run test:capture` and `build` were not reported as run. Evidence for this checkpoint is source existence only.
+
 **No live Postgres, Storage, TURN, proxy or physical-device acceptance exists for this snapshot.** Everything above is isolated Node/contract level.
 
 ---
@@ -146,6 +149,25 @@ No application code was changed by the docs overhaul; these runs prove the worki
 ## 6. Session log (newest first, append-only)
 
 ```
+2026-12-05  0526cf4  feat(ui): introduce light pink design system and wizard shell
+  M1 checkpoint, UI only (12 files). globals.css carries the light/pink token
+  set (pink ramp, ink/line scales, radii, booth shadows, CTA and hero
+  gradients), a Tailwind @theme inline mapping, and .booth-button/.booth-focus
+  helpers; .legacy-room isolates the old dark room CSS. layout.tsx loads
+  Nunito Sans as --font-nunito and sets viewport-fit cover. New
+  ui/button.tsx and wizard/ (wizard-shell, step-rail with Frame/Shoot/Pick/
+  Style/Done, timer-pill, back-pill). room-client.tsx mounts WizardShell,
+  derives the current step from photo/view state, and wraps the existing
+  camera/gallery branches so they still render. page.tsx rebuilt as gradient
+  hero + white card with working Start a room / Join a room (code form,
+  pending/error states, pageshow reset) and a sample strip illustration;
+  room/[code]/page.tsx and the room entry/ended/unavailable states restyled.
+  Not built: booth, invite, size and frame screens, URL step restore, and
+  most of the UI kit (only Button exists). Tests not recorded in this
+  commit: tsc, lint, test:capture and build were not reported as run.
+  Migration 009 still unapplied. Tree clean after commit.
+  Next: M1.5 booth picker.
+
 2026-12-03  daf2a86  chore: retire stale progress tooling and starter assets
   Committed the tooling/cleanup half of the docs overhaul: progress, scribe
   and ship agents plus next/record/ship commands now describe milestone
