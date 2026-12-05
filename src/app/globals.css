@@ -1,31 +1,100 @@
 @import "tailwindcss";
 
 :root {
-  /* Foundation */
-  --background: #0a0e14;
-  --surface: #141b24;
-  --canvas: #1a2332;
+  --bg: #f6f6f8;
+  --bg-soft: #fbfbfc;
+  --surface: #ffffff;
+  --surface-muted: #f1f1f4;
+  --surface-pink: #fff0f6;
 
-  /* Accents */
-  --primary: #4a9eff;
-  --secondary: #ff4a7d;
-  --tertiary: #9d7fff;
+  --ink: #17171c;
+  --ink-2: #62626e;
+  --ink-3: #9797a3;
+  --ink-inverse: #ffffff;
+  --line: #e8e8ee;
+  --line-strong: #d8d8e2;
 
-  /* Neutrals */
-  --text-primary: #f5f7fa;
-  --text-secondary: #8a95a5;
-  --text-tertiary: #4a5563;
-  --border: #2a3342;
-  --border-active: #3a4555;
+  --pink-50: #fff0f6;
+  --pink-100: #ffe1ec;
+  --pink-200: #ffc7dc;
+  --pink-300: #f9a3c4;
+  --pink-400: #f57aa9;
+  --pink-500: #ef4f8c;
+  --pink-600: #e33c7d;
+  --pink-700: #c92c69;
 
-  /* Semantic */
-  --success: #4ade80;
-  --warning: #fbbf24;
-  --error: #f87171;
-  --info: #60a5fa;
+  --violet: #8b7cf6;
+  --violet-soft: #eeeafe;
+  --blue: #5b9cf8;
+  --blue-soft: #eaf2ff;
+  --mint: #8ed9bd;
+  --mint-soft: #e8f8f1;
+  --cream: #f2e3c6;
+  --slate: #6b7280;
+
+  --success: #1fa971;
+  --warning: #e59a12;
+  --error: #e5484d;
+  --info: #3f7fe8;
+
+  /* Keep white action labels readable across the entire pink gradient. */
+  --gradient-cta: linear-gradient(100deg, #bd2a68 0%, #c63b73 55%, #c24577 100%);
+  --gradient-hero: linear-gradient(135deg, #f36a9f 0%, #d96bc4 45%, #8a7cf0 100%);
+
+  --radius-pill: 999px;
+  --booth-radius-xs: 8px;
+  --booth-radius-sm: 12px;
+  --booth-radius-md: 16px;
+  --booth-radius-lg: 22px;
+  --booth-radius-xl: 30px;
+  --booth-shadow-xs: 0 1px 2px rgb(20 20 30 / 0.04);
+  --booth-shadow-sm: 0 2px 8px rgb(20 20 30 / 0.05), 0 1px 2px rgb(20 20 30 / 0.04);
+  --booth-shadow-md: 0 10px 30px rgb(20 20 30 / 0.08);
+  --booth-shadow-lg: 0 28px 70px rgb(20 20 30 / 0.14);
+  --shadow-pink: 0 10px 30px rgb(239 79 140 / 0.28);
+
+  /* Existing room controls can inherit the light palette. */
+  --background: var(--bg);
+  --canvas: var(--surface-muted);
+  --primary: var(--pink-700);
+  --secondary: #c24577;
+  --tertiary: var(--violet);
+  --text-primary: var(--ink);
+  --text-secondary: var(--ink-2);
+  --text-tertiary: var(--ink-3);
+  --border: var(--line);
+  --border-active: var(--line-strong);
 }
 
 @theme inline {
+  --font-sans: var(--font-nunito, system-ui), -apple-system, "Segoe UI", sans-serif;
+
+  --color-bg: var(--bg);
+  --color-bg-soft: var(--bg-soft);
+  --color-surface-muted: var(--surface-muted);
+  --color-surface-pink: var(--surface-pink);
+  --color-ink: var(--ink);
+  --color-ink-2: var(--ink-2);
+  --color-ink-3: var(--ink-3);
+  --color-ink-inverse: var(--ink-inverse);
+  --color-line: var(--line);
+  --color-line-strong: var(--line-strong);
+  --color-pink-50: var(--pink-50);
+  --color-pink-100: var(--pink-100);
+  --color-pink-200: var(--pink-200);
+  --color-pink-300: var(--pink-300);
+  --color-pink-400: var(--pink-400);
+  --color-pink-500: var(--pink-500);
+  --color-pink-600: var(--pink-600);
+  --color-pink-700: var(--pink-700);
+  --color-violet: var(--violet);
+  --color-violet-soft: var(--violet-soft);
+  --color-blue: var(--blue);
+  --color-blue-soft: var(--blue-soft);
+  --color-mint: var(--mint);
+  --color-mint-soft: var(--mint-soft);
+  --color-cream: var(--cream);
+  --color-slate: var(--slate);
   --color-background: var(--background);
   --color-surface: var(--surface);
   --color-canvas: var(--canvas);
@@ -41,11 +110,107 @@
   --color-warning: var(--warning);
   --color-error: var(--error);
   --color-info: var(--info);
+
+  --radius-booth-xs: var(--booth-radius-xs);
+  --radius-booth-sm: var(--booth-radius-sm);
+  --radius-booth-md: var(--booth-radius-md);
+  --radius-booth-lg: var(--booth-radius-lg);
+  --radius-booth-xl: var(--booth-radius-xl);
+  --shadow-booth-xs: var(--booth-shadow-xs);
+  --shadow-booth-sm: var(--booth-shadow-sm);
+  --shadow-booth-md: var(--booth-shadow-md);
+  --shadow-booth-lg: var(--booth-shadow-lg);
 }
 
 body {
-  background: var(--background);
-  color: var(--text-primary);
-  font-family: system-ui, -apple-system, 'Segoe UI', sans-serif;
+  background: var(--bg);
+  color: var(--ink);
   line-height: 1.5;
+}
+
+@layer components {
+  /* Keep the existing camera, classic editor and gallery handoff readable on their original palette. */
+  .legacy-room {
+    --background: #0a0e14;
+    --surface: #141b24;
+    --canvas: #1a2332;
+    --primary: #4a9eff;
+    --secondary: #ff4a7d;
+    --tertiary: #9d7fff;
+    --text-primary: #f5f7fa;
+    --text-secondary: #8a95a5;
+    --text-tertiary: #4a5563;
+    --border: #2a3342;
+    --border-active: #3a4555;
+    --success: #4ade80;
+    --warning: #fbbf24;
+    --error: #f87171;
+    --info: #60a5fa;
+
+    background: var(--background);
+    color: var(--text-primary);
+    font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+  }
+
+  .booth-button {
+    display: inline-flex;
+    min-height: 56px;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    padding: 10px 22px;
+    border: 1px solid transparent;
+    border-radius: var(--radius-pill);
+    background: var(--gradient-cta);
+    color: var(--ink-inverse);
+    box-shadow: var(--shadow-pink);
+    font-size: 1rem;
+    font-weight: 800;
+    line-height: 1.25;
+    text-decoration: none;
+    cursor: pointer;
+  }
+
+  .booth-button[data-variant='secondary'] {
+    min-height: 52px;
+    border-color: var(--line-strong);
+    background: var(--surface);
+    color: var(--ink);
+    box-shadow: none;
+  }
+
+  .booth-button[data-variant='secondary']:hover:not(:disabled) {
+    border-color: var(--pink-300);
+    background: var(--surface-pink);
+  }
+
+  .booth-button:disabled {
+    border-color: transparent;
+    background: var(--surface-muted);
+    color: var(--ink-2);
+    box-shadow: none;
+    cursor: not-allowed;
+  }
+
+  :is(.booth-button, .booth-focus):focus-visible {
+    outline: 2px solid var(--pink-700);
+    outline-offset: 3px;
+    box-shadow: 0 0 0 3px var(--surface);
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    .booth-button {
+      transition: translate 150ms ease-out, scale 150ms ease-out, background-color 150ms ease-out, border-color 150ms ease-out;
+    }
+
+    @media (hover: hover) {
+      .booth-button:not([data-variant='secondary']):hover:not(:disabled) {
+        translate: 0 -1px;
+      }
+    }
+
+    .booth-button:active:not(:disabled) {
+      scale: 0.985;
+    }
+  }
 }

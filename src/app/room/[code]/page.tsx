@@ -57,44 +57,20 @@ export default async function RoomPage({ params, searchParams }: RoomPageProps) 
   // - Room state is expired
   if (!accessResult) {
     return (
-      <main className="flex-1 flex flex-col items-center justify-center px-6 py-12 sm:px-12 md:px-24">
-        <div className="w-full max-w-md flex flex-col items-center gap-8">
-          {/* Error State */}
-          <div className="flex flex-col items-center gap-4 text-center">
-            <div className="w-16 h-16 rounded-full bg-[var(--surface)] border-2 border-[var(--border)] flex items-center justify-center">
-              <svg
-                width="32"
-                height="32"
-                viewBox="0 0 32 32"
-                fill="none"
-                xmlns="http://www.w3.org/2000/svg"
-              >
-                <path
-                  d="M16 10V16M16 22H16.01"
-                  stroke="var(--text-secondary)"
-                  strokeWidth="3"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                />
-              </svg>
-            </div>
-
-            <div className="flex flex-col gap-2">
-              <h1 className="text-2xl font-bold">Room Not Available</h1>
-              <p className="text-[var(--text-secondary)]">
-                This room doesn&apos;t exist or is no longer accessible
-              </p>
-            </div>
+      <main className="grid flex-1 place-items-center px-5 pt-8 pb-[max(2rem,env(safe-area-inset-bottom))]">
+        <section className="flex w-full max-w-lg flex-col items-center gap-6 rounded-booth-lg border border-line bg-surface p-6 text-center shadow-booth-sm sm:p-10">
+          <div className="grid size-14 place-items-center rounded-full bg-surface-pink text-pink-700" aria-hidden="true">
+            <svg width="26" height="26" viewBox="0 0 26 26" fill="none">
+              <circle cx="13" cy="13" r="10" stroke="currentColor" strokeWidth="1.75" />
+              <path d="M13 8v5m0 4h.01" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
+            </svg>
           </div>
-
-          {/* Back to Home */}
-          <Link
-            href="/"
-            className="px-6 py-3 rounded-lg bg-gradient-to-br from-[var(--primary)] to-[var(--secondary)] text-white font-medium hover:opacity-90 transition-opacity"
-          >
-            Create a New Room
-          </Link>
-        </div>
+          <div className="space-y-2">
+            <h1 className="text-[clamp(2.125rem,4.6vw,3rem)] leading-tight font-extrabold tracking-tight">Room not available</h1>
+            <p className="text-ink-2">This room doesn&apos;t exist or is no longer accessible.</p>
+          </div>
+          <Link href="/" className="booth-button w-full sm:w-auto">Back to home</Link>
+        </section>
       </main>
     )
   }
@@ -117,7 +93,7 @@ export default async function RoomPage({ params, searchParams }: RoomPageProps) 
       return <CaptureGalleryClient code={code} initialResult={null} initialFailure={failure} />
     }
     if (result?.status === 'ready') {
-      return <main className="flex-1 flex flex-col items-center justify-center px-6 py-12 sm:px-12 md:px-24">
+      return <main className="legacy-room flex-1 flex flex-col items-center justify-center px-6 py-12 sm:px-12 md:px-24">
         <div className="w-full max-w-5xl"><CaptureGalleryResume code={code} expiresAt={result.gallery.expiresAt} ended={result.gallery.roomState === 'ended'} /></div>
       </main>
     }
@@ -125,20 +101,16 @@ export default async function RoomPage({ params, searchParams }: RoomPageProps) 
 
   // Access granted - render client component with real-time subscription
   return (
-    <main className="flex-1 flex flex-col items-center justify-center px-6 py-12 sm:px-12 md:px-24">
-      <div className="flex w-full max-w-5xl flex-col items-center gap-8">
-        <RoomClient
-          key={classicRequested ? 'classic' : 'synchronized'}
-          code={code}
-          initialState={accessResult.roomState}
-          participant={accessResult.participant}
-          hostKey={accessResult.hostKey}
-          isHost={accessResult.isHost}
-          initialFinalization={accessResult.finalization}
-          roomExpiresAt={accessResult.expiresAt}
-          initialCaptureExperience={classicRequested ? 'classic' : 'synchronized'}
-        />
-      </div>
-    </main>
+    <RoomClient
+      key={classicRequested ? 'classic' : 'synchronized'}
+      code={code}
+      initialState={accessResult.roomState}
+      participant={accessResult.participant}
+      hostKey={accessResult.hostKey}
+      isHost={accessResult.isHost}
+      initialFinalization={accessResult.finalization}
+      roomExpiresAt={accessResult.expiresAt}
+      initialCaptureExperience={classicRequested ? 'classic' : 'synchronized'}
+    />
   )
 }

@@ -23,6 +23,8 @@ import type {
 import { getParticipantDisplayName } from '@/lib/room-presence'
 import { SharedPhotoStrip } from '@/components/room/shared-photo-strip'
 import { CaptureGalleryResume } from '@/components/gallery/capture-gallery-resume'
+import { WizardShell } from '@/components/wizard/wizard-shell'
+import type { WizardStep } from '@/components/wizard/step-rail'
 import {
   isRoomFinalization,
   type PhotoStripRenderConfig,
@@ -459,6 +461,8 @@ function RoomSession({
     setViewMode('camera')
   }, [])
 
+  const handleBackToReview = useCallback(() => setViewMode('review'), [])
+
   const handleSynchronizedCompleted = useCallback((sessionId: string) => {
     setCompletedCaptureId(sessionId)
     setIsCapturing(false)
@@ -494,8 +498,8 @@ function RoomSession({
 
   if (hasLostRoomAccess && !isEnded) {
     return (
-      <section
-        className="flex w-full flex-col items-center gap-6 py-8 text-center"
+      <main
+        className="flex flex-1 flex-col items-center justify-center gap-6 px-5 pt-8 pb-[max(2rem,env(safe-area-inset-bottom))] text-center"
         aria-live="assertive"
       >
         <div className="flex size-16 items-center justify-center rounded-full border border-[var(--error)]/45 bg-[var(--error)]/10 text-[var(--error)]">
@@ -515,7 +519,7 @@ function RoomSession({
           </svg>
         </div>
         <div className="max-w-md">
-          <h1 className="text-2xl font-bold text-[var(--text-primary)]">
+          <h1 className="text-[clamp(2.125rem,4.6vw,3rem)] leading-tight font-extrabold tracking-tight">
             Room access ended
           </h1>
           <p className="mt-3 leading-relaxed text-[var(--text-secondary)]">
@@ -523,24 +527,25 @@ function RoomSession({
             connection have been stopped.
           </p>
         </div>
-        <Link
-          href="/"
-          className="min-h-11 rounded-lg bg-gradient-to-br from-[var(--primary)] to-[var(--secondary)] px-6 py-3 font-semibold text-white transition-opacity hover:opacity-90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--primary)]"
-        >
-          Create a new room
-        </Link>
-      </section>
+        <Link href="/" className="booth-button">Back to home</Link>
+      </main>
     )
   }
 
   if (completedCaptureId && !hasLostRoomAccess) {
-    return <CaptureGalleryResume code={code} expiresAt={roomExpiresAt} ended={isEnded} />
+    return (
+      <main className="legacy-room flex-1 flex flex-col items-center justify-center px-6 py-12 sm:px-12 md:px-24">
+        <div className="w-full max-w-5xl">
+          <CaptureGalleryResume code={code} expiresAt={roomExpiresAt} ended={isEnded} />
+        </div>
+      </main>
+    )
   }
 
   if (isEnded) {
     return (
-      <section
-        className="flex w-full flex-col items-center gap-8 py-6 text-center"
+      <main
+        className="flex flex-1 flex-col items-center justify-center gap-8 px-5 pt-8 pb-[max(2rem,env(safe-area-inset-bottom))] text-center"
         aria-labelledby="room-ended-title"
         aria-live="assertive"
       >
@@ -561,7 +566,7 @@ function RoomSession({
           </svg>
         </div>
         <div className="flex max-w-sm flex-col gap-3">
-          <h1 id="room-ended-title" className="text-2xl font-bold text-[var(--text-primary)]">
+          <h1 id="room-ended-title" className="text-[clamp(2.125rem,4.6vw,3rem)] leading-tight font-extrabold tracking-tight">
             Room ended
           </h1>
           <p className="leading-relaxed text-[var(--text-secondary)]">
@@ -570,22 +575,41 @@ function RoomSession({
               : 'The host ended this photobooth session. Photos can no longer be captured, shared, retaken, or edited.'}
           </p>
         </div>
-        <Link
-          href="/"
-          className="min-h-11 rounded-lg bg-gradient-to-br from-[var(--primary)] to-[var(--secondary)] px-6 py-3 font-semibold text-white transition-opacity hover:opacity-90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--primary)]"
-        >
-          Create a new room
-        </Link>
-      </section>
+        <Link href="/" className="booth-button">Back to home</Link>
+      </main>
     )
   }
 
+  // The classic review can retake photos but does not offer the wizard's Pick step.
+  let currentStep: WizardStep | undefined
+  const completedSteps: WizardStep[] = []
+  if (contextPhotos.length === 4 && viewMode !== 'camera') completedSteps.push('Shoot')
+  if (isFinalizedResultReady) {
+    completedSteps.push('Style')
+    currentStep = 'Done'
+  } else if (!isFinalized && viewMode === 'editor' && contextPhotos.length === 4) {
+    currentStep = 'Style'
+  } else if (!isFinalized && isActive && viewMode === 'camera') {
+    currentStep = 'Shoot'
+  }
+
+  const confirmLeave = !isFinalizedResultReady && (isActive || contextPhotos.length > 0)
+    ? 'Leave this room? Any unsaved photos or edits on this device may be lost.'
+    : undefined
+
   return (
-    <>
+    <WizardShell
+      expiresAt={roomExpiresAt}
+      currentStep={currentStep}
+      completedSteps={completedSteps}
+      back={!isFinalized && viewMode === 'editor'
+        ? { onBack: handleBackToReview, label: 'Back to photo review' }
+        : { href: '/', confirmMessage: confirmLeave, label: 'Back to home' }}
+    >
         {/* Room Status - Only show when camera view is active */}
         {!isFinalized && viewMode === 'camera' && (
           <div className="flex flex-col items-center gap-4 text-center">
-            <div className="w-16 h-16 rounded-full bg-gradient-to-br from-[var(--primary)] to-[var(--secondary)] flex items-center justify-center">
+            <div className="grid size-14 place-items-center rounded-full bg-surface-pink text-pink-700" aria-hidden="true">
               {isWaiting ? (
                 <svg
                   width="32"
@@ -593,11 +617,11 @@ function RoomSession({
                   viewBox="0 0 32 32"
                   fill="none"
                   xmlns="http://www.w3.org/2000/svg"
-                  className="animate-spin"
+                  className="motion-safe:animate-spin"
                 >
                   <path
                     d="M16 4V8M16 24V28M8 16H4M28 16H24M22.364 22.364L19.536 19.536M22.364 9.636L19.536 12.464M9.636 22.364L12.464 19.536M9.636 9.636L12.464 12.464"
-                    stroke="white"
+                    stroke="currentColor"
                     strokeWidth="2.5"
                     strokeLinecap="round"
                   />
@@ -612,7 +636,7 @@ function RoomSession({
                 >
                   <path
                     d="M9 16L14 21L23 11"
-                    stroke="white"
+                    stroke="currentColor"
                     strokeWidth="3"
                     strokeLinecap="round"
                     strokeLinejoin="round"
@@ -622,8 +646,8 @@ function RoomSession({
             </div>
 
             <div className="flex flex-col gap-2">
-              <h1 className="text-2xl font-bold">
-                {isWaiting ? 'Waiting for Participant' : 'Room Active'}
+              <h1 className="text-[clamp(2.125rem,4.6vw,3.25rem)] leading-tight font-extrabold tracking-tight text-balance">
+                {isWaiting ? 'Waiting for your partner' : 'Your room is open'}
               </h1>
               <p className="text-[var(--text-secondary)]">
                 {isWaiting
@@ -638,7 +662,7 @@ function RoomSession({
 
         <section
           aria-labelledby="room-participants-heading"
-          className="w-full flex flex-col gap-3"
+          className="flex w-full flex-col gap-3 rounded-booth-lg border border-line bg-surface p-4 shadow-booth-sm sm:p-6"
         >
           <div className="flex items-center justify-between gap-4">
             <h2
@@ -690,7 +714,7 @@ function RoomSession({
                         )}
                       </span>
                       {onlineParticipant.isHost && (
-                        <span className="shrink-0 rounded-full border border-[var(--warning)]/40 bg-[var(--warning)]/10 px-2 py-0.5 text-[0.6875rem] font-semibold text-[var(--warning)]">
+                        <span className="shrink-0 rounded-full bg-surface-pink px-2 py-0.5 text-[0.6875rem] font-bold text-pink-700">
                           Host
                         </span>
                       )}
@@ -732,7 +756,7 @@ function RoomSession({
               <button
                 type="button"
                 onClick={retryPresence}
-                className="min-h-11 rounded-md border border-[var(--border-active)] px-4 text-sm font-semibold text-[var(--text-primary)] transition-colors hover:border-[var(--primary)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--primary)]"
+                className="booth-focus min-h-11 cursor-pointer rounded-full border border-line-strong px-4 text-sm font-bold hover:border-pink-300 hover:bg-surface-pink"
               >
                 Retry
               </button>
@@ -752,9 +776,9 @@ function RoomSession({
                   setEndRoomError(null)
                   setIsEndDialogOpen(true)
                 }}
-                className="min-h-11 rounded-lg border border-[var(--error)]/50 px-4 py-2 text-sm font-semibold text-[var(--error)] transition-colors hover:bg-[var(--error)]/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--error)]"
+                className="booth-focus min-h-11 cursor-pointer rounded-full border border-[var(--error)]/50 px-4 py-2 text-sm font-bold text-[#b42343] hover:bg-[var(--error)]/10"
               >
-                End Room
+                End room
               </button>
             </div>
           )}
@@ -776,9 +800,9 @@ function RoomSession({
 
         {/* Room Code Display - Only show when camera view is active */}
         {!isFinalized && viewMode === 'camera' && (
-          <div className="w-full flex flex-col items-center gap-3 p-4 sm:p-6 rounded-lg bg-[var(--surface)] border border-[var(--border)]">
-            <label htmlFor="room-code" className="text-xs uppercase tracking-wider text-[var(--text-secondary)] font-medium">
-              Room Code
+          <div className="flex w-full flex-col items-center gap-3 rounded-booth-lg border border-line bg-surface p-4 shadow-booth-sm sm:p-6">
+            <label htmlFor="room-code" className="text-sm font-bold text-ink-2">
+              Room code
             </label>
             <div className="flex w-full flex-wrap items-center justify-center gap-2">
               <input
@@ -788,12 +812,12 @@ function RoomSession({
                 size={code.length}
                 readOnly
                 onFocus={(event) => event.currentTarget.select()}
-                className="min-h-11 max-w-full bg-transparent text-center text-xl font-bold tracking-wider font-mono select-text focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--primary)] sm:text-4xl"
+                className="booth-focus min-h-11 max-w-full rounded-md bg-transparent text-center font-mono text-xl font-bold tracking-wider select-text sm:text-4xl"
               />
               <button
                 type="button"
                 onClick={handleCopyCode}
-                className="min-h-11 shrink-0 rounded-md border border-[var(--border-active)] px-2 text-sm font-semibold text-[var(--text-primary)] transition-colors hover:border-[var(--primary)] hover:bg-[var(--primary)]/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--primary)] sm:px-3"
+                className="booth-focus min-h-11 shrink-0 cursor-pointer rounded-full border border-line-strong px-3 text-sm font-bold hover:border-pink-300 hover:bg-surface-pink"
               >
                 Copy code
               </button>
@@ -816,7 +840,7 @@ function RoomSession({
 
         {/* Camera View - Only shown when room is active and in camera mode */}
         {isActive && !isFinalized && viewMode === 'camera' && (
-          <div className="flex w-full flex-col gap-5">
+          <div className="legacy-room flex w-full flex-col gap-5 rounded-booth-lg p-3 sm:p-6">
             <div className="flex w-full items-center justify-center gap-1 rounded-lg border border-[var(--border)] bg-[var(--surface)] p-1" role="group" aria-label="Capture experience">
               <button
                 type="button"
@@ -870,7 +894,7 @@ function RoomSession({
 
         {/* Review Screen - 4 photos captured, ready to edit or retake */}
         {!isFinalized && viewMode === 'review' && (
-          <div className="w-full">
+          <div className="legacy-room w-full rounded-booth-lg p-3 sm:p-6">
             <CameraView
               camera={camera}
               webrtc={webrtc}
@@ -886,9 +910,9 @@ function RoomSession({
 
         {/* Photo Strip Editor - Only shown when in editor mode */}
         {!isFinalized && viewMode === 'editor' && (
-          <div className="w-full">
+          <div className="legacy-room w-full rounded-booth-lg p-3 sm:p-6">
             <PhotoStripEditor
-              onBack={() => setViewMode('review')}
+              onBack={handleBackToReview}
               isHost={isHost}
               canFinalize={canFinalize}
               finalizeDisabledReason={finalizeDisabledReason}
@@ -925,7 +949,7 @@ function RoomSession({
         )}
 
         {isFinalized && isFinalizedResultReady && (
-          <div className="w-full">
+          <div className="legacy-room w-full rounded-booth-lg p-3 sm:p-6">
             <PhotoStripEditor
               onBack={() => undefined}
               readOnly
@@ -937,24 +961,14 @@ function RoomSession({
 
         {/* Waiting State Indicator - Only show when camera view is active */}
         {isWaiting && !isFinalized && viewMode === 'camera' && (
-          <div className="w-full p-4 rounded-lg bg-[var(--surface)] border border-[var(--border-active)]">
+          <div className="w-full rounded-booth-lg border border-line bg-surface p-4">
             <p className="text-sm text-[var(--text-secondary)] text-center">
               <span className="font-semibold text-[var(--text-primary)]">
-                Waiting...
+                Waiting…
               </span>{' '}
               The session will start when a second participant joins
             </p>
           </div>
-        )}
-
-        {/* Back to Home - Only show when camera view is active */}
-        {!isFinalized && viewMode === 'camera' && (
-          <Link
-            href="/"
-            className="text-sm text-[var(--text-secondary)] hover:text-[var(--primary)] transition-colors underline underline-offset-4"
-          >
-            ← Back to home
-          </Link>
         )}
 
         {isFinalizeDialogOpen && (
@@ -971,7 +985,7 @@ function RoomSession({
                 setIsFinalizeDialogOpen(false)
               }
             }}
-            className="m-auto w-[min(28rem,calc(100vw-2rem))] rounded-xl border border-[var(--border-active)] bg-[var(--surface)] p-0 text-[var(--text-primary)] shadow-[0_24px_80px_rgba(0,0,0,0.55)] backdrop:bg-black/80 backdrop:backdrop-blur-sm"
+            className="legacy-room m-auto w-[min(28rem,calc(100vw-2rem))] rounded-xl border border-[var(--border-active)] bg-[var(--surface)] p-0 text-[var(--text-primary)] shadow-[0_24px_80px_rgba(0,0,0,0.55)] backdrop:bg-black/80 backdrop:backdrop-blur-sm"
           >
             <div className="flex flex-col gap-6 p-6" aria-busy={isFinalizing}>
               <div className="flex items-start gap-4">
@@ -1035,7 +1049,7 @@ function RoomSession({
                 setIsEndDialogOpen(false)
               }
             }}
-            className="m-auto w-[min(28rem,calc(100vw-2rem))] rounded-xl border border-[var(--border-active)] bg-[var(--surface)] p-0 text-[var(--text-primary)] shadow-[0_24px_80px_rgba(0,0,0,0.55)] backdrop:bg-black/80 backdrop:backdrop-blur-sm"
+            className="legacy-room m-auto w-[min(28rem,calc(100vw-2rem))] rounded-xl border border-[var(--border-active)] bg-[var(--surface)] p-0 text-[var(--text-primary)] shadow-[0_24px_80px_rgba(0,0,0,0.55)] backdrop:bg-black/80 backdrop:backdrop-blur-sm"
           >
             <div className="flex flex-col gap-6 p-6" aria-busy={isEndingRoom}>
               <div className="flex items-start gap-4">
@@ -1084,6 +1098,6 @@ function RoomSession({
             </div>
           </dialog>
         )}
-    </>
+    </WizardShell>
   )
 }

@@ -1,0 +1,156 @@
+.shell {
+  --gutter: 20px;
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: clamp(32px, 5vw, 56px);
+  padding-block: max(16px, env(safe-area-inset-top)) max(32px, env(safe-area-inset-bottom));
+  padding-inline: max(var(--gutter), env(safe-area-inset-left)) max(var(--gutter), env(safe-area-inset-right));
+  background: var(--bg);
+}
+
+.topbar,
+.content {
+  width: 100%;
+  margin-inline: auto;
+}
+
+.topbar {
+  display: grid;
+  grid-template: "back timer" auto "steps steps" auto / 1fr 1fr;
+  align-items: center;
+  gap: 18px 12px;
+  max-width: 1180px;
+}
+
+.content {
+  display: flex;
+  max-width: 1024px;
+  min-width: 0;
+  flex-direction: column;
+  align-items: center;
+  gap: 24px;
+}
+
+.pill {
+  display: inline-flex;
+  min-height: 44px;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 0 14px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-pill);
+  background: var(--surface);
+  box-shadow: var(--booth-shadow-sm);
+  font-size: 0.875rem;
+  font-weight: 800;
+  white-space: nowrap;
+}
+
+.back {
+  grid-area: back;
+  justify-self: start;
+  cursor: pointer;
+}
+
+.back svg {
+  color: var(--pink-700);
+}
+
+.back:hover {
+  border-color: var(--pink-300);
+  background: var(--surface-pink);
+}
+
+.timer {
+  grid-area: timer;
+  justify-self: end;
+  font-variant-numeric: tabular-nums;
+}
+
+.timer svg {
+  color: var(--ink-2);
+}
+
+.rail {
+  --node-size: 18px;
+  grid-area: steps;
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  width: 100%;
+  max-width: 440px;
+  justify-self: center;
+}
+
+.step {
+  position: relative;
+  display: grid;
+  justify-items: center;
+  gap: 6px;
+  color: var(--ink-2);
+  font-size: 0.75rem;
+  font-weight: 700;
+}
+
+.step:not(:last-child)::after {
+  position: absolute;
+  inset-block-start: calc(var(--node-size) / 2 - 1px);
+  inset-inline-start: 50%;
+  width: 100%;
+  border-block-start: 2px dotted var(--line-strong);
+  content: "";
+}
+
+.step[data-state='complete']:has(+ [data-state])::after {
+  border-color: var(--pink-400);
+}
+
+.node {
+  z-index: 1;
+  display: grid;
+  width: var(--node-size);
+  height: var(--node-size);
+  place-items: center;
+  border: 2px solid var(--line-strong);
+  border-radius: 50%;
+  background: var(--surface);
+}
+
+.step[data-state] {
+  color: var(--ink);
+  font-weight: 800;
+}
+
+.step[data-state] .node {
+  border-color: var(--pink-700);
+  background: var(--pink-700);
+  color: var(--ink-inverse);
+}
+
+.step[data-state='current'] .node {
+  box-shadow: 0 0 0 3px var(--surface), 0 0 0 5px var(--pink-400);
+}
+
+.step[data-state='current'] .node::before {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: currentColor;
+  content: "";
+}
+
+@media (min-width: 640px) {
+  .shell { --gutter: 32px; }
+
+  .topbar {
+    grid-template: "back steps timer" 56px / 1fr minmax(260px, 440px) 1fr;
+  }
+
+  .rail { --node-size: 20px; }
+  .step { font-size: 0.8125rem; }
+}
+
+@media (min-width: 1024px) {
+  .shell { --gutter: 48px; }
+}
