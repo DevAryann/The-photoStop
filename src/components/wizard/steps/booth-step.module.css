@@ -1,0 +1,167 @@
+.grid {
+  position: relative;
+  display: grid;
+  grid-auto-columns: 68%;
+  grid-auto-flow: column;
+  gap: 12px;
+  width: 100%;
+  max-width: 920px;
+  min-width: 0;
+  padding: 4px 4px 10px;
+  overflow-x: auto;
+  scroll-padding-inline: 4px;
+  scroll-snap-type: inline mandatory;
+  scrollbar-color: var(--pink-200) transparent;
+  scrollbar-width: thin;
+}
+
+.card {
+  display: grid;
+  align-content: start;
+  gap: 11px;
+  padding: 9px;
+  scroll-snap-align: start;
+}
+
+.label {
+  display: grid;
+  gap: 3px;
+  padding: 0 4px 5px;
+}
+
+.scene {
+  position: relative;
+  isolation: isolate;
+  display: grid;
+  height: clamp(150px, 20vw, 174px);
+  place-items: center;
+  overflow: hidden;
+  border-radius: var(--booth-radius-sm);
+  background: #f5e7e3;
+}
+
+.scene::before {
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  content: '';
+}
+
+.strip {
+  display: grid;
+  width: 43px;
+  gap: 2px;
+  padding: 5px 4px 10px;
+  border-radius: 2px;
+  background: var(--print-paper, #fffbf4);
+  box-shadow: 2px 9px 14px rgb(34 18 31 / 0.24);
+  rotate: var(--print-angle, -8deg);
+}
+
+.strip i {
+  aspect-ratio: 4 / 3;
+  border-radius: 2px;
+  background:
+    radial-gradient(ellipse at 35% 104%, var(--print-ink, #aa5f79) 37%, transparent 39%),
+    radial-gradient(ellipse at 72% 95%, var(--print-accent, #a77762) 35%, transparent 37%),
+    var(--print-sky, #edd0be);
+}
+
+.strip i:nth-child(even) { background-color: var(--print-sky-alt, #e9cbd5); }
+
+.card[data-booth='classic'] .scene::before {
+  background: radial-gradient(ellipse at 75% 115%, #dedfee 36%, transparent 37%),
+    radial-gradient(ellipse at 19% 8%, #fae9ee 36%, transparent 37%), #fbf4e8;
+}
+
+.card[data-booth='christmas'] {
+  --print-paper: #faebc8;
+  --print-ink: #577060;
+  --print-accent: #9c3c47;
+  --print-sky: #e6c693;
+  --print-sky-alt: #d3ddc9;
+  --print-angle: -5deg;
+}
+
+.card[data-booth='christmas'] .scene::before {
+  background: radial-gradient(circle at 8% 14%, #fadc92 2px, transparent 4px) 0 0 / 32px 40px,
+    radial-gradient(circle at 22% 28%, #f7edce 1px, transparent 2px) 13px 12px / 46px 39px,
+    radial-gradient(ellipse at 52% 125%, #acbecf 41%, transparent 42%), #333f5e;
+}
+
+.card[data-booth='birthday'] {
+  --print-paper: #ffe4ef;
+  --print-ink: #ad6088;
+  --print-accent: #8581b6;
+  --print-sky: #fae5a9;
+  --print-sky-alt: #c7e4d9;
+  --print-angle: 7deg;
+}
+
+.card[data-booth='birthday'] .scene::before {
+  background: radial-gradient(ellipse 26px 33px at 11% 28%, #f4bdd1 96%, transparent),
+    radial-gradient(ellipse 29px 36px at 19% 52%, #f8dc9f 96%, transparent),
+    radial-gradient(ellipse 24px 32px at 88% 22%, #c6ded6 96%, transparent),
+    radial-gradient(ellipse 28px 35px at 82% 53%, #d8c7ee 96%, transparent), #fff2ed;
+}
+
+.card[data-booth='vintage'] {
+  --print-paper: #f5dfb8;
+  --print-ink: #634634;
+  --print-accent: #93704c;
+  --print-sky: #ddba8b;
+  --print-sky-alt: #cba478;
+  --print-angle: 5deg;
+}
+
+.card[data-booth='vintage'] .scene::before {
+  background: repeating-linear-gradient(90deg, #622a3a 0, #96394a 9px, #b84e58 13px, #64283a 24px);
+}
+
+.card[data-booth='meme'] {
+  --print-ink: #7f644f;
+  --print-accent: #745b98;
+  --print-sky: #e1d3f3;
+  --print-sky-alt: #f4d497;
+  --print-angle: -4deg;
+}
+
+.card[data-booth='meme'] .scene::before {
+  background: radial-gradient(circle, #d99084 1px, transparent 1.5px) 0 0 / 14px 14px, #fbe7c5;
+}
+
+.card[data-booth='namsan'] {
+  --print-paper: #30304c;
+  --print-ink: #645281;
+  --print-accent: #9f6182;
+  --print-sky: #ecbdc9;
+  --print-sky-alt: #c1bedf;
+  --print-angle: 6deg;
+}
+
+.card[data-booth='namsan'] .scene {
+  background: radial-gradient(circle at 76% 23%, #ffe9c3 10px, transparent 11px), #72628f;
+}
+
+.card[data-booth='namsan'] .scene::before {
+  inset: auto 0 0;
+  height: 62%;
+  background: repeating-linear-gradient(90deg, #504562 0 8px, #605273 8px 10px, #3b3557 10px 18px);
+  clip-path: polygon(0 59%, 6% 59%, 6% 40%, 15% 40%, 15% 54%, 23% 54%, 23% 33%, 32% 33%, 32% 65%, 48% 65%, 48% 52%, 58% 52%, 58% 30%, 62% 30%, 62% 24%, 65% 24%, 65% 0, 67% 0, 67% 24%, 70% 24%, 70% 30%, 73% 30%, 73% 63%, 83% 63%, 83% 42%, 91% 42%, 91% 54%, 100% 54%, 100% 100%, 0 100%);
+}
+
+@media (min-width: 640px) {
+  .grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-auto-flow: row;
+    overflow: visible;
+    scroll-snap-type: none;
+  }
+}
+
+@media (min-width: 1024px) {
+  .grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 16px;
+  }
+}

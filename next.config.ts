@@ -9,6 +9,9 @@ const nextConfig: NextConfig = {
       "172.20.10.6",
       "172.27.160.1",
       "*.trycloudflare.com",
+      "*.ngrok-free.app",
+      "*.ngrok-free.dev",
+      "*.ngrok.app",
     ],
   }),
 };

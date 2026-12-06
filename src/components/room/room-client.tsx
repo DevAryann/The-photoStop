@@ -23,8 +23,23 @@ import type {
 import { getParticipantDisplayName } from '@/lib/room-presence'
 import { SharedPhotoStrip } from '@/components/room/shared-photo-strip'
 import { CaptureGalleryResume } from '@/components/gallery/capture-gallery-resume'
+import { Button } from '@/components/ui/button'
 import { WizardShell } from '@/components/wizard/wizard-shell'
 import type { WizardStep } from '@/components/wizard/step-rail'
+import { BoothStep } from '@/components/wizard/steps/booth-step'
+import { FrameStep } from '@/components/wizard/steps/frame-step'
+import { InviteStep } from '@/components/wizard/steps/invite-step'
+import { SizeStep } from '@/components/wizard/steps/size-step'
+import setupStyles from '@/components/wizard/steps/setup-steps.module.css'
+import {
+  getSetupStep,
+  readRoomSetup,
+  restoreRoomSetup,
+  saveRoomSetup,
+  type RoomSetup,
+  type RoomSetupStage,
+  type RoomSetupStep,
+} from '@/lib/room-setup'
 import {
   isRoomFinalization,
   type PhotoStripRenderConfig,
@@ -40,6 +55,20 @@ interface RoomClientProps {
   initialFinalization: RoomFinalization | null
   roomExpiresAt: string
   initialCaptureExperience: 'synchronized' | 'classic'
+  initialSetupStep: RoomSetupStep | null
+  skipSetup: boolean
+}
+
+const SETUP_SCREENS: Record<RoomSetupStep, {
+  title: string
+  subtitle: string
+  previous: RoomSetupStep | null
+  next: RoomSetupStage
+}> = {
+  booth: { title: 'Pick a booth', subtitle: 'Every booth has its own look.', previous: null, next: 'invite' },
+  invite: { title: 'Send this code to your partner', subtitle: 'They type it in, or open your link.', previous: 'booth', next: 'size' },
+  size: { title: 'Pick a size', subtitle: 'Tap one.', previous: 'invite', next: 'frame' },
+  frame: { title: 'Pick a frame', subtitle: 'Your photos go in the white boxes.', previous: 'size', next: 'camera' },
 }
 
 const ACTIVITY_DETAILS: Record<
@@ -88,28 +117,10 @@ const subscribeToNothing = () => () => {}
  * - Broadcast contains no photo bytes or credentials, only state/invalidation IDs
  * - Room content access still requires valid capability cookie
  */
-export function RoomClient({
-  code,
-  initialState,
-  participant,
-  hostKey,
-  isHost,
-  initialFinalization,
-  roomExpiresAt,
-  initialCaptureExperience,
-}: RoomClientProps) {
+export function RoomClient(props: RoomClientProps) {
   return (
-    <PhotoStripProvider>
-      <RoomSession
-        code={code}
-        initialState={initialState}
-        participant={participant}
-        hostKey={hostKey}
-        isHost={isHost}
-        initialFinalization={initialFinalization}
-        roomExpiresAt={roomExpiresAt}
-        initialCaptureExperience={initialCaptureExperience}
-      />
+    <PhotoStripProvider key={props.code}>
+      <RoomSession {...props} />
     </PhotoStripProvider>
   )
 }
@@ -123,6 +134,8 @@ function RoomSession({
   initialFinalization,
   roomExpiresAt,
   initialCaptureExperience,
+  initialSetupStep,
+  skipSetup,
 }: RoomClientProps) {
   const {
     roomState,
@@ -199,6 +212,42 @@ function RoomSession({
 
   // Wait for hydration to format the deadline in the viewer's time zone.
   const hasHydrated = useSyncExternalStore(subscribeToNothing, () => true, () => false)
+
+  const canUseSetup = !skipSetup && !isEnded && !isFinalized && !hasLostRoomAccess && !completedCaptureId && !latestPhotoSet
+  const setupSnapshot = useSyncExternalStore(
+    subscribeToNothing,
+    () => canUseSetup ? readRoomSetup(code) : null,
+    () => undefined,
+  )
+  const [updatedSetup, setUpdatedSetup] = useState<RoomSetup | null>(null)
+  const setup = useMemo(
+    () => updatedSetup ?? restoreRoomSetup(setupSnapshot, initialSetupStep, roomState),
+    [updatedSetup, setupSnapshot, initialSetupStep, roomState],
+  )
+  const setupStep = canUseSetup ? getSetupStep(setup.stage) : null
+  const setupScreen = setupStep ? SETUP_SCREENS[setupStep] : null
+  const setupHeadingRef = useRef<HTMLHeadingElement>(null)
+
+  const updateSetup = useCallback((changes: Partial<RoomSetup>) => {
+    const next = { ...setup, ...changes }
+    saveRoomSetup(code, next)
+    setUpdatedSetup(next)
+  }, [code, setup])
+  const continueAfterInvite = useCallback(() => updateSetup({ stage: 'size' }), [updateSetup])
+
+  useEffect(() => {
+    if (!canUseSetup || setupSnapshot === undefined) return
+    if (!updatedSetup) saveRoomSetup(code, setup)
+
+    const url = new URL(window.location.href)
+    if (setupStep) url.searchParams.set('step', setupStep)
+    else url.searchParams.delete('step')
+    if (url.href !== window.location.href) window.history.replaceState(null, '', url)
+  }, [canUseSetup, code, setupSnapshot, setup, setupStep, updatedSetup])
+
+  useEffect(() => {
+    if (hasHydrated && setupStep) setupHeadingRef.current?.focus()
+  }, [hasHydrated, setupStep])
 
   const handleCopyCode = async () => {
     let message = 'Select the code and copy it.'
@@ -582,7 +631,7 @@ function RoomSession({
 
   // The classic review can retake photos but does not offer the wizard's Pick step.
   let currentStep: WizardStep | undefined
-  const completedSteps: WizardStep[] = []
+  const completedSteps: WizardStep[] = isActive ? ['Frame'] : []
   if (contextPhotos.length === 4 && viewMode !== 'camera') completedSteps.push('Shoot')
   if (isFinalizedResultReady) {
     completedSteps.push('Style')
@@ -597,15 +646,58 @@ function RoomSession({
     ? 'Leave this room? Any unsaved photos or edits on this device may be lost.'
     : undefined
 
+  const previousSetupStep = setupScreen?.previous
+  const canReturnToFrame = canUseSetup && !setupStep && isActive && viewMode === 'camera' &&
+    camera.status === 'idle' && !isCapturing && contextPhotos.length === 0
+  const setupBack = previousSetupStep ?? (canReturnToFrame ? 'frame' : null)
+  const back = setupBack
+    ? { onBack: () => updateSetup({ stage: setupBack === 'invite' && isActive ? 'invite-review' : setupBack }) }
+    : setupStep === 'booth'
+      ? { href: '/', label: 'Back to home' }
+      : !isFinalized && viewMode === 'editor'
+        ? { onBack: handleBackToReview, label: 'Back to photo review' }
+        : { href: '/', confirmMessage: confirmLeave, label: 'Back to home' }
+
+  function openEndRoomDialog() {
+    setEndRoomError(null)
+    setIsEndDialogOpen(true)
+  }
+
   return (
     <WizardShell
       expiresAt={roomExpiresAt}
-      currentStep={currentStep}
-      completedSteps={completedSteps}
-      back={!isFinalized && viewMode === 'editor'
-        ? { onBack: handleBackToReview, label: 'Back to photo review' }
-        : { href: '/', confirmMessage: confirmLeave, label: 'Back to home' }}
+      currentStep={setupStep ? 'Frame' : currentStep}
+      completedSteps={setupStep ? undefined : completedSteps}
+      back={back}
     >
+      {setupScreen ? (
+        <section className={setupStyles.step} aria-labelledby="room-setup-title">
+          <div className={setupStyles.intro}>
+            <h1 id="room-setup-title" tabIndex={-1} ref={setupHeadingRef}>{setupScreen.title}</h1>
+            <p>{setupScreen.subtitle}</p>
+          </div>
+          {setupStep === 'booth' && <BoothStep selected={setup.boothId} onSelect={(boothId) => updateSetup({ boothId })} />}
+          {setupStep === 'invite' && (
+            <InviteStep
+              code={code}
+              joined={isActive}
+              autoAdvance={setup.stage === 'invite'}
+              onContinue={continueAfterInvite}
+              onEndRoom={isHost ? openEndRoomDialog : undefined}
+            />
+          )}
+          {setupStep === 'size' && <SizeStep selected={setup.sizeId} onSelect={(sizeId) => updateSetup({ sizeId })} />}
+          {setupStep === 'frame' && <FrameStep selected={setup.frameId} onSelect={(frameId) => updateSetup({ frameId })} />}
+          {(setupStep !== 'invite' || isActive) && (
+            <div className={setupStyles.nextBar}>
+              <Button onClick={() => updateSetup({ stage: setupScreen.next === 'camera' && !isActive ? 'invite' : setupScreen.next })}>
+                Next
+              </Button>
+            </div>
+          )}
+        </section>
+      ) : (
+        <>
         {/* Room Status - Only show when camera view is active */}
         {!isFinalized && viewMode === 'camera' && (
           <div className="flex flex-col items-center gap-4 text-center">
@@ -772,10 +864,7 @@ function RoomSession({
               </p>
               <button
                 type="button"
-                onClick={() => {
-                  setEndRoomError(null)
-                  setIsEndDialogOpen(true)
-                }}
+                onClick={openEndRoomDialog}
                 className="booth-focus min-h-11 cursor-pointer rounded-full border border-[var(--error)]/50 px-4 py-2 text-sm font-bold text-[#b42343] hover:bg-[var(--error)]/10"
               >
                 End room
@@ -1034,6 +1123,8 @@ function RoomSession({
             </div>
           </dialog>
         )}
+        </>
+      )}
 
         {isEndDialogOpen && (
           <dialog

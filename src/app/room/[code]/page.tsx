@@ -7,6 +7,7 @@ import { CaptureGalleryClient } from '@/components/gallery/capture-gallery-clien
 import { galleryFailure } from '@/lib/capture-gallery-api'
 import { loadCaptureGallery } from '@/lib/capture-gallery-server'
 import type { CaptureGalleryFailure, CaptureGalleryResponse } from '@/lib/capture-gallery'
+import type { RoomSetupStep } from '@/lib/room-setup'
 
 export const dynamic = 'force-dynamic'
 
@@ -33,7 +34,7 @@ interface RoomPageProps {
   params: Promise<{
     code: string
   }>
-  searchParams: Promise<{ experience?: string }>
+  searchParams: Promise<{ experience?: string | string[]; step?: string | string[] }>
 }
 
 export default async function RoomPage({ params, searchParams }: RoomPageProps) {
@@ -48,6 +49,7 @@ export default async function RoomPage({ params, searchParams }: RoomPageProps) 
   const accessResult = capability
     ? await authorizeRoomCapability(code, capability)
     : null
+  const { experience, step } = await searchParams
 
   // Show generic "Room not available" for all unauthorized cases:
   // - Missing/invalid session capability
@@ -56,6 +58,12 @@ export default async function RoomPage({ params, searchParams }: RoomPageProps) 
   // - Capability doesn't belong to this room
   // - Room state is expired
   if (!accessResult) {
+    // A plain invite URL can offer admission without disclosing room state.
+    const isInviteLink = step === undefined && experience === undefined &&
+      (await import('@/lib/room-code')).isValidRoomCodeFormat(code)
+    const JoinInviteButton = isInviteLink
+      ? (await import('@/components/wizard/steps/invite-step')).JoinInviteButton
+      : null
     return (
       <main className="grid flex-1 place-items-center px-5 pt-8 pb-[max(2rem,env(safe-area-inset-bottom))]">
         <section className="flex w-full max-w-lg flex-col items-center gap-6 rounded-booth-lg border border-line bg-surface p-6 text-center shadow-booth-sm sm:p-10">
@@ -67,9 +75,16 @@ export default async function RoomPage({ params, searchParams }: RoomPageProps) 
           </div>
           <div className="space-y-2">
             <h1 className="text-[clamp(2.125rem,4.6vw,3rem)] leading-tight font-extrabold tracking-tight">Room not available</h1>
-            <p className="text-ink-2">This room doesn&apos;t exist or is no longer accessible.</p>
+            <p className="text-ink-2">
+              {JoinInviteButton
+                ? 'If your partner sent you this link, you can try joining here.'
+                : 'This room doesn’t exist or is no longer accessible.'}
+            </p>
           </div>
-          <Link href="/" className="booth-button w-full sm:w-auto">Back to home</Link>
+          {JoinInviteButton && <JoinInviteButton code={code} />}
+          <Link href="/" className="booth-button w-full sm:w-auto" data-variant={JoinInviteButton ? 'secondary' : undefined}>
+            Back to home
+          </Link>
         </section>
       </main>
     )
@@ -77,7 +92,8 @@ export default async function RoomPage({ params, searchParams }: RoomPageProps) 
 
   // Discover durable completion before mounting camera consent or WebRTC. The
   // explicit classic link preserves its separate four-photo context and editor.
-  const classicRequested = (await searchParams).experience === 'classic'
+  const classicRequested = experience === 'classic'
+  let skipSetup = classicRequested
   if (!classicRequested) {
     let result: CaptureGalleryResponse | null = null
     let failure: CaptureGalleryFailure | null = null
@@ -97,9 +113,12 @@ export default async function RoomPage({ params, searchParams }: RoomPageProps) 
         <div className="w-full max-w-5xl"><CaptureGalleryResume code={code} expiresAt={result.gallery.expiresAt} ended={result.gallery.roomState === 'ended'} /></div>
       </main>
     }
+    skipSetup = result?.status === 'not_ready'
   }
 
   // Access granted - render client component with real-time subscription
+  const initialSetupStep: RoomSetupStep | null =
+    step === 'booth' || step === 'invite' || step === 'size' || step === 'frame' ? step : null
   return (
     <RoomClient
       key={classicRequested ? 'classic' : 'synchronized'}
@@ -111,6 +130,8 @@ export default async function RoomPage({ params, searchParams }: RoomPageProps) 
       initialFinalization={accessResult.finalization}
       roomExpiresAt={accessResult.expiresAt}
       initialCaptureExperience={classicRequested ? 'classic' : 'synchronized'}
+      initialSetupStep={initialSetupStep}
+      skipSetup={skipSetup}
     />
   )
 }

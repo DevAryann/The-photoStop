@@ -1,0 +1,82 @@
+.grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  width: 100%;
+  min-width: 0;
+  gap: 12px;
+}
+
+.card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 12px 8px;
+  gap: 4px;
+  text-align: center;
+}
+
+.preview {
+  display: grid;
+  height: 100px;
+  place-items: center;
+  margin-block-end: 4px;
+}
+
+.diagram {
+  display: grid;
+  gap: 3px;
+  padding: 3px;
+  border: 1px solid var(--diagram-ink, var(--pink-700));
+  border-radius: 4px;
+  background: var(--diagram-ink, var(--pink-700));
+}
+
+.diagram i {
+  aspect-ratio: 4 / 3;
+  border-radius: 1px;
+  background: var(--surface);
+}
+
+.diagram[data-size='4cut'] { width: 32px; }
+
+.diagram[data-size='2x2'] {
+  width: 70px;
+  grid-template-columns: repeat(2, 1fr);
+}
+
+.diagram[data-size='2cut'] { width: 46px; }
+
+.diagram[data-size='polaroid'] {
+  width: 62px;
+  padding-block-end: 13px;
+}
+
+.diagram[data-size='polaroid'] i { aspect-ratio: 1; }
+
+.card:has(input:disabled) {
+  --diagram-ink: var(--line-strong);
+}
+
+.soon {
+  padding: 2px 8px;
+  border-radius: var(--radius-pill);
+  background: var(--surface-muted);
+  color: var(--ink-2);
+  font-size: 0.75rem;
+  font-weight: 800;
+}
+
+@media (min-width: 768px) {
+  .grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 16px;
+  }
+
+  .card { padding: 24px 12px; }
+  .preview { height: clamp(170px, 19vw, 240px); }
+  .diagram { gap: 6px; padding: 6px; }
+  .diagram[data-size='4cut'] { width: clamp(52px, 5.5vw, 78px); }
+  .diagram[data-size='2x2'] { width: clamp(100px, 13vw, 150px); }
+  .diagram[data-size='2cut'] { width: clamp(66px, 8vw, 100px); }
+  .diagram[data-size='polaroid'] { width: clamp(85px, 10vw, 112px); padding-block-end: 22px; }
+}

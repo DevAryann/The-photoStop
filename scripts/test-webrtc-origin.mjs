@@ -128,6 +128,19 @@ await check('Exact Quick Tunnel domain boundary rejects malicious lookalikes and
   }
 })
 
+await check('ngrok tunnel domains follow the same one-label boundary in development', () => {
+  for (const host of [`${'a'.repeat(63)}.ngrok-free.app`, 'tunnel-b.ngrok-free.dev', 'tunnel.ngrok.app']) {
+    assert.equal(devOrigin(makeRequest(`https://${host}`, { host, forwardedHost: host })), true, host)
+  }
+  for (const host of [
+    'ngrok-free.app', 'evil-ngrok-free.app', 'ngrok-free.app.evil.example',
+    'nested.tunnel.ngrok-free.app', '-evil.ngrok-free.app', 'evil-.ngrok.app',
+    `${'a'.repeat(64)}.ngrok-free.app`, 'tunnel.ngrok.io',
+  ]) {
+    assert.equal(devOrigin(makeRequest(`https://${host}`, { host, forwardedHost: host })), false, host)
+  }
+})
+
 await check('HTTPS-only canonical origins reject credentials, paths, ports, encodings, and origin lists', () => {
   for (const origin of [
     `http://${tunnelHost}`, `ftp://${tunnelHost}`, `${tunnelOrigin}:8443`,

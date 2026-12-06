@@ -1,7 +1,8 @@
-// Quick Tunnel assigns one DNS label beneath this exact domain. Do not use a
-// loose substring/suffix check that also accepts lookalike domains.
-const QUICK_TUNNEL_HOSTNAME =
-  /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.trycloudflare\.com$/
+// Each public tunnel provider assigns exactly one DNS label beneath its fixed
+// domain. Do not use a loose substring/suffix check that also accepts lookalike
+// domains. Development only; production never consults this list.
+const DEV_TUNNEL_HOSTNAME =
+  /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.(?:trycloudflare\.com|ngrok-free\.app|ngrok-free\.dev|ngrok\.app)$/
 
 function parseHostHeader(value: string | null) {
   // Accept a single authority only, never a proxy chain, URL, userinfo, encoded
@@ -44,7 +45,7 @@ export function hasValidWebRtcOrigin(request: Request): boolean {
     process.env.NODE_ENV !== 'development' ||
     origin.protocol !== 'https:' ||
     origin.port !== '' ||
-    !QUICK_TUNNEL_HOSTNAME.test(origin.hostname) ||
+    !DEV_TUNNEL_HOSTNAME.test(origin.hostname) ||
     request.headers.get('x-forwarded-proto') !== 'https'
   ) {
     return false
@@ -57,7 +58,7 @@ export function hasValidWebRtcOrigin(request: Request): boolean {
 
   // Cloudflare normally preserves Host. A different tunnel must not become an
   // allowed cross-origin caller just by supplying a matching forwarded header.
-  if (QUICK_TUNNEL_HOSTNAME.test(host.hostname)) {
+  if (DEV_TUNNEL_HOSTNAME.test(host.hostname)) {
     return (
       host.host === origin.host &&
       (forwardedValue === null || forwardedHost?.host === origin.host)

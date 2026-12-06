@@ -1,0 +1,119 @@
+.card {
+  display: grid;
+  justify-items: stretch;
+  gap: 14px;
+  width: 100%;
+  max-width: 520px;
+  padding: clamp(14px, 4vw, 26px);
+  border: 1px solid var(--line);
+  border-radius: var(--booth-radius-lg);
+  background: var(--surface);
+  box-shadow: var(--booth-shadow-sm);
+  text-align: center;
+}
+
+.code {
+  --tile-gap: clamp(3px, 1vw, 8px);
+  --tile-height: clamp(44px, 12vw, 64px);
+  --separator-width: 0.7em;
+  display: block;
+  font-family: ui-monospace, monospace;
+  font-size: clamp(1.125rem, 5.6vw, 1.875rem);
+  font-weight: 900;
+  line-height: var(--tile-height);
+  user-select: all;
+}
+
+.tile,
+.separator {
+  display: inline-block;
+  margin-inline-end: var(--tile-gap);
+  vertical-align: middle;
+}
+
+.tile {
+  width: clamp(1.14em, calc((100% - var(--separator-width) - var(--tile-count) * var(--tile-gap)) / var(--tile-count)), 56px);
+  border-radius: var(--booth-radius-xs);
+  background: var(--ink);
+  color: var(--ink-inverse);
+}
+
+.tile:last-child { margin-inline-end: 0; }
+.separator { width: var(--separator-width); color: var(--ink-2); }
+
+.code ::selection {
+  background: var(--pink-200);
+  color: var(--ink);
+}
+
+.actions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.actions .action {
+  border-color: var(--pink-200);
+  color: var(--pink-700);
+}
+
+.waiting {
+  display: flex;
+  min-height: 24px;
+  justify-content: center;
+  align-items: center;
+  gap: 8px;
+  color: var(--ink-2);
+  font-size: 0.9375rem;
+}
+
+.joined {
+  flex: none;
+  border-radius: 50%;
+  background: var(--mint-soft);
+  color: #137651;
+}
+
+.spinner {
+  width: 14px;
+  height: 14px;
+  flex: none;
+  border: 2px solid var(--pink-200);
+  border-top-color: var(--pink-700);
+  border-radius: 50%;
+}
+
+.utilities {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 4px 8px;
+  margin-block: -8px -14px;
+}
+
+.utilities button {
+  min-height: 44px;
+  padding-inline: 8px;
+  border-radius: var(--radius-pill);
+  color: var(--ink-2);
+  font-size: 0.875rem;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.utilities button:hover { color: var(--pink-700); }
+.utilities button:focus-visible { color: var(--pink-700); }
+
+.feedback {
+  min-height: 1.5em;
+  color: var(--ink-2);
+  font-size: 0.875rem;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .spinner { animation: spin 900ms linear infinite; }
+}
+
+@keyframes spin {
+  to { transform: rotate(360deg); }
+}
