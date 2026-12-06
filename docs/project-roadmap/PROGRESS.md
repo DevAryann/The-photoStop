@@ -1,6 +1,6 @@
 # Photobooth progress ledger
 
-**Snapshot:** 2026-12-05 · code `0526cf4` · **This file records reality, not intent.**
+**Snapshot:** 2026-12-06 · code `9162e37` · **This file records reality, not intent.**
 
 [Roadmap](MASTER_ROADMAP.md) · [MVP scope](MVP_SCOPE.md) · [Design system](../DESIGN.md) · [UI spec](../UI_CLONE_SPEC.md) · [Workflow](DEVELOPMENT_WORKFLOW.md)
 
@@ -25,11 +25,11 @@ Status vocabulary: **A** verified · **B** implemented, not fully verified · **
 | Field | Value |
 | --- | --- |
 | Launch definition | [MVP_SCOPE.md](MVP_SCOPE.md) — active |
-| Last shipped capability | M1 checkpoint: light/pink tokens, wizard shell and restyled home/room entry (`0526cf4`, 2026-12-05) |
+| Last shipped capability | M1 setup checkpoint: booth, invite, size and frame screens with URL/session-backed step restore (`9162e37`, 2026-12-06) |
 | Active milestone | **M1 — brand and wizard shell** (in progress) |
-| Active task | M1.5 — booth picker screen (tokens, shell, home and room entry shipped; remaining UI primitives added only as needed) |
-| Next task | M1.6 invite screen, then M1.7 size/frame, then M1.8 URL-driven step restore |
-| Blocked / waiting on you | Migration 009 unapplied to any live database; no test run recorded for `0526cf4`; manual two-device run outstanding; booth/invite/size/frame screens not built |
+| Active task | M1.8 — close out M1: the four setup screens exist; UI kit is still only `ui/button`, and no test, visual or two-device run is recorded |
+| Next task | Verify M1 (`tsc`, `lint`, `test:capture`, `test-webrtc-origin`, build) and a device pass; then M2.1 get ready screen |
+| Blocked / waiting on you | Migration 009 unapplied to any live database; no test run recorded for `9162e37`; no visual 375/768/1440 check or two-device run; setup choices are per-device `sessionStorage` only and not yet shared via the composition draft (M2 config v2); ngrok tunnel origin path untested |
 | Working tree | Clean source; this ledger update is the only uncommitted change |
 
 ### What changed on 2026-12-03 (docs + tooling committed)
@@ -57,7 +57,7 @@ Updated `UI_CLONE_SPEC.md` (§1, §4–§6, screen/code and acceptance maps),
 
 | Milestone | State | Evidence |
 | --- | --- | --- |
-| M1 — brand + wizard shell | **In progress** | `0526cf4` (2026-12-05): light/pink tokens + Nunito, `ui/button`, wizard shell/step rail/timer/back pills, restyled home and room entry/ended states. Booth, invite, size/frame and step restore not built |
+| M1 — brand + wizard shell | **In progress** | `9162e37` (2026-12-06): booth/invite/size/frame steps, join-from-invite link, `?step=` restore and sessionStorage setup state. Earlier `0526cf4` (2026-12-05): light/pink tokens + Nunito, `ui/button`, wizard shell/step rail/timer/back pills, restyled home and room entry/ended states. Verification for `9162e37` unrecorded; UI kit beyond `ui/button` and shared setup persistence still missing |
 | M2 — ready/shoot/pick + config v2 | **Not started** | — |
 | M3 — style/decorate/render/lock/done | **Not started** | — |
 | M4 — polish/cleanup/ship | **Not started** | — |
@@ -82,10 +82,10 @@ Updated `UI_CLONE_SPEC.md` (§1, §4–§6, screen/code and acceptance maps),
 - [x] Light tokens, Nunito Sans, dark theme gone from the surfaces that exist (home, room entry/ended); camera/gallery kept behind `.legacy-room` until M2
 - [x] Wizard shell + five-step rail + timer/back pills; UI kit has only `ui/button` — pill, option-card, segmented, dialog, toast, icons, strip-preview still missing
 - [x] Home hero with working Start/Join; "other ways" tiles omitted rather than faked
-- [ ] Booth picker with shared persistence
-- [ ] Invite screen with code tiles, copy/share, waiting auto-advance to size
-- [ ] Size and frame pickers with shared persistence
-- [ ] URL-driven step restore on refresh
+- [x] Booth picker; choice persists per device in `sessionStorage` — sharing via the composition draft is still M2
+- [x] Invite screen with code tiles, copy/share, waiting auto-advance to size
+- [x] Size and frame pickers; choices persist per device in `sessionStorage` — sharing via the composition draft is still M2
+- [x] URL-driven step restore on refresh
 
 ### M2 — shoot and pick
 - [ ] Get ready screen with split camera, backgrounds/filters, toolbar
@@ -144,11 +144,41 @@ No application code was changed by the docs overhaul; these runs prove the worki
 
 **No live Postgres, Storage, TURN, proxy or physical-device acceptance exists for this snapshot.** Everything above is isolated Node/contract level.
 
+**M1 setup checkpoint (`9162e37`, 2026-12-06):** no verification output recorded for this commit. It changed 16 files (four new step components + CSS modules, `src/lib/room-setup.ts`, `room-client.tsx`, `room/[code]/page.tsx`, and dev tunnel config). `tsc`, `lint`, `npm run test:capture`, `node scripts/test-webrtc-origin.mjs` and `build` were not reported as run, and no 375/768/1440 or two-device check was reported. Evidence for this checkpoint is source existence only.
+
 ---
 
 ## 6. Session log (newest first, append-only)
 
 ```
+2026-12-06  9162e37  feat(rooms): add booth, invite, size and frame setup steps
+  M1 setup checkpoint (16 files). New src/lib/room-setup.ts: booth/size/
+  frame id allowlists, RoomSetup types, invite-review and camera stages,
+  sessionStorage read/save at photobooth:setup:<code>, and restoreRoomSetup
+  that sanitises stored values and falls back to classic/4cut/white/booth.
+  New wizard/steps/: booth-step (six cards), invite-step (tiled code, copy
+  link and code, Web Share with copy fallback, waiting/joined state, 1.2s
+  auto-advance when joined, optional End room) plus JoinInviteButton,
+  size-step (4 cut and Polaroid selectable; 2x2 and 2 cut marked Soon),
+  frame-step (seven colours), with setup-steps.module.css and per-step
+  modules. room-client.tsx splits RoomClient into a thin keyed
+  PhotoStripProvider wrapper and RoomSession(props), mounts the setup
+  screens ahead of the camera UI, syncs ?step= via history.replaceState,
+  restores from URL then storage, focuses the setup heading on change, adds
+  a camera-to-frame back path, and extracts openEndRoomDialog.
+  room/[code]/page.tsx reads step and experience, passes initialSetupStep
+  and skipSetup, and shows JoinInviteButton on the unavailable screen when
+  the URL looks like a plain invite. Bundled unrelated dev tooling:
+  next.config.ts allows *.ngrok-free.app, *.ngrok-free.dev and *.ngrok.app;
+  package.json adds "tunnel": "ngrok http 3000"; webrtc-origin.ts renames
+  the Quick Tunnel regex to DEV_TUNNEL_HOSTNAME and adds the ngrok domains;
+  test-webrtc-origin.mjs adds a same-boundary ngrok check. Choices persist
+  per device only — not shared and not written to the composition draft
+  (M2 config v2). Tests not recorded in this commit: tsc, lint,
+  test:capture, test-webrtc-origin and build were not reported as run; no
+  visual or two-device run. Migration 009 still unapplied. Tree clean after
+  commit. Next: verify M1, then M2.1 get ready screen.
+
 2026-12-05  0526cf4  feat(ui): introduce light pink design system and wizard shell
   M1 checkpoint, UI only (12 files). globals.css carries the light/pink token
   set (pink ramp, ink/line scales, radii, booth shadows, CTA and hero
