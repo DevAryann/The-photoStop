@@ -1,6 +1,6 @@
 # Photobooth progress ledger
 
-**Snapshot:** 2026-12-06 · code `9162e37` · **This file records reality, not intent.**
+**Snapshot:** 2026-12-07 · code `3118e2b` · **This file records reality, not intent.**
 
 [Roadmap](MASTER_ROADMAP.md) · [MVP scope](MVP_SCOPE.md) · [Design system](../DESIGN.md) · [UI spec](../UI_CLONE_SPEC.md) · [Workflow](DEVELOPMENT_WORKFLOW.md)
 
@@ -25,12 +25,12 @@ Status vocabulary: **A** verified · **B** implemented, not fully verified · **
 | Field | Value |
 | --- | --- |
 | Launch definition | [MVP_SCOPE.md](MVP_SCOPE.md) — active |
-| Last shipped capability | M1 setup checkpoint: booth, invite, size and frame screens with URL/session-backed step restore (`9162e37`, 2026-12-06) |
-| Active milestone | **M1 — brand and wizard shell** (in progress) |
-| Active task | M1.8 — close out M1: the four setup screens exist; UI kit is still only `ui/button`, and no test, visual or two-device run is recorded |
-| Next task | Verify M1 (`tsc`, `lint`, `test:capture`, `test-webrtc-origin`, build) and a device pass; then M2.1 get ready screen |
-| Blocked / waiting on you | Migration 009 unapplied to any live database; no test run recorded for `9162e37`; no visual 375/768/1440 check or two-device run; setup choices are per-device `sessionStorage` only and not yet shared via the composition draft (M2 config v2); ngrok tunnel origin path untested |
-| Working tree | Clean source; this ledger update is the only uncommitted change |
+| Last shipped capability | M2.1 get ready screen: split local/partner camera, background and face-filter previews, six-slot order row, "I'm ready" (`3118e2b`, 2026-12-07) |
+| Active milestone | **M2 — camera setup, shoot, pick + config v2** (in progress); **M1 — brand and wizard shell** stays open until its verification and remaining UI kit land |
+| Active task | M2.2 — restyle the shoot screen; M1 close-out (verify `9162e37` and `3118e2b`, remaining UI kit) still outstanding |
+| Next task | Verify (`tsc`, `lint`, `test:capture`, `test-webrtc`, `test-webrtc-origin`, `build`) plus a 375/768/1440 and two-device ready check; then M2.2 shoot restyle |
+| Blocked / waiting on you | Migration 009 unapplied to any live database; no test run recorded for `9162e37` or `3118e2b`; no visual 375/768/1440 check or two-device run; setup choices including the new background/filter are per-device `sessionStorage` only and not yet shared via the composition draft (M2 config v2); get-ready toolbar is reduced versus the spec (`1 by 1`, `Guide`, `Flash`, `Flip` absent); ngrok tunnel origin path untested |
+| Working tree | Clean source at `3118e2b`; this ledger update is the only uncommitted change |
 
 ### What changed on 2026-12-03 (docs + tooling committed)
 
@@ -58,7 +58,7 @@ Updated `UI_CLONE_SPEC.md` (§1, §4–§6, screen/code and acceptance maps),
 | Milestone | State | Evidence |
 | --- | --- | --- |
 | M1 — brand + wizard shell | **In progress** | `9162e37` (2026-12-06): booth/invite/size/frame steps, join-from-invite link, `?step=` restore and sessionStorage setup state. Earlier `0526cf4` (2026-12-05): light/pink tokens + Nunito, `ui/button`, wizard shell/step rail/timer/back pills, restyled home and room entry/ended states. Verification for `9162e37` unrecorded; UI kit beyond `ui/button` and shared setup persistence still missing |
-| M2 — ready/shoot/pick + config v2 | **Not started** | — |
+| M2 — ready/shoot/pick + config v2 | **In progress** | `3118e2b` (2026-12-07): M2.1 get ready screen — new `ready-step.tsx` + `.module.css` with paired local/partner stage, Background/Face filter tabs (6 backgrounds + none, 4 CSS filters + none), six-slot order row, 3s countdown and disabled Song, "I'm ready" gated on an active room; setup flow is now frame → ready → camera and `?step=ready` restores. Deliverables 3–6 (shoot, pick, config v2 + migration 010, shared draft) absent; the deliverable 2 presets ship preview-only and ready choices stay per device in `sessionStorage`. Verification unrecorded. Started before M1 close-out |
 | M3 — style/decorate/render/lock/done | **Not started** | — |
 | M4 — polish/cleanup/ship | **Not started** | — |
 
@@ -88,7 +88,7 @@ Updated `UI_CLONE_SPEC.md` (§1, §4–§6, screen/code and acceptance maps),
 - [x] URL-driven step restore on refresh
 
 ### M2 — shoot and pick
-- [ ] Get ready screen with split camera, backgrounds/filters, toolbar
+- [ ] Get ready screen with split camera, backgrounds/filters, toolbar — partial in `3118e2b`: split stage, six-slot order row, 6+none backgrounds and 4+none filters ship; toolbar has only the 3s countdown and a disabled Song; filter/background are preview-only and per device
 - [ ] Restyled synchronized capture (logic unchanged)
 - [ ] Pick 4 of 12 with live strip and numbered slots
 - [ ] Composition config v2 + migration 010
@@ -146,11 +146,51 @@ No application code was changed by the docs overhaul; these runs prove the worki
 
 **M1 setup checkpoint (`9162e37`, 2026-12-06):** no verification output recorded for this commit. It changed 16 files (four new step components + CSS modules, `src/lib/room-setup.ts`, `room-client.tsx`, `room/[code]/page.tsx`, and dev tunnel config). `tsc`, `lint`, `npm run test:capture`, `node scripts/test-webrtc-origin.mjs` and `build` were not reported as run, and no 375/768/1440 or two-device check was reported. Evidence for this checkpoint is source existence only.
 
+**M2.1 get ready checkpoint (`3118e2b`, 2026-12-07):** no verification output recorded for this commit. It changed 6 files (new `ready-step.tsx` and `ready-step.module.css`, plus `src/lib/room-setup.ts`, `room-client.tsx`, `room/[code]/page.tsx`, `setup-steps.module.css`). `tsc`, `lint`, `npm run test:capture`, `node scripts/test-webrtc.mjs`, `node scripts/test-webrtc-origin.mjs` and `build` were not reported as run, and no test script for the ready step exists in `scripts/`. No 375/768/1440 or two-device check was reported. Evidence for this checkpoint is source existence only.
+
 ---
 
 ## 6. Session log (newest first, append-only)
 
 ```
+2026-12-07  3118e2b  feat(rooms): add ready step with background and filter previews
+  M2.1 get ready screen, the first M2 deliverable (6 files, +627/-20). New
+  wizard/steps/ready-step.tsx mounts DualCameraStage variant="paired" with
+  the room-owned local video and the partner stream, a Share camera / Try
+  again prompt, a partner-status pill, camera and connection error blocks
+  with stop-sharing and reconnect actions, a six-slot Capture order row
+  (CAPTURE_MOMENT_COUNT), and an "I'm ready" CTA disabled until the room is
+  active. The right panel is a Background / Face filter tablist
+  (Home/End/arrow keys) with six CSS backgrounds plus none (blush, peach,
+  lilac, mint, sky, honey) and four CSS filters plus none (soft, warm,
+  mono, vivid); copy says the filter is preview-only and photos stay
+  unchanged, and no face tracking is claimed. Toolbar shows the 3s
+  countdown (CAPTURE_COUNTDOWN_MS) and a disabled Song / Soon button; the
+  spec's 1 by 1, Guide, Flash and Flip controls are absent. New
+  ready-step.module.css restyles the shared stage, swatches and filter
+  variables. room-setup.ts adds 'ready' to SETUP_STEPS, BACKGROUND_IDS/
+  FILTER_IDS, and sanitised backgroundId/filterId defaults (none).
+  room-client.tsx mounts ReadyStep, moves frame.next to ready and
+  ready.next to camera, sets the rail to Shoot with Frame completed, binds
+  the stream to the ready video and detaches srcObject on unmount, stops
+  the camera when backing out of ready, focuses the heading whenever setup
+  can run (fixes the invite screen), and drops the next-to-invite fallback
+  so Next always follows setupScreen.next. room/[code]/page.tsx computes
+  initialSetupStep (now including ready) before the resume probe and only
+  skips setup when status is not_ready and no step was requested, so an
+  explicit setup link no longer jumps to a camera session another device
+  initialized. setup-steps.module.css moves the card shadow into
+  --option-shadow so the checked and focus-visible rings compose.
+  Unverified: backgrounds and filters are preview-only and stored per
+  device in sessionStorage, not in the composition draft (M2 config v2);
+  shoot, pick, config v2 and migration 010 are not started. Tests not
+  recorded in this commit: tsc, lint, test:capture, test-webrtc,
+  test-webrtc-origin and build were not reported as run; no visual or
+  two-device check, and no ready-step suite exists. Migration 009 still
+  unapplied. Bundles the setup-state and shared card-focus changes the new
+  step needs; no unrelated tooling or docs. Tree clean after commit.
+  Next: verify, then M2.2 shoot restyle.
+
 2026-12-06  9162e37  feat(rooms): add booth, invite, size and frame setup steps
   M1 setup checkpoint (16 files). New src/lib/room-setup.ts: booth/size/
   frame id allowlists, RoomSetup types, invite-review and camera stages,
