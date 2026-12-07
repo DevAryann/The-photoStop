@@ -93,6 +93,10 @@ export default async function RoomPage({ params, searchParams }: RoomPageProps) 
   // Discover durable completion before mounting camera consent or WebRTC. The
   // explicit classic link preserves its separate four-photo context and editor.
   const classicRequested = experience === 'classic'
+  const initialSetupStep: RoomSetupStep | null =
+    step === 'booth' || step === 'invite' || step === 'size' || step === 'frame' || step === 'ready'
+      ? step
+      : null
   let skipSetup = classicRequested
   if (!classicRequested) {
     let result: CaptureGalleryResponse | null = null
@@ -113,12 +117,12 @@ export default async function RoomPage({ params, searchParams }: RoomPageProps) 
         <div className="w-full max-w-5xl"><CaptureGalleryResume code={code} expiresAt={result.gallery.expiresAt} ended={result.gallery.roomState === 'ended'} /></div>
       </main>
     }
-    skipSetup = result?.status === 'not_ready'
+    // Sharing a camera can initialize a session while either participant is
+    // still in setup. Explicit setup links restore their step; bare links resume Shoot.
+    skipSetup = result?.status === 'not_ready' && initialSetupStep === null
   }
 
   // Access granted - render client component with real-time subscription
-  const initialSetupStep: RoomSetupStep | null =
-    step === 'booth' || step === 'invite' || step === 'size' || step === 'frame' ? step : null
   return (
     <RoomClient
       key={classicRequested ? 'classic' : 'synchronized'}

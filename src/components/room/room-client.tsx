@@ -29,6 +29,7 @@ import type { WizardStep } from '@/components/wizard/step-rail'
 import { BoothStep } from '@/components/wizard/steps/booth-step'
 import { FrameStep } from '@/components/wizard/steps/frame-step'
 import { InviteStep } from '@/components/wizard/steps/invite-step'
+import { ReadyStep } from '@/components/wizard/steps/ready-step'
 import { SizeStep } from '@/components/wizard/steps/size-step'
 import setupStyles from '@/components/wizard/steps/setup-steps.module.css'
 import {
@@ -68,7 +69,8 @@ const SETUP_SCREENS: Record<RoomSetupStep, {
   booth: { title: 'Pick a booth', subtitle: 'Every booth has its own look.', previous: null, next: 'invite' },
   invite: { title: 'Send this code to your partner', subtitle: 'They type it in, or open your link.', previous: 'booth', next: 'size' },
   size: { title: 'Pick a size', subtitle: 'Tap one.', previous: 'invite', next: 'frame' },
-  frame: { title: 'Pick a frame', subtitle: 'Your photos go in the white boxes.', previous: 'size', next: 'camera' },
+  frame: { title: 'Pick a frame', subtitle: 'Your photos go in the white boxes.', previous: 'size', next: 'ready' },
+  ready: { title: 'Get ready', subtitle: 'Backgrounds and face filters are optional.', previous: 'frame', next: 'camera' },
 }
 
 const ACTIVITY_DETAILS: Record<
@@ -227,6 +229,21 @@ function RoomSession({
   const setupStep = canUseSetup ? getSetupStep(setup.stage) : null
   const setupScreen = setupStep ? SETUP_SCREENS[setupStep] : null
   const setupHeadingRef = useRef<HTMLHeadingElement>(null)
+  const { stream, videoRef } = camera
+
+  useEffect(() => {
+    // These screens mount different video elements for the same room-owned stream.
+    if (skipSetup || (setupStep !== 'ready' && setupStep !== null)) return
+    const video = videoRef.current
+    if (!video || !stream) return
+    if (video.srcObject !== stream) {
+      video.srcObject = stream
+      void video.play().catch(() => undefined)
+    }
+    return () => {
+      if (video.srcObject === stream) video.srcObject = null
+    }
+  }, [setupStep, skipSetup, stream, videoRef])
 
   const updateSetup = useCallback((changes: Partial<RoomSetup>) => {
     const next = { ...setup, ...changes }
@@ -246,8 +263,8 @@ function RoomSession({
   }, [canUseSetup, code, setupSnapshot, setup, setupStep, updatedSetup])
 
   useEffect(() => {
-    if (hasHydrated && setupStep) setupHeadingRef.current?.focus()
-  }, [hasHydrated, setupStep])
+    if (hasHydrated && canUseSetup) setupHeadingRef.current?.focus()
+  }, [canUseSetup, hasHydrated, setupStep])
 
   const handleCopyCode = async () => {
     let message = 'Select the code and copy it.'
@@ -647,11 +664,14 @@ function RoomSession({
     : undefined
 
   const previousSetupStep = setupScreen?.previous
-  const canReturnToFrame = canUseSetup && !setupStep && isActive && viewMode === 'camera' &&
+  const canReturnToReady = canUseSetup && !setupStep && isActive && viewMode === 'camera' &&
     camera.status === 'idle' && !isCapturing && contextPhotos.length === 0
-  const setupBack = previousSetupStep ?? (canReturnToFrame ? 'frame' : null)
+  const setupBack = previousSetupStep ?? (canReturnToReady ? 'ready' : null)
   const back = setupBack
-    ? { onBack: () => updateSetup({ stage: setupBack === 'invite' && isActive ? 'invite-review' : setupBack }) }
+    ? { onBack: () => {
+      if (setupStep === 'ready') stopRoomCamera()
+      updateSetup({ stage: setupBack === 'invite' && isActive ? 'invite-review' : setupBack })
+    } }
     : setupStep === 'booth'
       ? { href: '/', label: 'Back to home' }
       : !isFinalized && viewMode === 'editor'
@@ -666,8 +686,8 @@ function RoomSession({
   return (
     <WizardShell
       expiresAt={roomExpiresAt}
-      currentStep={setupStep ? 'Frame' : currentStep}
-      completedSteps={setupStep ? undefined : completedSteps}
+      currentStep={setupStep === 'ready' ? 'Shoot' : setupStep ? 'Frame' : currentStep}
+      completedSteps={setupStep === 'ready' ? ['Frame'] : setupStep ? undefined : completedSteps}
       back={back}
     >
       {setupScreen ? (
@@ -688,11 +708,23 @@ function RoomSession({
           )}
           {setupStep === 'size' && <SizeStep selected={setup.sizeId} onSelect={(sizeId) => updateSetup({ sizeId })} />}
           {setupStep === 'frame' && <FrameStep selected={setup.frameId} onSelect={(frameId) => updateSetup({ frameId })} />}
-          {(setupStep !== 'invite' || isActive) && (
+          {setupStep === 'ready' && (
+            <ReadyStep
+              camera={camera}
+              webrtc={webrtc}
+              localLabel={localCameraLabel}
+              remoteLabel={remoteCameraLabel}
+              roomActive={isActive}
+              backgroundId={setup.backgroundId}
+              filterId={setup.filterId}
+              onBackgroundChange={(backgroundId) => updateSetup({ backgroundId })}
+              onFilterChange={(filterId) => updateSetup({ filterId })}
+              onContinue={() => updateSetup({ stage: setupScreen.next })}
+            />
+          )}
+          {setupStep !== 'ready' && (setupStep !== 'invite' || isActive) && (
             <div className={setupStyles.nextBar}>
-              <Button onClick={() => updateSetup({ stage: setupScreen.next === 'camera' && !isActive ? 'invite' : setupScreen.next })}>
-                Next
-              </Button>
+              <Button onClick={() => updateSetup({ stage: setupScreen.next })}>Next</Button>
             </div>
           )}
         </section>
@@ -738,7 +770,11 @@ function RoomSession({
             </div>
 
             <div className="flex flex-col gap-2">
-              <h1 className="text-[clamp(2.125rem,4.6vw,3.25rem)] leading-tight font-extrabold tracking-tight text-balance">
+              <h1
+                className="text-[clamp(2.125rem,4.6vw,3.25rem)] leading-tight font-extrabold tracking-tight text-balance focus:outline-none"
+                ref={canUseSetup ? setupHeadingRef : undefined}
+                tabIndex={canUseSetup ? -1 : undefined}
+              >
                 {isWaiting ? 'Waiting for your partner' : 'Your room is open'}
               </h1>
               <p className="text-[var(--text-secondary)]">

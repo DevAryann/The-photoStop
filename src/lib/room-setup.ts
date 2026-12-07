@@ -1,14 +1,18 @@
 import type { RoomState } from './room-presence'
 
-const SETUP_STEPS = ['booth', 'invite', 'size', 'frame'] as const
+const SETUP_STEPS = ['booth', 'invite', 'size', 'frame', 'ready'] as const
 export const BOOTH_IDS = ['classic', 'christmas', 'birthday', 'vintage', 'meme', 'namsan'] as const
 export const SIZE_IDS = ['4cut', 'polaroid'] as const
 export const FRAME_IDS = ['black', 'white', 'cream', 'pink', 'blue', 'mint', 'slate'] as const
+export const BACKGROUND_IDS = ['none', 'blush', 'peach', 'lilac', 'mint', 'sky', 'honey'] as const
+export const FILTER_IDS = ['none', 'soft', 'warm', 'mono', 'vivid'] as const
 
 export type RoomSetupStep = (typeof SETUP_STEPS)[number]
 export type BoothId = (typeof BOOTH_IDS)[number]
 export type SizeId = (typeof SIZE_IDS)[number]
 export type FrameId = (typeof FRAME_IDS)[number]
+export type BackgroundId = (typeof BACKGROUND_IDS)[number]
+export type FilterId = (typeof FILTER_IDS)[number]
 
 // A return to the invite stays open for sharing even if the partner has joined.
 export type RoomSetupStage = RoomSetupStep | 'invite-review' | 'camera'
@@ -17,6 +21,8 @@ export interface RoomSetup {
   boothId: BoothId
   sizeId: SizeId
   frameId: FrameId
+  backgroundId: BackgroundId
+  filterId: FilterId
   stage: RoomSetupStage
 }
 
@@ -79,6 +85,8 @@ export function restoreRoomSetup(
     boothId: isAllowed(BOOTH_IDS, stored.boothId) ? stored.boothId : 'classic',
     sizeId: isAllowed(SIZE_IDS, stored.sizeId) ? stored.sizeId : '4cut',
     frameId: isAllowed(FRAME_IDS, stored.frameId) ? stored.frameId : 'white',
+    backgroundId: isAllowed(BACKGROUND_IDS, stored.backgroundId) ? stored.backgroundId : 'none',
+    filterId: isAllowed(FILTER_IDS, stored.filterId) ? stored.filterId : 'none',
     stage,
   }
 }
