@@ -29,7 +29,7 @@ Status vocabulary: **A** verified · **B** implemented, not fully verified · **
 | Active milestone | **M2 — camera setup, shoot, pick + config v2** (in progress); **M1 — brand and wizard shell** stays open until its verification and remaining UI kit land |
 | Active task | M2.2 — restyle the shoot screen; M1 close-out (verify `9162e37` and `3118e2b`, remaining UI kit) still outstanding |
 | Next task | Verify (`tsc`, `lint`, `test:capture`, `test-webrtc`, `test-webrtc-origin`, `build`) plus a 375/768/1440 and two-device ready check; then M2.2 shoot restyle |
-| Blocked / waiting on you | Migration 009 unapplied to any live database; no test run recorded for `9162e37` or `3118e2b`; no visual 375/768/1440 check or two-device run; setup choices including the new background/filter are per-device `sessionStorage` only and not yet shared via the composition draft (M2 config v2); get-ready toolbar is reduced versus the spec (`1 by 1`, `Guide`, `Flash`, `Flip` absent); ngrok tunnel origin path untested |
+| Blocked / waiting on you | Migration state: a 2026-12-07 dry run reports remote project `faiwhrqwpakfrnrdpmvi` (production) "up to date" with local `004`–`009`, so `009` is recorded applied there — but the table and RPCs were never queried, and a history row with no objects is worse than unapplied, so confirm with `migration list --remote` and `to_regclass`/`to_regprocedure` before trusting the composition API; no test run recorded for `9162e37` or `3118e2b`; no visual 375/768/1440 check or two-device run; setup choices including the new background/filter are per-device `sessionStorage` only and not yet shared via the composition draft (M2 config v2); get-ready toolbar is reduced versus the spec (`1 by 1`, `Guide`, `Flash`, `Flip` absent); ngrok tunnel origin path untested |
 | Working tree | Clean source at `3118e2b`; this ledger update is the only uncommitted change |
 
 ### What changed on 2026-12-03 (docs + tooling committed)
@@ -148,6 +148,8 @@ No application code was changed by the docs overhaul; these runs prove the worki
 
 **M2.1 get ready checkpoint (`3118e2b`, 2026-12-07):** no verification output recorded for this commit. It changed 6 files (new `ready-step.tsx` and `ready-step.module.css`, plus `src/lib/room-setup.ts`, `room-client.tsx`, `room/[code]/page.tsx`, `setup-steps.module.css`). `tsc`, `lint`, `npm run test:capture`, `node scripts/test-webrtc.mjs`, `node scripts/test-webrtc-origin.mjs` and `build` were not reported as run, and no test script for the ready step exists in `scripts/`. No 375/768/1440 or two-device check was reported. Evidence for this checkpoint is source existence only.
 
+**Supabase migration dry run (2026-12-07, user-supplied output, no commit):** `npx supabase db push --linked --dry-run` printed `Warning: --linked is deprecated ... Use --remote instead`, `Target: project photobooth (faiwhrqwpakfrnrdpmvi) · production`, `DRY RUN: migrations will *not* be pushed to the database.` and `Remote database is up to date.` No DDL was executed. Read precisely: `db push` compares version numbers in `supabase_migrations.schema_migrations`, so this shows `004`–`009` are recorded as applied on that remote; it does not prove `capture_compositions` or `load_capture_composition`/`save_capture_composition` exist, and it does not know about `001`–`003`, which are not in this repo. Object existence and `migration list --remote` are still unrecorded, so the composition API still has no verified live database behind it. This supersedes the "009 unapplied" blocker; earlier log entries are left as written.
+
 ---
 
 ## 6. Session log (newest first, append-only)
@@ -186,9 +188,10 @@ No application code was changed by the docs overhaul; these runs prove the worki
   shoot, pick, config v2 and migration 010 are not started. Tests not
   recorded in this commit: tsc, lint, test:capture, test-webrtc,
   test-webrtc-origin and build were not reported as run; no visual or
-  two-device check, and no ready-step suite exists. Migration 009 still
-  unapplied. Bundles the setup-state and shared card-focus changes the new
-  step needs; no unrelated tooling or docs. Tree clean after commit.
+  two-device check, and no ready-step suite exists. Bundles the setup-state
+  and shared card-focus changes the new step needs; no unrelated tooling or
+  docs. Tree clean after commit. Migration 009: recorded applied on the
+  remote project by the 2026-12-07 dry run (section 5); objects unverified.
   Next: verify, then M2.2 shoot restyle.
 
 2026-12-06  9162e37  feat(rooms): add booth, invite, size and frame setup steps
