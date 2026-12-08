@@ -33,10 +33,11 @@ const capabilities = compileSource('src/lib/capability.ts')()
 const roomCodes = compileSource('src/lib/room-code.ts')()
 const signaling = compileSource('src/lib/webrtc-signaling.ts')()
 const finalization = compileSource('src/lib/photo-strip-finalization.ts')()
+const roomSetup = compileSource('src/lib/room-setup.ts')()
 const captureSession = compileSource('src/lib/capture-session.ts')()
 const composition = compileSource('src/lib/capture-composition.ts')({
   '@/lib/capture-session': captureSession,
-  '@/lib/photo-strip-finalization': finalization, '@/lib/webrtc-signaling': signaling,
+  '@/lib/photo-strip-finalization': finalization, '@/lib/room-setup': roomSetup, '@/lib/webrtc-signaling': signaling,
 })
 const gallery = compileSource('src/lib/capture-gallery.ts')({
   '@/lib/capture-session': captureSession, '@/lib/webrtc-signaling': signaling,
@@ -66,7 +67,15 @@ const selection = [
   { moment: 6, position: 'B', slot: 3 }, { moment: 1, position: 'A', slot: 0 },
   { moment: 1, position: 'B', slot: 1 }, { moment: 4, position: 'A', slot: 2 },
 ]
-const v2Config = { ...config, schemaVersion: 2, selectedPhotos: selection }
+const v2Config = {
+  ...config, schemaVersion: 2, boothId: 'vintage', sizeId: 'polaroid', frameId: 'mint', backgroundColor: '#a9e2c8',
+  selectedPhotos: selection,
+}
+const v2SetupIds = {
+  boothId: ['classic', 'christmas', 'birthday', 'vintage', 'meme', 'namsan'],
+  sizeId: ['4cut', 'polaroid', '2x2', '2cut'],
+  frameId: ['black', 'white', 'cream', 'pink', 'blue', 'mint', 'slate'],
+}
 const putBody = { config: v2Config, expectedRevision: 0 }
 const metadata = captureGalleryMetadata()
 const snapshot = { ...metadata, gallery: { ...metadata.gallery, sessionId, expiresAt } }
@@ -215,14 +224,26 @@ await check('Save SQL validates the classic config, initializes once, and return
   assert.doesNotMatch(saveSql, /\bON CONFLICT\b|\b(?:SET|,)\s*locked_at\s*=/)
 })
 
-await check('Migration 010 replaces only the save validator and bounds the closed v2 selection shape', () => {
+await check('Migration 010 mirrors the v2 shape and palette without changing classic finalization or save locks', () => {
   const v2Sql = sourceText('supabase/migrations/010_composition_config_v2.sql')
   const v2SaveStart = v2Sql.indexOf('CREATE OR REPLACE FUNCTION save_capture_composition')
   const validator = v2Sql.slice(0, v2SaveStart)
-  assert.match(validator, /is_valid_photo_strip_render_config\(p_config\) IS NOT TRUE/)
-  assert.match(validator, /p_config - v_render_fields = '\{\}'::jsonb THEN\s+RETURN true/)
-  assert.match(validator, /p_config - \(v_render_fields \|\| ARRAY\['schemaVersion', 'selectedPhotos'\]\) <> '\{\}'::jsonb/)
+  assert.match(validator, /v_render_config jsonb := p_config/)
+  assert.match(validator, /jsonb_typeof\(p_config->'backgroundColor'\) IS DISTINCT FROM 'string'\s+THEN\s+RETURN false;\s+END IF;\s+IF p_config \? 'schemaVersion'/)
+  assert.match(validator, /IF p_config \? 'schemaVersion' THEN[\s\S]*v_render_config := jsonb_set\(p_config, '\{backgroundColor\}', '"#ffffff"'::jsonb\);\s+ELSIF p_config - v_render_fields <> '\{\}'::jsonb THEN\s+RETURN false/)
+  assert.match(validator, /is_valid_photo_strip_render_config\(v_render_config\) IS NOT TRUE/)
+  assert.match(validator, /v_render_fields text\[\] := ARRAY\['backgroundColor', 'stripStyle', 'photoFilter', 'stickers', 'caption'\]/)
+  assert.match(validator, /v_v2_fields text\[\] := v_render_fields \|\| ARRAY\['schemaVersion', 'boothId', 'sizeId', 'frameId', 'selectedPhotos'\]/)
+  assert.match(validator, /NOT \(p_config \?& v_v2_fields\) OR p_config - v_v2_fields <> '\{\}'::jsonb/)
   assert.match(validator, /\(p_config->'schemaVersion'\) IS DISTINCT FROM '2'::jsonb/)
+  for (const [field, ids] of Object.entries(v2SetupIds)) {
+    assert.ok(validator.includes(`jsonb_typeof(p_config->'${field}') IS DISTINCT FROM 'string'`))
+    if (field !== 'frameId') assert.ok(validator.includes(`(p_config->>'${field}') NOT IN (${ids.map((id) => `'${id}'`).join(', ')})`))
+  }
+  assert.match(validator, /backgroundColor'\) IS DISTINCT FROM CASE p_config->>'frameId'/)
+  const sqlPalette = Object.fromEntries([...validator.matchAll(/WHEN '(\w+)' THEN '(#[0-9a-f]{6})'/g)]
+    .map(([, frameId, color]) => [frameId, color]))
+  assert.deepEqual(sqlPalette, structuredClone(roomSetup.ROOM_FRAME_COLORS))
   assert.match(validator, /jsonb_array_length\(v_selection\) <> 4/)
   assert.match(validator, /item.photo - ARRAY\['moment', 'position', 'slot'\]/)
   assert.match(validator, /NOT IN \('1'::jsonb, '2'::jsonb, '3'::jsonb, '4'::jsonb, '5'::jsonb, '6'::jsonb\)/)
@@ -231,7 +252,7 @@ await check('Migration 010 replaces only the save validator and bounds the close
   assert.match(validator, /COUNT\(DISTINCT \(item.photo->'moment', item.photo->'position'\)\) = 4/)
   assert.match(validator, /COUNT\(DISTINCT item.photo->'slot'\) = 4/)
   assert.match(validator, /REVOKE ALL ON FUNCTION public.is_valid_capture_composition_config\(jsonb\) FROM PUBLIC, anon, authenticated/)
-  assert.doesNotMatch(v2Sql, /\b(?:GRANT|CREATE POLICY|ALTER TABLE)\b|\bstorage\./)
+  assert.doesNotMatch(v2Sql, /\b(?:GRANT|CREATE POLICY|ALTER TABLE)\b|\bstorage\.|CREATE OR REPLACE FUNCTION (?:public\.)?(?:is_valid_photo_strip_render_config|finalize_photo_strip)/)
   const start = saveSql.indexOf('  IF public.is_valid_photo_strip_render_config')
   const end = saveSql.indexOf('  IF COALESCE(v_composition.revision, 0) != p_expected_revision')
   assert.equal(v2Sql.slice(v2SaveStart).trim(), (saveSql.slice(0, start) +
@@ -267,6 +288,33 @@ await check('Composition settings accept the classic presets and enforce the exa
     assert.equal(isConfig(missing), false, `Missing required preset field: ${field}`)
   }
   assert.equal(finalization.isPhotoStripRenderConfig({ ...config, theme: 'retro' }), true)
+  assert.equal(isConfig({ ...config, backgroundColor: v2Config.backgroundColor }), false)
+  assert.equal(finalization.isPhotoStripRenderConfig(v2Config), false)
+})
+
+await check('Version 2 is closed and requires allowlisted setup strings and the matching frame colour', () => {
+  const isConfig = composition.isCaptureCompositionConfig
+  for (const [field, ids] of Object.entries(v2SetupIds)) {
+    for (const id of ids) {
+      const backgroundColor = field === 'frameId' ? roomSetup.ROOM_FRAME_COLORS[id] : v2Config.backgroundColor
+      assert.equal(isConfig({ ...v2Config, [field]: id, backgroundColor }), true, `${field}: ${id}`)
+    }
+    for (const id of [null, undefined, 1, true, [], {}, '__proto__', 'unknown', 'url(https://example.invalid)']) {
+      assert.equal(isConfig({ ...v2Config, [field]: id }), false, `${field}: ${JSON.stringify(id)}`)
+    }
+  }
+  for (const field of Object.keys(v2Config)) {
+    const missing = { ...v2Config }
+    delete missing[field]
+    assert.equal(isConfig(missing), false, `Missing v2 field: ${field}`)
+  }
+  for (const field of ['backgroundId', 'filterId', 'textColor', 'previewUrl', 'css']) {
+    assert.equal(isConfig({ ...v2Config, [field]: 'unexpected' }), false)
+  }
+  for (const backgroundColor of ['#f7a8c4', '#d4f1f0', '#A9E2C8', 'url(https://example.invalid)', null, 123, {}]) {
+    assert.equal(isConfig({ ...v2Config, backgroundColor }), false)
+  }
+  assert.equal(isConfig({ ...v2Config, frameId: 'unknown', backgroundColor: null }), false)
 })
 
 await check('Version 2 requires four unique pairs and slots, and refuses extra data on each pick', () => {
@@ -283,7 +331,7 @@ await check('Version 2 requires four unique pairs and slots, and refuses extra d
   ]) assert.equal(isConfig({ ...v2Config, selectedPhotos: value }), false)
   for (const version of [undefined, 1, 3, '2']) assert.equal(isConfig({ ...v2Config, schemaVersion: version }), false)
   assert.equal(isConfig({ ...config, selectedPhotos: selection }), false)
-  assert.equal(isConfig({ ...v2Config, frameId: 'pink' }), false)
+  assert.equal(isConfig({ ...config, schemaVersion: 2, selectedPhotos: selection }), false)
 })
 
 await check('GET reads the current opaque session and returns revision zero without creating a row', async () => {
@@ -355,7 +403,10 @@ await check('PUT rejects extra authority fields, missing fields, invalid presets
     method: 'PUT', headers: { Origin: origin, 'Content-Type': 'application/json' }, body: JSON.stringify(putBody),
   })
   await expectResponse(await route.PUT(queryRequest, context), 400, 'invalid_request')
-  for (const invalidConfig of [undefined, null, config, { ...v2Config, layout: 'composed' }]) {
+  for (const invalidConfig of [undefined, null, config, { ...v2Config, layout: 'composed' },
+    { ...v2Config, boothId: 'solo' }, { ...v2Config, sizeId: 4 }, { ...v2Config, frameId: 'custom' },
+    { ...v2Config, backgroundColor: '#ffffff' }, { ...v2Config, backgroundId: 'blush' }, { ...v2Config, filterId: 'warm' },
+  ]) {
     await expectResponse(await route.PUT(putRequest({ ...putBody, config: invalidConfig }), context), 400, 'invalid_render_config')
   }
   assert.deepEqual(route.calls, [])

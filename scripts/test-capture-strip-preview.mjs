@@ -37,10 +37,15 @@ const galleryLib = compile('src/lib/capture-gallery.ts')({
   '@/lib/webrtc-signaling': signaling,
 })
 const finalization = compile('src/lib/photo-strip-finalization.ts')()
+const loadRoomSetup = compile('src/lib/room-setup.ts')
+const roomSetup = loadRoomSetup()
 const composition = compile('src/lib/capture-composition.ts')({
   '@/lib/capture-session': captureSession, '@/lib/photo-strip-finalization': finalization, '@/lib/webrtc-signaling': signaling,
+  '@/lib/room-setup': roomSetup,
 })
-const helpers = compile('src/lib/capture-strip-preview.ts')({ '@/lib/capture-composition': composition })
+const helpers = compile('src/lib/capture-strip-preview.ts')({
+  '@/lib/capture-composition': composition, '@/lib/photo-strip-finalization': finalization, '@/lib/room-setup': roomSetup,
+})
 const loadPreview = compile('src/components/gallery/composition-strip-preview.tsx')
 const previewMocks = {
   react, 'react/jsx-runtime': jsxRuntime,
@@ -128,12 +133,14 @@ check('All supported filters match the classic CSS values, and each frame has it
   assert.ok(retro.inset > plain.inset && retro.border > 0 && retro.photoBorder > 0)
 })
 
-check('Caption whitespace is collapsed for display and every background gets the classic caption color', () => {
+check('Caption whitespace is collapsed for display and dark frames use light caption text', () => {
   assert.equal(helpers.normalizeStripPreviewCaption('\t Café\n\u00A0東京  😊 \r\n'), 'Café 東京 😊')
   assert.equal(helpers.normalizeStripPreviewCaption('  \n\u00A0\t '), '')
   for (const color of finalization.FINALIZED_BACKGROUND_COLORS) {
     assert.equal(helpers.getStripPreviewCaptionColor(color), color === '#000000' ? '#ffffff' : '#1a1a1a')
   }
+  assert.equal(helpers.getStripPreviewCaptionColor(roomSetup.ROOM_FRAME_COLORS.black), '#ffffff')
+  assert.equal(helpers.getStripPreviewCaptionColor(roomSetup.ROOM_FRAME_COLORS.slate), '#ffffff')
 })
 
 check('Cold markup exposes a labeled figure, ordered slots, a text caption and an unavailable-photo retry', () => {
@@ -151,15 +158,35 @@ check('Cold markup exposes a labeled figure, ordered slots, a text caption and a
   assert.doesNotMatch(blankCaption, /<figcaption/)
 })
 
-check('The picker preview keeps empty slots, omits styling settings, and labels photo ownership', () => {
-  const markup = renderToStaticMarkup(react.createElement(previewModule.CompositionStripPreview, {
-    ...props, picker: true, participantPosition: 'B', config: { ...config, selectedPhotos: [selection[3]] },
+check('The picker preview applies saved frames, sizes, styles and filters to the same four slots', () => {
+  const render = (config) => renderToStaticMarkup(react.createElement(previewModule.CompositionStripPreview, {
+    ...props, picker: true, participantPosition: 'B', config,
   }))
-  assert.equal([...markup.matchAll(/<li\b/g)].length, 4)
-  assert.match(markup, /Slot 1: empty/)
-  assert.match(markup, /Slot 4: empty/)
-  assert.match(markup, /Retry preview: Moment 1, you/)
-  assert.doesNotMatch(markup, /<figcaption|After the show|--strip-filter/)
+  const fourCut = render({ ...config, frameId: 'black', sizeId: '4cut', selectedPhotos: [selection[3]] })
+  assert.match(fourCut, /background-color:#17171c;color:#ffffff;--strip-filter:sepia/)
+  assert.match(fourCut, /--strip-gap:2px;--strip-inset:10px;--strip-footer:32px;/)
+  assert.match(fourCut, /--strip-width:220px;--strip-mobile-width:208px/)
+
+  const polaroid = render({
+    ...config, frameId: 'pink', backgroundColor: 'url(https://example.invalid/private)', sizeId: 'polaroid',
+    stripStyle: 'retro', photoFilter: 'grayscale', selectedPhotos: [selection[3]],
+  })
+  assert.match(polaroid, /background-color:#f7a8c4;color:#1a1a1a;--strip-filter:grayscale\(100%\)/)
+  assert.match(polaroid, /--strip-gap:2px;--strip-inset:14px;--strip-footer:32px;--strip-border:3px;--photo-border:2px/)
+  assert.match(polaroid, /--strip-width:260px;--strip-mobile-width:220px/)
+
+  for (const markup of [fourCut, polaroid]) {
+    assert.equal([...markup.matchAll(/<li\b/g)].length, 4)
+    assert.match(markup, /Slot 1: empty/)
+    assert.match(markup, /Slot 4: empty/)
+    assert.match(markup, /M8 3v10M3 8h10/)
+    assert.match(markup, /Retry preview: Moment 1, you/)
+    assert.doesNotMatch(markup, /<figcaption|After the show|example\.invalid/)
+  }
+  const empty = render(null)
+  assert.equal([...empty.matchAll(/Slot [1-4]: empty/g)].length, 4)
+  assert.match(empty, /background-color:#ffffff;[^>]+--strip-filter:none/)
+  assert.match(empty, /--strip-footer:28px/)
 })
 
 check('Observer demand gates cached images, preserves failed slots and unregisters on exit and unmount', () => {
@@ -301,6 +328,15 @@ check('Pick can toggle, reorder, and replace the oldest photo in its current slo
     edit(field, value) { assert.equal(field, 'selectedPhotos'); draft.config = { ...draft.config, [field]: value } },
     save() { saves++ },
   }
+  let storageReads = 0
+  const browserSetup = loadRoomSetup({}, { window: { sessionStorage: { getItem(key) {
+    assert.equal(key, 'photobooth:setup:MOON-47')
+    storageReads++
+    return JSON.stringify({ boothId: 'meme', frameId: 'cream', sizeId: '4cut' })
+  } } } })
+  const client = compile('src/lib/capture-composition-client.ts')({
+    '@/lib/capture-composition': composition, '@/lib/photo-strip-finalization': finalization, '@/lib/room-setup': browserSetup,
+  })
   let saves = 0
   let announcement = null
   const { PickStep } = compile('src/components/wizard/steps/pick-step.tsx')({
@@ -309,6 +345,7 @@ check('Pick can toggle, reorder, and replace the oldest photo in its current slo
     '@/components/gallery/composition-strip-preview': previewModule,
     '@/hooks/use-capture-composition': { useCaptureComposition: () => draft },
     '@/lib/capture-composition': composition, '@/lib/capture-gallery': galleryLib,
+    '@/lib/capture-composition-client': client,
     '../wizard-shell': { WizardShell: ({ children }) => children }, './pick-step.module.css': {},
   })
   const view = () => PickStep({ roomCode: 'MOON-47', gallery, entries, nowMs: FIXTURE_TIME_MS })
@@ -326,6 +363,7 @@ check('Pick can toggle, reorder, and replace the oldest photo in its current slo
   const submit = () => elements('form')[0].onSubmit({ preventDefault() {} })
   assert.equal(elements('button', (props) => 'data-pick-photo' in props).length, 12)
   assert.equal(button('Moment 1, partner')['aria-pressed'], true)
+  assert.match(renderToStaticMarkup(view()), /background-color:#f2e3c6;[^>]*--strip-width:220px/)
   button('Move down: Moment 1, partner').onClick()
   assert.equal(draft.config.selectedPhotos[0].slot, 1)
   button('Moment 6, you').onClick()
@@ -341,10 +379,18 @@ check('Pick can toggle, reorder, and replace the oldest photo in its current slo
   button('Moment 1, you').onClick()
   assert.equal(draft.config.selectedPhotos.find(({ moment }) => moment === 1).slot, 3)
 
-  Object.assign(draft, { status: 'conflict', canEdit: false, canSave: false, loadLatest() {} })
+  Object.assign(draft, { status: 'conflict', canEdit: false, canSave: false, loadLatest() {
+    draft.status = 'ready'
+    draft.config = { ...draft.config, boothId: 'birthday', sizeId: 'polaroid', frameId: 'slate', backgroundColor: '#6b7280' }
+  } })
   const conflict = renderToStaticMarkup(view())
   assert.match(conflict, /aria-live="polite"[^>]*><strong>Partner changed the strip —<\/strong>/)
   assert.match(conflict, /<button[^>]+>Load latest<\/button>/)
+  const loadLatest = elements('button', (props) => props.children === 'Load latest')[0]
+  const readsBeforeLatest = storageReads
+  loadLatest.onClick()
+  assert.match(renderToStaticMarkup(view()), /background-color:#6b7280;[^>]*--strip-width:260px/)
+  assert.equal(storageReads, readsBeforeLatest)
 })
 
 console.log(`\n${passed} capture-strip-preview test groups passed. Node helpers, static markup and mocked visibility/callbacks only; no browser, Postgres or Storage execution.`)

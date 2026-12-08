@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type KeyboardEvent } from 'react'
 import { CompositionStripPreview } from '@/components/gallery/composition-strip-preview'
 import { useCaptureComposition } from '@/hooks/use-capture-composition'
 import { CAPTURE_COMPOSITION_SLOT_COUNT, type SelectedPhoto } from '@/lib/capture-composition'
+import { resolveCaptureCompositionSetup } from '@/lib/capture-composition-client'
 import { galleryPhotoKey, type CaptureGalleryFailure, type CaptureGalleryPhoto, type CaptureGallerySnapshot, type GalleryPhotoRef } from '@/lib/capture-gallery'
 import type { GalleryPreviewEntries } from '@/lib/capture-gallery-preview-cache'
 import { WizardShell } from '../wizard-shell'
@@ -49,6 +50,7 @@ export function PickStep({
   const { photos, participants, participantPosition, sessionId, roomState, expiresAt } = gallery
   const draft = useCaptureComposition({ roomCode, sessionId, roomState, expiresAt, nowMs, getServerNow, onAccessLost })
   const { config, status } = draft
+  const previewConfig = config && { ...config, ...resolveCaptureCompositionSetup(config, roomCode) }
   const selectedPhotos = config?.selectedPhotos ?? []
   const canSave = draft.canSave && selectedPhotos.length === SLOT_COUNT
   const gridRef = useRef<HTMLUListElement>(null)
@@ -166,7 +168,7 @@ export function PickStep({
             <p className={styles.previewHint}>Numbered photos appear on the strip from top to bottom.</p>
           </div>
           <CompositionStripPreview
-            picker config={config} photos={photos} participants={participants} participantPosition={participantPosition}
+            picker config={previewConfig} photos={photos} participants={participants} participantPosition={participantPosition}
             entries={entries} nowMs={nowMs} onVisible={onStripVisible} onRetryPhoto={onRetryPhoto} onImageFailed={onImageFailed}
           />
         </aside>

@@ -15,6 +15,16 @@ export type FrameId = (typeof FRAME_IDS)[number]
 export type BackgroundId = (typeof BACKGROUND_IDS)[number]
 export type FilterId = (typeof FILTER_IDS)[number]
 
+export const ROOM_FRAME_COLORS = {
+  black: '#17171c',
+  white: '#ffffff',
+  cream: '#f2e3c6',
+  pink: '#f7a8c4',
+  blue: '#9cc4f5',
+  mint: '#a9e2c8',
+  slate: '#6b7280',
+} as const satisfies Record<FrameId, string>
+
 // A return to the invite stays open for sharing even if the partner has joined.
 export type RoomSetupStage = RoomSetupStep | 'invite-review' | 'camera'
 

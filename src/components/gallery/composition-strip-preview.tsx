@@ -4,10 +4,12 @@ import type { GalleryPreviewEntries } from '@/lib/capture-gallery-preview-cache'
 import type { EditableCompositionConfig } from '@/lib/capture-composition-client'
 import type { SelectedPhoto } from '@/lib/capture-composition'
 import {
+  getStripPreviewBackgroundColor,
   getStripPreviewCaptionColor,
   getStripPreviewSlots,
   normalizeStripPreviewCaption,
   STRIP_PREVIEW_FILTERS,
+  STRIP_PREVIEW_SIZES,
   STRIP_PREVIEW_STYLES,
 } from '@/lib/capture-strip-preview'
 import styles from './composition-strip-preview.module.css'
@@ -75,17 +77,22 @@ export function CompositionStripPreview({
   }, [onVisible, photos, slots])
 
   const caption = picker || !config ? '' : normalizeStripPreviewCaption(config.caption)
-  const tokens = STRIP_PREVIEW_STYLES[config?.stripStyle ?? 'plain']
-  const stripStyle = !picker && config ? {
-    backgroundColor: config.backgroundColor,
-    color: getStripPreviewCaptionColor(config.backgroundColor),
-    '--strip-filter': STRIP_PREVIEW_FILTERS[config.photoFilter],
-    '--strip-gap': `${tokens.gap}px`,
-    '--strip-inset': `${tokens.inset}px`,
-    '--strip-footer': `${tokens.footer}px`,
+  const style = config?.stripStyle ?? 'plain'
+  const tokens = STRIP_PREVIEW_STYLES[style]
+  const sizeId = config?.sizeId ?? (picker ? '4cut' : undefined)
+  const size = sizeId && STRIP_PREVIEW_SIZES[sizeId]
+  const backgroundColor = getStripPreviewBackgroundColor(config?.frameId, config?.backgroundColor, picker)
+  const stripStyle = {
+    backgroundColor,
+    color: getStripPreviewCaptionColor(backgroundColor),
+    '--strip-filter': STRIP_PREVIEW_FILTERS[config?.photoFilter ?? 'original'],
+    '--strip-gap': `${picker ? 2 : tokens.gap}px`,
+    '--strip-inset': `${tokens.inset + (picker ? 2 : 0)}px`,
+    '--strip-footer': `${picker && size ? size.footer + (style === 'polaroid' ? 4 : 0) : tokens.footer}px`,
     '--strip-border': `${tokens.border}px`,
     '--photo-border': `${tokens.photoBorder}px`,
-  } as CSSProperties : undefined
+    ...(size && { '--strip-width': `${size.width}px`, '--strip-mobile-width': `${size.mobileWidth}px` }),
+  } as CSSProperties
 
   return <div className={styles.preview} data-picker={picker ? '' : undefined}>
     {!picker && <h3 className={styles.title} id={titleId}>Strip preview</h3>}

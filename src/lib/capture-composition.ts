@@ -1,9 +1,21 @@
 import type { CaptureGalleryPhoto } from '@/lib/capture-gallery'
 import { CAPTURE_MOMENT_COUNT, isCaptureSessionPosition, type CaptureSessionPosition } from '@/lib/capture-session'
 import { isPhotoStripRenderConfig, type PhotoStripRenderConfig } from '@/lib/photo-strip-finalization'
+import { BOOTH_IDS, FRAME_IDS, ROOM_FRAME_COLORS, SIZE_IDS } from '@/lib/room-setup'
 import { isUuid } from '@/lib/webrtc-signaling'
 
 export const CAPTURE_COMPOSITION_SLOT_COUNT = 4
+
+const COMPOSITION_SETUP_IDS = {
+  boothId: BOOTH_IDS,
+  // The config reserves these two sizes; room setup only offers the ready sizes.
+  sizeId: [...SIZE_IDS, '2x2', '2cut'],
+  frameId: FRAME_IDS,
+} as const
+
+export type CaptureCompositionSetup = {
+  [Field in keyof typeof COMPOSITION_SETUP_IDS]: (typeof COMPOSITION_SETUP_IDS)[Field][number]
+}
 
 export interface SelectedPhoto {
   moment: number
@@ -11,7 +23,7 @@ export interface SelectedPhoto {
   slot: number
 }
 
-export interface CaptureCompositionConfigV2 extends PhotoStripRenderConfig {
+export interface CaptureCompositionConfigV2 extends PhotoStripRenderConfig, CaptureCompositionSetup {
   schemaVersion: 2
   selectedPhotos: SelectedPhoto[]
 }
@@ -28,8 +40,15 @@ export interface CaptureCompositionRecord {
 }
 
 const CONFIG_FIELDS = ['backgroundColor', 'stripStyle', 'photoFilter', 'stickers', 'caption']
+const CONFIG_V2_FIELDS = [...CONFIG_FIELDS, 'schemaVersion', 'boothId', 'sizeId', 'frameId', 'selectedPhotos']
 const STICKER_FIELDS = ['id', 'emoji', 'slot']
 const SELECTION_FIELDS = ['moment', 'position', 'slot']
+
+export function isCaptureCompositionSetupId<Field extends keyof CaptureCompositionSetup>(
+  field: Field, value: unknown,
+): value is CaptureCompositionSetup[Field] {
+  return typeof value === 'string' && COMPOSITION_SETUP_IDS[field].some((id) => id === value)
+}
 
 function isPhotoSelection(value: unknown): value is SelectedPhoto[] {
   if (!Array.isArray(value) || value.length !== CAPTURE_COMPOSITION_SLOT_COUNT) return false
@@ -54,23 +73,30 @@ function isPhotoSelection(value: unknown): value is SelectedPhoto[] {
 }
 
 export function isCaptureCompositionConfig(value: unknown): value is CaptureCompositionConfig {
-  if (!(
-    isPhotoStripRenderConfig(value) &&
-    !Array.isArray(value) &&
-    CONFIG_FIELDS.every((field) => Object.hasOwn(value, field)) &&
-    // PostgreSQL jsonb requires valid Unicode and cannot store NUL.
-    !value.caption.includes('\u0000') &&
-    !/[\uD800-\uDFFF]/u.test(value.caption) &&
-    [...value.stickers].every((sticker) => sticker && !Array.isArray(sticker) &&
-      Object.keys(sticker).length === STICKER_FIELDS.length &&
-      STICKER_FIELDS.every((field) => Object.hasOwn(sticker, field)))
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return false
+  const config = value as Partial<CaptureCompositionConfigV2>
+  const versioned = 'schemaVersion' in config
+  const fields = versioned ? CONFIG_V2_FIELDS : CONFIG_FIELDS
+  if (Object.keys(config).length !== fields.length || !fields.every((field) => Object.hasOwn(config, field))) return false
+
+  if (versioned && (
+    config.schemaVersion !== 2 ||
+    !isCaptureCompositionSetupId('boothId', config.boothId) ||
+    !isCaptureCompositionSetupId('sizeId', config.sizeId) ||
+    !isCaptureCompositionSetupId('frameId', config.frameId) ||
+    config.backgroundColor !== ROOM_FRAME_COLORS[config.frameId] ||
+    !isPhotoSelection(config.selectedPhotos)
   )) return false
 
-  const fieldCount = Object.keys(value).length
-  if (!('schemaVersion' in value)) return fieldCount === CONFIG_FIELDS.length
-  return value.schemaVersion === 2 && fieldCount === CONFIG_FIELDS.length + 2 &&
-    Object.hasOwn(value, 'schemaVersion') && Object.hasOwn(value, 'selectedPhotos') &&
-    'selectedPhotos' in value && isPhotoSelection(value.selectedPhotos)
+  // The v2 frame already fixes the colour. Reuse the classic checks for the other render fields.
+  const renderConfig = versioned ? { ...config, backgroundColor: ROOM_FRAME_COLORS.white } : config
+  return isPhotoStripRenderConfig(renderConfig) &&
+    // PostgreSQL jsonb requires valid Unicode and cannot store NUL.
+    !renderConfig.caption.includes('\u0000') &&
+    !/[\uD800-\uDFFF]/u.test(renderConfig.caption) &&
+    [...renderConfig.stickers].every((sticker) => sticker && !Array.isArray(sticker) &&
+      Object.keys(sticker).length === STICKER_FIELDS.length &&
+      STICKER_FIELDS.every((field) => Object.hasOwn(sticker, field)))
 }
 
 export function findCaptureCompositionPhoto(photos: CaptureGalleryPhoto[], { moment, position }: SelectedPhoto) {

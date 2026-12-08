@@ -1,6 +1,7 @@
-import { CAPTURE_COMPOSITION_SLOT_COUNT, findCaptureCompositionPhoto, type SelectedPhoto } from '@/lib/capture-composition'
+import { CAPTURE_COMPOSITION_SLOT_COUNT, findCaptureCompositionPhoto, type CaptureCompositionSetup, type SelectedPhoto } from '@/lib/capture-composition'
 import type { CaptureGallerySnapshot } from '@/lib/capture-gallery'
-import type { PhotoFilter, PhotoStripStyle } from '@/lib/photo-strip-finalization'
+import { FINALIZED_BACKGROUND_COLORS, type PhotoFilter, type PhotoStripStyle } from '@/lib/photo-strip-finalization'
+import { ROOM_FRAME_COLORS } from '@/lib/room-setup'
 
 export const STRIP_PREVIEW_FILTERS: Record<PhotoFilter, string> = {
   original: 'none',
@@ -14,6 +15,21 @@ export const STRIP_PREVIEW_STYLES = {
   polaroid: { gap: 8, inset: 8, footer: 24, border: 0, photoBorder: 0 },
   retro: { gap: 6, inset: 12, footer: 0, border: 3, photoBorder: 2 },
 } satisfies Record<PhotoStripStyle, { gap: number; inset: number; footer: number; border: number; photoBorder: number }>
+
+const FOUR_CUT_PREVIEW = { width: 220, mobileWidth: 208, footer: 28 }
+export const STRIP_PREVIEW_SIZES = {
+  '4cut': FOUR_CUT_PREVIEW,
+  // Reserved sizes use the four-slot strip until their layouts are available.
+  '2x2': FOUR_CUT_PREVIEW,
+  '2cut': FOUR_CUT_PREVIEW,
+  polaroid: { width: 260, mobileWidth: 220, footer: 32 },
+} satisfies Record<CaptureCompositionSetup['sizeId'], typeof FOUR_CUT_PREVIEW>
+
+export function getStripPreviewBackgroundColor(frameId: CaptureCompositionSetup['frameId'] | undefined, backgroundColor: string | undefined, picker: boolean) {
+  const frameColor = frameId && Object.hasOwn(ROOM_FRAME_COLORS, frameId) ? ROOM_FRAME_COLORS[frameId] : undefined
+  const classicColor = FINALIZED_BACKGROUND_COLORS.find((color) => color === backgroundColor)
+  return (picker ? frameColor ?? classicColor : classicColor ?? frameColor) ?? ROOM_FRAME_COLORS.white
+}
 
 export function getStripPreviewSlots(
   { photos, participants }: Pick<CaptureGallerySnapshot, 'photos' | 'participants'>,
@@ -37,5 +53,6 @@ export function normalizeStripPreviewCaption(caption: string) {
 }
 
 export function getStripPreviewCaptionColor(backgroundColor: string) {
-  return backgroundColor.toLowerCase() === '#000000' ? '#ffffff' : '#1a1a1a'
+  const color = backgroundColor.toLowerCase()
+  return color === '#000000' || color === ROOM_FRAME_COLORS.black || color === ROOM_FRAME_COLORS.slate ? '#ffffff' : '#1a1a1a'
 }

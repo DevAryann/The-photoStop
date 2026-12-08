@@ -1,4 +1,4 @@
--- Add photo selection to shared drafts, leaving the classic render validator alone.
+-- Add setup choices and photo selection to shared drafts.
 CREATE OR REPLACE FUNCTION public.is_valid_capture_composition_config(p_config jsonb)
 RETURNS boolean
 LANGUAGE plpgsql
@@ -7,14 +7,49 @@ SET search_path = public, pg_temp
 AS $$
 DECLARE
   v_render_fields text[] := ARRAY['backgroundColor', 'stripStyle', 'photoFilter', 'stickers', 'caption'];
+  v_v2_fields text[] := v_render_fields || ARRAY['schemaVersion', 'boothId', 'sizeId', 'frameId', 'selectedPhotos'];
+  v_render_config jsonb := p_config;
   v_selection jsonb := p_config->'selectedPhotos';
 BEGIN
-  IF public.is_valid_photo_strip_render_config(p_config) IS NOT TRUE THEN
+  IF p_config IS NULL OR jsonb_typeof(p_config) IS DISTINCT FROM 'object'
+    OR jsonb_typeof(p_config->'backgroundColor') IS DISTINCT FROM 'string'
+  THEN
     RETURN false;
   END IF;
 
-  IF jsonb_typeof(p_config->'backgroundColor') IS DISTINCT FROM 'string'
-    OR jsonb_typeof(p_config->'stripStyle') IS DISTINCT FROM 'string'
+  IF p_config ? 'schemaVersion' THEN
+    IF NOT (p_config ?& v_v2_fields) OR p_config - v_v2_fields <> '{}'::jsonb
+      OR (p_config->'schemaVersion') IS DISTINCT FROM '2'::jsonb
+      OR jsonb_typeof(p_config->'boothId') IS DISTINCT FROM 'string'
+      OR (p_config->>'boothId') NOT IN ('classic', 'christmas', 'birthday', 'vintage', 'meme', 'namsan')
+      OR jsonb_typeof(p_config->'sizeId') IS DISTINCT FROM 'string'
+      OR (p_config->>'sizeId') NOT IN ('4cut', 'polaroid', '2x2', '2cut')
+      OR jsonb_typeof(p_config->'frameId') IS DISTINCT FROM 'string'
+      OR (p_config->>'backgroundColor') IS DISTINCT FROM CASE p_config->>'frameId'
+        WHEN 'black' THEN '#17171c'
+        WHEN 'white' THEN '#ffffff'
+        WHEN 'cream' THEN '#f2e3c6'
+        WHEN 'pink' THEN '#f7a8c4'
+        WHEN 'blue' THEN '#9cc4f5'
+        WHEN 'mint' THEN '#a9e2c8'
+        WHEN 'slate' THEN '#6b7280'
+      END
+      OR jsonb_typeof(v_selection) IS DISTINCT FROM 'array'
+    THEN
+      RETURN false;
+    END IF;
+
+    -- Validate the other render fields with a classic colour after checking the canonical v2 colour.
+    v_render_config := jsonb_set(p_config, '{backgroundColor}', '"#ffffff"'::jsonb);
+  ELSIF p_config - v_render_fields <> '{}'::jsonb THEN
+    RETURN false;
+  END IF;
+
+  IF public.is_valid_photo_strip_render_config(v_render_config) IS NOT TRUE THEN
+    RETURN false;
+  END IF;
+
+  IF jsonb_typeof(p_config->'stripStyle') IS DISTINCT FROM 'string'
     OR jsonb_typeof(p_config->'photoFilter') IS DISTINCT FROM 'string'
     OR EXISTS (
       SELECT 1 FROM jsonb_array_elements(p_config->'stickers') AS item(sticker)
@@ -26,15 +61,8 @@ BEGIN
   END IF;
 
   -- Unversioned v1 drafts retain their original exact shape.
-  IF p_config - v_render_fields = '{}'::jsonb THEN
+  IF NOT (p_config ? 'schemaVersion') THEN
     RETURN true;
-  END IF;
-
-  IF p_config - (v_render_fields || ARRAY['schemaVersion', 'selectedPhotos']) <> '{}'::jsonb
-    OR (p_config->'schemaVersion') IS DISTINCT FROM '2'::jsonb
-    OR jsonb_typeof(v_selection) IS DISTINCT FROM 'array'
-  THEN
-    RETURN false;
   END IF;
 
   IF jsonb_array_length(v_selection) <> 4 THEN

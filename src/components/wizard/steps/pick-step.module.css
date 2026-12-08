@@ -44,7 +44,7 @@
   padding: 10px 12px 12px;
   border: 1px solid var(--line);
   border-radius: var(--booth-radius-lg);
-  background: var(--bg-soft);
+  background: var(--surface);
   box-shadow: var(--booth-shadow-sm);
 }
 
@@ -225,7 +225,7 @@
   display: grid;
   gap: 6px;
   padding: 10px 0 max(12px, env(safe-area-inset-bottom));
-  background: linear-gradient(to bottom, transparent, var(--bg) 12px);
+  background: var(--bg);
 }
 
 .feedback {
@@ -278,7 +278,7 @@
 
 @media (min-width: 768px) {
   .form {
-    grid-template: 'choices preview' auto 'footer preview' 1fr / minmax(0, 1fr) minmax(180px, 26%);
+    grid-template: 'choices preview' auto 'footer preview' 1fr / minmax(0, 1fr) minmax(256px, 30%);
     align-items: start;
     gap: 32px 24px;
   }
