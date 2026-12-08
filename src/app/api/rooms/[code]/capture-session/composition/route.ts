@@ -1,11 +1,15 @@
 import { cookies } from 'next/headers'
 import { hashCapability, isValidCapabilityFormat } from '@/lib/capability'
 import {
+  findCaptureCompositionPhoto,
   isCaptureCompositionConfig,
   isCaptureCompositionRecord,
   isCaptureCompositionRevision,
 } from '@/lib/capture-composition'
 import { loadCaptureComposition, saveCaptureComposition } from '@/lib/capture-composition-server'
+import { CaptureGalleryRequestError } from '@/lib/capture-gallery'
+import { authorizeGalleryRequest } from '@/lib/capture-gallery-api'
+import { loadCaptureGallery } from '@/lib/capture-gallery-server'
 import { isValidRoomCodeFormat } from '@/lib/room-code'
 import {
   logRoomDiagnostic,
@@ -96,6 +100,7 @@ export async function GET(request: Request, context: { params: Promise<{ code: s
     if (result.error) return compositionResponse(result)
 
     const query = new URL(request.url).searchParams
+    // The hook's expected ID only checks the authorized result; it cannot select a session.
     const sessionId = query.get('sessionId')
     if ([...query.keys()].some((key) => key !== 'sessionId') ||
       query.getAll('sessionId').length > 1 || (sessionId !== null && !isUuid(sessionId))) {
@@ -108,19 +113,36 @@ export async function GET(request: Request, context: { params: Promise<{ code: s
 
 export async function PUT(request: Request, context: { params: Promise<{ code: string }> }) {
   return runRoomMutationSafely('composition', async () => {
-    const { sessionId, config, expectedRevision } = await readRoomMutationJson(
-      request, ROOM_REQUEST_BYTE_LIMITS.composition, ['sessionId', 'config', 'expectedRevision']
+    const { config, expectedRevision } = await readRoomMutationJson(
+      request, ROOM_REQUEST_BYTE_LIMITS.composition, ['config', 'expectedRevision']
     )
     const { code } = await context.params
     const capabilityHash = await readCapabilityHash(code)
     if (!capabilityHash) return compositionFailure('room_access_denied')
 
-    if (!isUuid(sessionId) || !isCaptureCompositionRevision(expectedRevision)) {
+    if (!isCaptureCompositionRevision(expectedRevision) || new URL(request.url).searchParams.size > 0) {
       return compositionFailure('invalid_request')
     }
-    if (!isCaptureCompositionConfig(config)) return compositionFailure('invalid_render_config')
+    if (!isCaptureCompositionConfig(config) || !('schemaVersion' in config)) return compositionFailure('invalid_render_config')
 
-    const expectedSessionId = sessionId.toLowerCase()
+    let response: Awaited<ReturnType<typeof loadCaptureGallery>>['response']
+    try {
+      const options = await authorizeGalleryRequest(code)
+      response = (await loadCaptureGallery(options)).response
+    } catch (error) {
+      if (!(error instanceof CaptureGalleryRequestError)) throw error
+      if (error.status === 401) return compositionFailure('room_access_denied')
+      if (error.status === 409) return compositionFailure('composition_not_ready')
+      return compositionFailure('composition_unavailable')
+    }
+    if (response.status !== 'ready') return compositionFailure('composition_not_ready')
+    const { gallery } = response
+    if (config.selectedPhotos.some((selection) => !findCaptureCompositionPhoto(gallery.photos, selection))) {
+      return compositionFailure('invalid_render_config')
+    }
+
+    // Use the snapshot's session as a precondition under the existing save lock.
+    const expectedSessionId = gallery.sessionId
     return compositionResponse(await saveCaptureComposition(code, capabilityHash, {
       sessionId: expectedSessionId, config, expectedRevision,
     }), expectedSessionId)

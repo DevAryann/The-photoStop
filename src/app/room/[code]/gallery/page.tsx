@@ -5,11 +5,16 @@ import { loadCaptureGallery } from '@/lib/capture-gallery-server'
 import type { CaptureGalleryFailure, CaptureGalleryResponse } from '@/lib/capture-gallery'
 
 export const dynamic = 'force-dynamic'
-export const metadata: Metadata = { title: 'Our six moments · Photobooth', robots: { index: false, follow: false }, referrer: 'no-referrer' }
+
+export async function generateMetadata({ searchParams }: PageProps<'/room/[code]/gallery'>): Promise<Metadata> {
+  const { step } = await searchParams
+  return { title: `${step === 'gallery' ? 'Our six moments' : 'Pick your 4'} · Photobooth`, robots: { index: false, follow: false }, referrer: 'no-referrer' }
+}
 
 /** The capability guard and completed source resolver are shared with the API. */
-export default async function GalleryPage({ params }: { params: Promise<{ code: string }> }) {
+export default async function GalleryPage({ params, searchParams }: PageProps<'/room/[code]/gallery'>) {
   const { code } = await params
+  const { step } = await searchParams
   let initialResult: CaptureGalleryResponse | null = null
   let initialFailure: CaptureGalleryFailure | null = null
   try {
@@ -19,5 +24,8 @@ export default async function GalleryPage({ params }: { params: Promise<{ code: 
   } catch (error) {
     initialFailure = galleryFailure(error).failure
   }
-  return <CaptureGalleryClient code={code} initialResult={initialResult} initialFailure={initialFailure} />
+  return <CaptureGalleryClient
+    code={code} initialResult={initialResult} initialFailure={initialFailure}
+    step={step === 'gallery' || step === 'pick' ? step : 'default'}
+  />
 }

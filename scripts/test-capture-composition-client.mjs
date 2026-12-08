@@ -31,6 +31,7 @@ function compileSource(path) {
 
 const finalization = compileSource('src/lib/photo-strip-finalization.ts')()
 const composition = compileSource('src/lib/capture-composition.ts')({
+  '@/lib/capture-session': compileSource('src/lib/capture-session.ts')(),
   '@/lib/photo-strip-finalization': finalization,
   '@/lib/webrtc-signaling': compileSource('src/lib/webrtc-signaling.ts')(),
 })
@@ -48,11 +49,16 @@ const expiresAt = '2026-11-15T10:30:00.000Z'
 const deadline = Date.parse(expiresAt)
 const endpoint = `/api/rooms/${roomCode}/capture-session/composition`
 const defaults = { backgroundColor: '#ffffff', stripStyle: 'plain', photoFilter: 'original', caption: '' }
+const defaultSelection = Array.from({ length: 4 }, (_, slot) => ({ moment: slot + 1, position: 'A', slot }))
+const selectedPhotos = [
+  { moment: 6, position: 'B', slot: 1 }, { moment: 2, position: 'A', slot: 0 }, ...defaultSelection.slice(2),
+]
 const stickers = Object.freeze([
   Object.freeze({ id: '11111111-0000-4000-8000-000000000001', emoji: '🌸', slot: 7 }),
   Object.freeze({ id: '22222222-0000-4000-8000-000000000002', emoji: '⭐', slot: 0 }),
 ])
 const savedConfig = { ...defaults, stripStyle: 'polaroid', caption: 'Together 😊\nNov 15', stickers }
+const v2Config = { ...savedConfig, schemaVersion: 2, selectedPhotos }
 const saved = (revision = 0, config = null, lockedAt = null) => ({ status: 'ready', sessionId, expiresAt, revision, config, lockedAt })
 const failure = (status, code, detail = {}) => Response.json({ error: 'Server message', code, ...detail }, { status })
 const parse = (status, body, expectedRevision) => helpers.parseCaptureCompositionReply(status, body, sessionId, deadline, expectedRevision)
@@ -137,33 +143,50 @@ async function check(name, run) {
   console.log(`PASS ${name}`)
 }
 
-await check('Revision zero creates pristine defaults; every editable field participates in dirty detection', () => {
+await check('A new draft suggests four picks; v1 drafts normalize to those picks without changing stored settings', () => {
   const draft = helpers.createCaptureCompositionDraft({ revision: 0, config: null })
-  assert.deepEqual(structuredClone(draft.config), defaults)
+  assert.deepEqual(structuredClone(draft.config), { ...defaults, selectedPhotos: defaultSelection })
   assert.equal(draft.confirmed, false)
-  assert.equal(helpers.isCaptureCompositionDirty(draft), false)
+  assert.equal(helpers.isCaptureCompositionDirty(draft), true)
   assert.deepEqual(structuredClone(helpers.buildCaptureCompositionBody(sessionId, draft)), {
-    sessionId, expectedRevision: 0, config: { ...defaults, stickers: [] },
+    expectedRevision: 0, config: { ...defaults, stickers: [], schemaVersion: 2, selectedPhotos: defaultSelection },
   })
+  const legacy = helpers.createCaptureCompositionDraft({ revision: 2, config: savedConfig })
+  assert.deepEqual(structuredClone(legacy.config.selectedPhotos), defaultSelection)
+  assert.equal(legacy.confirmed, true)
+  assert.equal(helpers.isCaptureCompositionDirty(legacy), false)
+  const acknowledged = helpers.createCaptureCompositionDraft({ revision: 1, config: { ...defaults, stickers: [], schemaVersion: 2, selectedPhotos: defaultSelection } })
   for (const [field, value] of Object.entries({ backgroundColor: '#fde8e8', stripStyle: 'retro', photoFilter: 'warm', caption: 'A photo' })) {
-    const edited = { ...draft, config: { ...draft.config, [field]: value } }
+    const edited = { ...acknowledged, config: { ...acknowledged.config, [field]: value } }
     assert.equal(helpers.isCaptureCompositionDirty(edited), true)
     assert.equal(helpers.isCaptureCompositionDirty({ ...edited, config: { ...edited.config, [field]: defaults[field] } }), false)
   }
 })
 
-await check('Save projects only the allowed config and request keys, echoing server sticker order and values', () => {
-  const draft = helpers.createCaptureCompositionDraft({ revision: 5, config: savedConfig })
+await check('Selection detects toggles, reorder and replacement without depending on object identity', () => {
+  const draft = helpers.createCaptureCompositionDraft({ revision: 5, config: v2Config })
+  const dirtyWith = (selection) => helpers.isCaptureCompositionDirty({ ...draft, config: { ...draft.config, selectedPhotos: selection } })
+  assert.equal(dirtyWith(structuredClone(selectedPhotos)), false)
+  assert.equal(dirtyWith(selectedPhotos.slice(1)), true)
+  assert.equal(dirtyWith([...selectedPhotos].reverse()), true)
+  assert.equal(dirtyWith([{ ...selectedPhotos[0], slot: 0 }, { ...selectedPhotos[1], slot: 1 }, ...selectedPhotos.slice(2)]), true)
+  assert.equal(dirtyWith([{ ...selectedPhotos[0], position: 'A' }, ...selectedPhotos.slice(1)]), true)
+})
+
+await check('Save projects only allowed fields, preserving the selected slot values and legacy settings', () => {
+  const draft = helpers.createCaptureCompositionDraft({ revision: 5, config: v2Config })
   assert.equal(draft.confirmed, true)
-  const config = { ...draft.config, caption: 'Edit', stickers: [], unexpected: true }
+  const config = { ...draft.config, caption: 'Edit', stickers: [], unexpected: true,
+    selectedPhotos: [{ ...selectedPhotos[0], url: 'private', attemptId: 'private' }, ...selectedPhotos.slice(1)] }
   const body = helpers.buildCaptureCompositionBody(sessionId, { ...draft, config, lockedAt: 'ignored' })
   assert.strictEqual(body.config.stickers, stickers)
-  assert.deepEqual(structuredClone(body), { sessionId, expectedRevision: 5, config: { ...savedConfig, caption: 'Edit' } })
+  assert.deepEqual(structuredClone(body), { expectedRevision: 5, config: { ...v2Config, caption: 'Edit' } })
 })
 
 await check('Only validated ready records for the current session and deadline can load or acknowledge a save', () => {
   assert.equal(parse(200, saved()).status, 'ready')
-  assert.equal(parse(200, saved(1, savedConfig), 0).status, 'ready')
+  assert.equal(parse(200, saved(1, v2Config), 0).status, 'ready')
+  assert.equal(parse(200, saved(1, savedConfig), 0).status, 'unavailable')
   const locked = saved(2, savedConfig, '2026-11-15T10:29:00.000Z')
   assert.equal(parse(200, locked).locked, true)
   assert.equal(helpers.parseCaptureCompositionReply(200, locked, sessionId.toUpperCase(), deadline).status, 'ready')
@@ -172,13 +195,14 @@ await check('Only validated ready records for the current session and deadline c
     saved(1, savedConfig, 'bad'), saved(2, { ...savedConfig, theme: 'retro' }), { ...saved(), extra: true }]) {
     assert.equal(parse(200, invalid).status, 'unavailable')
   }
-  assert.equal(parse(200, saved(2, savedConfig), 0).status, 'unavailable')
+  assert.equal(parse(200, saved(2, v2Config), 0).status, 'unavailable')
   assert.equal(parse(201, saved()).status, 'unavailable')
 })
 
 await check('Conflicts require a different, coherent revision and config and are allowed only on PUT', () => {
-  const conflict = { error: 'Changed', code: 'revision_conflict', revision: 2, config: savedConfig }
-  assert.deepEqual(structuredClone(parse(409, conflict, 1)), { status: 'conflict', draft: { revision: 2, config: savedConfig } })
+  const conflict = { error: 'Changed', code: 'revision_conflict', revision: 2, config: v2Config }
+  assert.deepEqual(structuredClone(parse(409, conflict, 1)), { status: 'conflict', draft: { revision: 2, config: v2Config } })
+  assert.equal(parse(409, { ...conflict, config: savedConfig }, 1).status, 'conflict')
   assert.equal(parse(409, { ...conflict, revision: 0, config: null }, 1).status, 'conflict')
   for (const [status, body, expectedRevision] of [
     [409, conflict], [400, conflict, 1], [409, conflict, 2], [409, { ...conflict, config: null }, 1],
@@ -207,8 +231,7 @@ await check('Mount reads with the opaque session; only explicit save writes and 
   assert.equal(client.calls[0].url, `${endpoint}?sessionId=${sessionId}`)
   assert.equal(client.calls[0].method, 'GET')
   assert.equal(initial.saved, false)
-  assert.equal(initial.canSave, false)
-  await initial.save()
+  assert.equal(initial.canSave, true)
   initial.edit('caption', 'Unacknowledged')
   assert.equal(client.calls.length, 1)
   const edited = client.render()
@@ -224,7 +247,9 @@ await check('Mount reads with the opaque session; only explicit save writes and 
   const put = client.calls[1]
   assert.equal(put.url, endpoint)
   assert.equal(put.method, 'PUT')
-  assert.deepEqual(put.body, { sessionId, expectedRevision: 0, config: { ...defaults, caption: 'Unacknowledged', stickers: [] } })
+  assert.deepEqual(put.body, { expectedRevision: 0, config: {
+    ...defaults, caption: 'Unacknowledged', stickers: [], schemaVersion: 2, selectedPhotos: defaultSelection,
+  } })
   assert.deepEqual(structuredClone(put.init.headers), { 'Content-Type': 'application/json' })
   for (const { init } of client.calls) {
     assert.equal(init.credentials, 'same-origin')
@@ -240,7 +265,7 @@ await check('Mount reads with the opaque session; only explicit save writes and 
   assert.equal(reopened.saved, true)
 })
 
-await check('Two clients preserve conflicting edits until Load latest draft accepts the server snapshot', async () => {
+await check('Two clients share saved picks; conflicting local picks remain until Load latest is used', async () => {
   let record = saved(1, savedConfig)
   const server = ({ method, body }) => {
     if (method === 'GET') return Response.json(record)
@@ -253,13 +278,14 @@ await check('Two clients preserve conflicting edits until Load latest draft acce
   const a = mountDraft(server)
   const b = mountDraft(server)
   const [first, second] = await Promise.all([a.load(), b.load()])
-  first.edit('photoFilter', 'warm')
-  second.edit('caption', 'My edit')
+  const partnerSelection = [...defaultSelection.slice(1), { moment: 3, position: 'B', slot: 0 }]
+  first.edit('selectedPhotos', selectedPhotos)
+  second.edit('selectedPhotos', partnerSelection)
   await a.render().save()
   await b.render().save()
   const conflict = b.render()
   assert.equal(conflict.status, 'conflict')
-  assert.equal(conflict.config.caption, 'My edit')
+  assert.deepEqual(structuredClone(conflict.config.selectedPhotos), partnerSelection)
   assert.equal(conflict.canSave, false)
   await conflict.save()
   assert.equal(record.revision, 2)
@@ -268,12 +294,15 @@ await check('Two clients preserve conflicting edits until Load latest draft acce
   const latest = b.render()
   assert.equal(latest.saved, true)
   assert.equal(latest.config.caption, savedConfig.caption)
-  assert.equal(latest.config.photoFilter, 'warm')
-  latest.edit('caption', 'New edit')
+  assert.deepEqual(structuredClone(latest.config.selectedPhotos), selectedPhotos)
+  const reopened = await mountDraft(server).load()
+  assert.deepEqual(structuredClone(reopened.config.selectedPhotos), selectedPhotos)
+  latest.edit('selectedPhotos', partnerSelection)
   await b.render().save()
   assert.equal(b.calls[2].body.expectedRevision, 2)
   assert.deepEqual(b.calls[2].body.config.stickers, stickers)
   assert.equal(record.revision, 3)
+  assert.deepEqual(record.config.selectedPhotos, partnerSelection)
 })
 
 await check('Lost connections and 503s retain unsaved edits and repeat the same expected revision only on retry', async () => {
@@ -441,8 +470,10 @@ await check('Only a ready gallery mounts the panel; its session and server clock
   const gallery = { sessionId, expiresAt, roomState: 'active', participantPosition: 'B', photos: [], participants: [] }
   const state = { gallery, nowMs, getServerNow, loseAccess, status: 'ready' }
   const draftProps = []
+  const pickProps = []
   const { CaptureGalleryClient } = loadGalleryClient({
-    react: { Fragment, useCallback, useRef }, 'react/jsx-runtime': jsxRuntime,
+    react: { Fragment, useCallback, useRef, useEffect() {} }, 'react/jsx-runtime': jsxRuntime,
+    'next/link': () => null,
     '@/hooks/use-capture-gallery': { useCaptureGallery: () => state },
     '@/hooks/use-capture-gallery-previews': { useCaptureGalleryPreviews: () => ({ entries: {}, setVisible() {} }) },
     '@/lib/capture-gallery': { galleryPhotoKey: ({ attemptId, position }) => `${attemptId}:${position}` },
@@ -450,18 +481,28 @@ await check('Only a ready gallery mounts the panel; its session and server clock
       CaptureGallery: () => null, CaptureGalleryShell: ({ children }) => children, CaptureGalleryState: () => null,
     },
     './composition-draft': { CompositionDraft: (props) => { draftProps.push(props); return null } },
+    '@/components/wizard/steps/pick-step': { PickStep: (props) => { pickProps.push(props); return null } },
   })
-  const element = createElement(CaptureGalleryClient, { code: roomCode, initialResult: { status: 'ready', gallery } })
-  renderToStaticMarkup(element)
+  const render = (step) => renderToStaticMarkup(createElement(CaptureGalleryClient, { code: roomCode, step, initialResult: { status: 'ready', gallery } }))
+  render('gallery')
   assert.equal(draftProps.length, 1)
   assert.equal(draftProps[0].sessionId, sessionId)
   assert.equal(draftProps[0].expiresAt, expiresAt)
   assert.equal(draftProps[0].nowMs, nowMs)
   assert.equal(draftProps[0].getServerNow, getServerNow)
   assert.equal(draftProps[0].onAccessLost, loseAccess)
+  for (const step of ['default', 'pick']) render(step)
+  assert.equal(pickProps.length, 2)
+  for (const props of pickProps) {
+    assert.equal(props.gallery, gallery)
+    assert.equal(props.nowMs, nowMs)
+    assert.equal(props.getServerNow, getServerNow)
+    assert.equal(props.onAccessLost, loseAccess)
+  }
   Object.assign(state, { gallery: null, status: 'not_ready' })
-  renderToStaticMarkup(element)
+  render('pick')
   assert.equal(draftProps.length, 1)
+  assert.equal(pickProps.length, 2)
 })
 
 console.log(`\n${passed} capture-composition-client test groups passed. Node helpers, mocked hook requests/timers and static markup only; no Postgres or browser execution.`)

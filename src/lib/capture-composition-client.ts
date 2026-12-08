@@ -1,45 +1,63 @@
 import {
+  CAPTURE_COMPOSITION_SLOT_COUNT,
   isCaptureCompositionConfig,
   isCaptureCompositionRecord,
   isCaptureCompositionRevision,
+  type CaptureCompositionConfigV2,
   type CaptureCompositionRecord,
 } from '@/lib/capture-composition'
 import { FINALIZED_CAPTION_MAX_LENGTH, type PhotoStripRenderConfig } from '@/lib/photo-strip-finalization'
 
 type DraftSnapshot = Pick<CaptureCompositionRecord, 'revision' | 'config'>
-export type EditableCompositionConfig = Pick<PhotoStripRenderConfig, 'backgroundColor' | 'stripStyle' | 'photoFilter' | 'caption'>
+export type EditableCompositionConfig = Omit<CaptureCompositionConfigV2, 'stickers' | 'schemaVersion'>
 
-const DEFAULT_CONFIG: EditableCompositionConfig = {
+const DEFAULT_CONFIG: PhotoStripRenderConfig = {
   backgroundColor: '#ffffff',
   stripStyle: 'plain',
   photoFilter: 'original',
   caption: '',
+  stickers: [],
 }
 
 export function createCaptureCompositionDraft(snapshot: DraftSnapshot, confirmed = snapshot.revision > 0) {
-  const { stickers, ...config } = snapshot.config ?? { ...DEFAULT_CONFIG, stickers: [] }
-  return { revision: snapshot.revision, savedConfig: config, config, stickers, confirmed }
+  const stored = snapshot.config ?? DEFAULT_CONFIG
+  const { backgroundColor, stripStyle, photoFilter, caption, stickers } = stored
+  const selectedPhotos = 'schemaVersion' in stored ? stored.selectedPhotos
+    : Array.from({ length: CAPTURE_COMPOSITION_SLOT_COUNT }, (_, slot) => ({ moment: slot + 1, position: 'A' as const, slot }))
+  const config: EditableCompositionConfig = { backgroundColor, stripStyle, photoFilter, caption, selectedPhotos }
+  // Revision zero suggests four photos, but those choices haven't been saved yet.
+  const savedConfig = snapshot.config ? config : { ...config, selectedPhotos: [] }
+  return { revision: snapshot.revision, savedConfig, config, stickers, confirmed }
 }
 
 export type CaptureCompositionDraft = ReturnType<typeof createCaptureCompositionDraft>
 
 export function isCaptureCompositionDirty({ config, savedConfig }: CaptureCompositionDraft) {
   return config.backgroundColor !== savedConfig.backgroundColor || config.stripStyle !== savedConfig.stripStyle ||
-    config.photoFilter !== savedConfig.photoFilter || config.caption !== savedConfig.caption
+    config.photoFilter !== savedConfig.photoFilter || config.caption !== savedConfig.caption ||
+    config.selectedPhotos.length !== savedConfig.selectedPhotos.length ||
+    config.selectedPhotos.some(({ moment, position, slot }, index) => {
+      const saved = savedConfig.selectedPhotos[index]
+      return moment !== saved.moment || position !== saved.position || slot !== saved.slot
+    })
 }
 
-export function buildCaptureCompositionBody(sessionId: string, draft: CaptureCompositionDraft) {
-  const { backgroundColor, stripStyle, photoFilter, caption } = draft.config
+// The hook uses the opaque session ID to check replies. Writes resolve the session on the server.
+export function buildCaptureCompositionBody(_sessionId: string, draft: CaptureCompositionDraft) {
+  const { backgroundColor, stripStyle, photoFilter, caption, selectedPhotos } = draft.config
+  const config: CaptureCompositionConfigV2 = {
+    schemaVersion: 2, backgroundColor, stripStyle, photoFilter, caption, stickers: draft.stickers,
+    selectedPhotos: selectedPhotos.map(({ moment, position, slot }) => ({ moment, position, slot })),
+  }
   return {
-    sessionId,
-    config: { backgroundColor, stripStyle, photoFilter, caption, stickers: draft.stickers },
+    config,
     expectedRevision: draft.revision,
   }
 }
 
 export function getCompositionCaptionError(caption: string) {
   if (caption.length > FINALIZED_CAPTION_MAX_LENGTH) return `Use up to ${FINALIZED_CAPTION_MAX_LENGTH} characters.`
-  if (!isCaptureCompositionConfig({ ...DEFAULT_CONFIG, caption, stickers: [] })) return 'Remove unsupported characters from the caption.'
+  if (!isCaptureCompositionConfig({ ...DEFAULT_CONFIG, caption })) return 'Remove unsupported characters from the caption.'
   return null
 }
 
@@ -58,7 +76,7 @@ export function parseCaptureCompositionReply(
   if (status === 200 && isCaptureCompositionRecord(body) && Object.keys(body).length === 6 &&
     body.status === 'ready' && body.sessionId === sessionId.toLowerCase() &&
     Date.parse(body.expiresAt) === deadlineMs &&
-    (expectedRevision === undefined || body.revision === expectedRevision + 1)) {
+    (expectedRevision === undefined || (body.revision === expectedRevision + 1 && body.config && 'schemaVersion' in body.config))) {
     return { status: 'ready', draft: { revision: body.revision, config: body.config }, locked: body.lockedAt !== null }
   }
 

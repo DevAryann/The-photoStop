@@ -1,3 +1,4 @@
+import { CAPTURE_COMPOSITION_SLOT_COUNT, findCaptureCompositionPhoto, type SelectedPhoto } from '@/lib/capture-composition'
 import type { CaptureGallerySnapshot } from '@/lib/capture-gallery'
 import type { PhotoFilter, PhotoStripStyle } from '@/lib/photo-strip-finalization'
 
@@ -14,11 +15,20 @@ export const STRIP_PREVIEW_STYLES = {
   retro: { gap: 6, inset: 12, footer: 0, border: 3, photoBorder: 2 },
 } satisfies Record<PhotoStripStyle, { gap: number; inset: number; footer: number; border: number; photoBorder: number }>
 
-export function getStripPreviewSlots({ photos, participants }: Pick<CaptureGallerySnapshot, 'photos' | 'participants'>) {
-  // A ready gallery already guarantees moments 1–6, A then B within each pair.
-  return photos.map((photo) => {
-    const participant = participants.find((member) => member.position === photo.ref.position)!
-    return { photo, label: `Moment ${photo.captureIndex}, ${participant.label}` }
+export function getStripPreviewSlots(
+  { photos, participants }: Pick<CaptureGallerySnapshot, 'photos' | 'participants'>,
+  selectedPhotos: readonly SelectedPhoto[],
+  participantPosition?: CaptureGallerySnapshot['participantPosition'],
+) {
+  return Array.from({ length: CAPTURE_COMPOSITION_SLOT_COUNT }, (_, slot) => {
+    const selection = selectedPhotos.find((candidate) => candidate.slot === slot)
+    const photo = selection && findCaptureCompositionPhoto(photos, selection)
+    if (!photo) return null
+
+    const author = participantPosition
+      ? (photo.ref.position === participantPosition ? 'you' : 'partner')
+      : participants.find((member) => member.position === photo.ref.position)?.label
+    return { photo, label: `Moment ${photo.captureIndex}, ${author ?? `participant ${photo.ref.position}`}` }
   })
 }
 

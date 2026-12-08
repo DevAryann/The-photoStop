@@ -34,7 +34,7 @@ Home
                     Done (final strip + save/share)
 ```
 
-Routes: keep `/` and `/room/[code]`. Put the step in the URL: `/room/[code]?step=booth|invite|size|frame|ready|shoot|pick|style|decorate|done`. This makes refresh/back work without a client-only wizard state.
+Routes: keep `/`, `/room/[code]?step=booth|invite|size|frame|ready|shoot|style|decorate|done`, and `/room/[code]/gallery?step=pick` for the completed-session picker. This makes refresh/back work without a client-only wizard state.
 
 Server remains the source of truth for:
 - room state, participant count, host, deadline;
@@ -229,7 +229,7 @@ Existing `use-camera`, `use-room-webrtc`, `SynchronizedCaptureView` camera plumb
 
 ---
 
-## 9. Pick your 4 — `?step=pick`
+## 9. Pick your 4 — `/room/[code]/gallery?step=pick`
 
 ### Layout
 - Title `Pick your 4`, subtitle `Tap a photo to swap it in or out. You both edit the same strip.`

@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { runInNewContext } from 'node:vm'
 import ts from 'typescript'
+import { captureGalleryMetadata } from './lib/capture-gallery-fixtures.mjs'
 
 // Check SQL as text and exercise the real route with in-process cookie/RPC stubs.
 const nodeRequire = createRequire(import.meta.url)
@@ -32,12 +33,19 @@ const capabilities = compileSource('src/lib/capability.ts')()
 const roomCodes = compileSource('src/lib/room-code.ts')()
 const signaling = compileSource('src/lib/webrtc-signaling.ts')()
 const finalization = compileSource('src/lib/photo-strip-finalization.ts')()
+const captureSession = compileSource('src/lib/capture-session.ts')()
 const composition = compileSource('src/lib/capture-composition.ts')({
+  '@/lib/capture-session': captureSession,
   '@/lib/photo-strip-finalization': finalization, '@/lib/webrtc-signaling': signaling,
+})
+const gallery = compileSource('src/lib/capture-gallery.ts')({
+  '@/lib/capture-session': captureSession, '@/lib/webrtc-signaling': signaling,
+  '@/lib/shared-photos': compileSource('src/lib/shared-photos.ts')(),
 })
 const originPolicy = compileSource('src/lib/webrtc-origin.ts')()
 const loadSecurity = compileSource('src/lib/room-request-security.ts')
 const loadServer = compileSource('src/lib/capture-composition-server.ts')
+const loadGalleryApi = compileSource('src/lib/capture-gallery-api.ts')
 const loadRoute = compileSource('src/app/api/rooms/[code]/capture-session/composition/route.ts')
 
 const code = 'MOON-47'
@@ -54,7 +62,14 @@ const config = {
   stickers: [{ id: '11111111-0000-4000-8000-000000000001', emoji: '🌸', slot: 7 }],
   caption: 'Together 😊',
 }
-const putBody = { sessionId, config, expectedRevision: 0 }
+const selection = [
+  { moment: 6, position: 'B', slot: 3 }, { moment: 1, position: 'A', slot: 0 },
+  { moment: 1, position: 'B', slot: 1 }, { moment: 4, position: 'A', slot: 2 },
+]
+const v2Config = { ...config, schemaVersion: 2, selectedPhotos: selection }
+const putBody = { config: v2Config, expectedRevision: 0 }
+const metadata = captureGalleryMetadata()
+const snapshot = { ...metadata, gallery: { ...metadata.gallery, sessionId, expiresAt } }
 
 function rpcRow(overrides = {}) {
   return { status: 'ready', opaque_id: sessionId, revision: 0, config: null, locked_at: null, expires_at: expiresAt, ...overrides }
@@ -63,9 +78,10 @@ function rpcRow(overrides = {}) {
 const rows = (...data) => ({ data, error: null })
 const rpcError = (message) => ({ data: null, error: { code: 'P0001', message } })
 
-function routes({ cookie = capability, result = rows(rpcRow()), thrown = null } = {}) {
+function routes({ cookie = capability, result = rows(rpcRow()), thrown = null, authorized = true, galleryResult = snapshot, galleryError } = {}) {
   const calls = []
   const logs = []
+  const galleryCalls = []
   const requestSecurity = loadSecurity({
     'server-only': {}, 'next/server': { NextResponse: Response }, '@/lib/webrtc-origin': originPolicy,
   }, { console: { error: (...args) => logs.push(args) } })
@@ -83,19 +99,35 @@ function routes({ cookie = capability, result = rows(rpcRow()), thrown = null } 
       },
     }) },
   })
+  const headers = { cookies: async () => ({ get(name) {
+    assert.equal(name, 'session_capability')
+    return cookie ? { value: cookie } : undefined
+  } }) }
+  const galleryApi = loadGalleryApi({
+    'server-only': {}, 'next/headers': headers, 'next/server': { NextResponse: Response },
+    '@/lib/capture-gallery': gallery, '@/lib/room-request-security': requestSecurity,
+    '@/lib/room-validation': { authorizeRoomCapability: async (code, token) => {
+      galleryCalls.push({ code, token })
+      return authorized ? { expiresAt, roomState: 'active' } : null
+    } },
+  })
   const handlers = loadRoute({
-    'next/headers': { cookies: async () => ({ get(name) {
-      assert.equal(name, 'session_capability')
-      return cookie ? { value: cookie } : undefined
-    } }) },
+    'next/headers': headers,
     '@/lib/capability': capabilities,
     '@/lib/capture-composition': composition,
     '@/lib/capture-composition-server': server,
+    '@/lib/capture-gallery': gallery,
+    '@/lib/capture-gallery-api': galleryApi,
+    '@/lib/capture-gallery-server': { loadCaptureGallery: async (options) => {
+      galleryCalls.push(options)
+      if (galleryError) throw galleryError
+      return { response: galleryResult }
+    } },
     '@/lib/room-code': roomCodes,
     '@/lib/room-request-security': requestSecurity,
     '@/lib/webrtc-signaling': signaling,
   })
-  return { ...handlers, calls, logs }
+  return { ...handlers, calls, logs, galleryCalls }
 }
 
 function putRequest(body = putBody, overrides = {}) {
@@ -183,6 +215,30 @@ await check('Save SQL validates the classic config, initializes once, and return
   assert.doesNotMatch(saveSql, /\bON CONFLICT\b|\b(?:SET|,)\s*locked_at\s*=/)
 })
 
+await check('Migration 010 replaces only the save validator and bounds the closed v2 selection shape', () => {
+  const v2Sql = sourceText('supabase/migrations/010_composition_config_v2.sql')
+  const v2SaveStart = v2Sql.indexOf('CREATE OR REPLACE FUNCTION save_capture_composition')
+  const validator = v2Sql.slice(0, v2SaveStart)
+  assert.match(validator, /is_valid_photo_strip_render_config\(p_config\) IS NOT TRUE/)
+  assert.match(validator, /p_config - v_render_fields = '\{\}'::jsonb THEN\s+RETURN true/)
+  assert.match(validator, /p_config - \(v_render_fields \|\| ARRAY\['schemaVersion', 'selectedPhotos'\]\) <> '\{\}'::jsonb/)
+  assert.match(validator, /\(p_config->'schemaVersion'\) IS DISTINCT FROM '2'::jsonb/)
+  assert.match(validator, /jsonb_array_length\(v_selection\) <> 4/)
+  assert.match(validator, /item.photo - ARRAY\['moment', 'position', 'slot'\]/)
+  assert.match(validator, /NOT IN \('1'::jsonb, '2'::jsonb, '3'::jsonb, '4'::jsonb, '5'::jsonb, '6'::jsonb\)/)
+  assert.match(validator, /NOT IN \('A', 'B'\)/)
+  assert.match(validator, /NOT IN \('0'::jsonb, '1'::jsonb, '2'::jsonb, '3'::jsonb\)/)
+  assert.match(validator, /COUNT\(DISTINCT \(item.photo->'moment', item.photo->'position'\)\) = 4/)
+  assert.match(validator, /COUNT\(DISTINCT item.photo->'slot'\) = 4/)
+  assert.match(validator, /REVOKE ALL ON FUNCTION public.is_valid_capture_composition_config\(jsonb\) FROM PUBLIC, anon, authenticated/)
+  assert.doesNotMatch(v2Sql, /\b(?:GRANT|CREATE POLICY|ALTER TABLE)\b|\bstorage\./)
+  const start = saveSql.indexOf('  IF public.is_valid_photo_strip_render_config')
+  const end = saveSql.indexOf('  IF COALESCE(v_composition.revision, 0) != p_expected_revision')
+  assert.equal(v2Sql.slice(v2SaveStart).trim(), (saveSql.slice(0, start) +
+    `  IF public.is_valid_capture_composition_config(p_config) IS NOT TRUE THEN\n    RAISE EXCEPTION 'invalid_render_config';\n  END IF;\n\n` +
+    saveSql.slice(end)).trim())
+})
+
 await check('Composition settings accept the classic presets and enforce the exact JSON shape', () => {
   const isConfig = composition.isCaptureCompositionConfig
   for (const [field, presets] of [
@@ -213,6 +269,23 @@ await check('Composition settings accept the classic presets and enforce the exa
   assert.equal(finalization.isPhotoStripRenderConfig({ ...config, theme: 'retro' }), true)
 })
 
+await check('Version 2 requires four unique pairs and slots, and refuses extra data on each pick', () => {
+  const isConfig = composition.isCaptureCompositionConfig
+  assert.equal(isConfig(v2Config), true)
+  const invalidFirst = (fields) => [{ ...selection[0], ...fields }, ...selection.slice(1)]
+  for (const value of [null, {}, '1', selection.slice(1), [...selection, selection[0]], [null, ...selection.slice(1)],
+    Array(4), invalidFirst({ moment: 0 }), invalidFirst({ moment: 7 }), invalidFirst({ moment: 1.5 }), invalidFirst({ moment: '6' }),
+    invalidFirst({ position: 'C' }), invalidFirst({ position: 'b' }), invalidFirst({ slot: 4 }), invalidFirst({ slot: '3' }),
+    invalidFirst({ slot: 1 }), invalidFirst({ moment: 1, position: 'B' }),
+    invalidFirst({ attemptId: sessionId }), invalidFirst({ sessionId }), invalidFirst({ participantId: sessionId }),
+    invalidFirst({ url: 'https://example.invalid/photo' }), invalidFirst({ storagePath: 'private/path.jpg' }),
+    [{ moment: 6, position: 'B' }, ...selection.slice(1)],
+  ]) assert.equal(isConfig({ ...v2Config, selectedPhotos: value }), false)
+  for (const version of [undefined, 1, 3, '2']) assert.equal(isConfig({ ...v2Config, schemaVersion: version }), false)
+  assert.equal(isConfig({ ...config, selectedPhotos: selection }), false)
+  assert.equal(isConfig({ ...v2Config, frameId: 'pink' }), false)
+})
+
 await check('GET reads the current opaque session and returns revision zero without creating a row', async () => {
   const route = routes()
   const data = await expectResponse(await route.GET(new Request(endpoint), context), 200)
@@ -231,10 +304,11 @@ await check('Both verbs deny missing, malformed, or foreign capability; only the
     assert.deepEqual(route.calls, [])
   }
   const foreign = 'B'.repeat(43)
-  const route = routes({ cookie: foreign, result: rpcError('room_access_denied') })
+  const route = routes({ cookie: foreign, result: rpcError('room_access_denied'), authorized: false })
   await expectResponse(await route.GET(new Request(`${endpoint}?sessionId=${otherSessionId}`), context), 401, 'room_access_denied')
   await expectResponse(await route.PUT(putRequest(), context), 401, 'room_access_denied')
-  assert.equal(route.calls.length, 2)
+  assert.equal(route.calls.length, 1)
+  assert.deepEqual(structuredClone(route.galleryCalls), [{ code, token: foreign }])
   for (const call of route.calls) assert.equal(call.args.p_capability_hash, capabilities.hashCapability(foreign))
   assert.equal(JSON.stringify(route.calls).includes(foreign), false)
 })
@@ -271,36 +345,59 @@ await check('PUT enforces origin, JSON, and a 16 KiB byte limit before calling S
 
 await check('PUT rejects extra authority fields, missing fields, invalid presets, and out-of-range revisions', async () => {
   const route = routes()
-  for (const field of ['roomId', 'participantId', 'capability', 'capabilityHash', 'revision', 'lockedAt', 'expiresAt', 'updatedAt']) {
+  for (const field of ['sessionId', 'roomId', 'participantId', 'capability', 'capabilityHash', 'revision', 'lockedAt', 'expiresAt', 'updatedAt', 'storagePath', 'photoUrl']) {
     await expectResponse(await route.PUT(putRequest({ ...putBody, [field]: 'unexpected' }), context), 400, 'invalid_request')
   }
   for (const expectedRevision of [undefined, null, -1, 0.5, '1', 2_147_483_648]) {
     await expectResponse(await route.PUT(putRequest({ ...putBody, expectedRevision }), context), 400, 'invalid_request')
   }
-  await expectResponse(await route.PUT(putRequest({ ...putBody, sessionId: undefined }), context), 400, 'invalid_request')
-  for (const invalidConfig of [undefined, null, { ...config, layout: 'composed' }]) {
+  const queryRequest = new Request(`${endpoint}?sessionId=${otherSessionId}`, {
+    method: 'PUT', headers: { Origin: origin, 'Content-Type': 'application/json' }, body: JSON.stringify(putBody),
+  })
+  await expectResponse(await route.PUT(queryRequest, context), 400, 'invalid_request')
+  for (const invalidConfig of [undefined, null, config, { ...v2Config, layout: 'composed' }]) {
     await expectResponse(await route.PUT(putRequest({ ...putBody, config: invalidConfig }), context), 400, 'invalid_render_config')
   }
   assert.deepEqual(route.calls, [])
+  assert.deepEqual(route.galleryCalls, [])
 })
 
-await check('PUT sends one save RPC with the expected revision and a server-set current-session assertion', async () => {
+await check('PUT resolves picks from the authorized snapshot and sends one revision-checked save RPC', async () => {
   for (const expectedRevision of [0, 1]) {
     const token = expectedRevision === 0 ? capability : 'C'.repeat(43)
     const revision = expectedRevision + 1
-    const route = routes({ cookie: token, result: rows(rpcRow({ revision, config, room_id: 'private', session_id: 'private' })) })
-    const request = putRequest({ ...putBody, sessionId: sessionId.toUpperCase(), expectedRevision }, { 'X-Capture-Session-ID': otherSessionId })
+    const route = routes({ cookie: token, result: rows(rpcRow({ revision, config: v2Config, room_id: 'private', session_id: 'private' })) })
+    const request = putRequest({ ...putBody, expectedRevision }, { 'X-Capture-Session-ID': otherSessionId })
     const data = await expectResponse(await route.PUT(request, context), 200)
-    assert.deepEqual(data, { status: 'ready', sessionId, revision, config, lockedAt: null, expiresAt })
+    assert.deepEqual(data, { status: 'ready', sessionId, revision, config: v2Config, lockedAt: null, expiresAt })
+    assert.deepEqual(structuredClone(route.galleryCalls), [{ code, token }, { roomCode: code, capability: token, access: { expiresAt, roomState: 'active' } }])
     assert.deepEqual(route.calls, [{ name: 'save_capture_composition', args: {
-      p_room_code: code, p_capability_hash: capabilities.hashCapability(token), p_config: config, p_expected_revision: expectedRevision,
+      p_room_code: code, p_capability_hash: capabilities.hashCapability(token), p_config: v2Config, p_expected_revision: expectedRevision,
     }, headers: { 'x-capture-session-id': sessionId } }])
   }
 })
 
+await check('PUT will not save a pick missing from the current gallery, or save without an available snapshot', async () => {
+  const missing = routes({ galleryResult: { ...snapshot, gallery: { ...snapshot.gallery, photos: snapshot.gallery.photos.slice(0, -1) } } })
+  await expectResponse(await missing.PUT(putRequest(), context), 400, 'invalid_render_config')
+  assert.deepEqual(missing.calls, [])
+  for (const [status, code, failureCode] of [
+    [401, 'room_access_denied', 'room_access_denied'], [409, 'gallery_integrity_error', 'composition_not_ready'],
+    [503, 'gallery_load_failed', 'composition_unavailable'],
+  ]) {
+    const route = routes({ galleryError: new gallery.CaptureGalleryRequestError('Private fixture details', status, code) })
+    const failure = await expectResponse(await route.PUT(putRequest(), context), status, failureCode)
+    assert.doesNotMatch(failure.error, /Private fixture details/)
+    assert.deepEqual(route.calls, [])
+  }
+  const incomplete = routes({ galleryResult: { status: 'not_ready', sessionId } })
+  await expectResponse(await incomplete.PUT(putRequest(), context), 409, 'composition_not_ready')
+  assert.deepEqual(incomplete.calls, [])
+})
+
 await check('Stale initialization and edits return the current revision and config without a retry', async () => {
   for (const [expectedRevision, revision] of [[0, 1], [1, 2], [2, 0]]) {
-    const currentConfig = revision ? { ...config, caption: 'Saved by the other tab' } : null
+    const currentConfig = revision ? { ...(revision === 1 ? config : v2Config), caption: 'Saved by the other tab' } : null
     const route = routes({ result: rows(rpcRow({ status: 'revision_conflict', revision, config: currentConfig })) })
     const data = await expectResponse(await route.PUT(putRequest({ ...putBody, expectedRevision }), context), 409, 'revision_conflict')
     assert.deepEqual({ revision: data.revision, config: data.config }, { revision, config: currentConfig })

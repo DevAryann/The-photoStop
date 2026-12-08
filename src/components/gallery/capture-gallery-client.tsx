@@ -1,9 +1,11 @@
 'use client'
 
-import { Fragment, useCallback, useRef } from 'react'
+import Link from 'next/link'
+import { Fragment, useCallback, useEffect, useRef } from 'react'
 import { useCaptureGallery } from '@/hooks/use-capture-gallery'
 import { useCaptureGalleryPreviews } from '@/hooks/use-capture-gallery-previews'
 import { galleryPhotoKey, type CaptureGalleryFailure, type CaptureGalleryResponse, type GalleryPhotoRef } from '@/lib/capture-gallery'
+import { PickStep } from '@/components/wizard/steps/pick-step'
 import { CaptureGallery, CaptureGalleryLoading, CaptureGalleryShell, CaptureGalleryState } from './capture-gallery'
 import { CompositionDraft } from './composition-draft'
 
@@ -12,6 +14,7 @@ interface CaptureGalleryClientProps {
   code: string
   initialResult: CaptureGalleryResponse | null
   initialFailure?: CaptureGalleryFailure | null
+  step?: 'pick' | 'gallery' | 'default'
 }
 
 export function CaptureGalleryClient(props: CaptureGalleryClientProps) {
@@ -23,7 +26,7 @@ export function CaptureGalleryClient(props: CaptureGalleryClientProps) {
   return <CaptureGallerySession key={`${props.code}:${identity}`} {...props} />
 }
 
-function CaptureGallerySession({ code, initialResult, initialFailure = null }: CaptureGalleryClientProps) {
+function CaptureGallerySession({ code, initialResult, initialFailure = null, step }: CaptureGalleryClientProps) {
   const state = useCaptureGallery(code, initialResult, initialFailure)
   const previews = useCaptureGalleryPreviews(code, state.gallery, state.getServerNow, state.loseAccess, state.retry)
   const { setVisible } = previews
@@ -49,8 +52,30 @@ function CaptureGallerySession({ code, initialResult, initialFailure = null }: C
     setViewVisible('strip', refs, visible)
   }, [setViewVisible])
 
+  const ready = state.gallery !== null
+  useEffect(() => {
+    if (step !== 'default' || !ready) return
+    // The existing completed-room link has no step. Keep its authorized snapshot on handoff.
+    const url = new URL(window.location.href)
+    url.searchParams.set('step', 'pick')
+    window.history.replaceState(null, '', url)
+  }, [ready, step])
+
+  if (state.gallery && (step === 'default' || step === 'pick')) {
+    return <PickStep
+      key={state.gallery.sessionId} roomCode={code} gallery={state.gallery} nowMs={state.nowMs}
+      getServerNow={state.getServerNow} onAccessLost={state.loseAccess}
+      entries={previews.entries} onPhotosVisible={setGalleryVisible} onStripVisible={setStripVisible}
+      onRetryPhoto={previews.retryPhoto} onImageFailed={previews.imageFailed}
+      galleryError={state.error} isRefreshing={state.isRefreshing} onRetryGallery={state.retry}
+    />
+  }
+
   return <CaptureGalleryShell code={code}>
     {state.gallery ? <Fragment key={state.gallery.sessionId}>
+      <Link href={`/room/${encodeURIComponent(code)}/gallery?step=pick`} prefetch={false} className="booth-button mt-4">
+        Pick your 4
+      </Link>
       <CaptureGallery
         gallery={state.gallery} nowMs={state.nowMs} entries={previews.entries}
         error={state.error} isRefreshing={state.isRefreshing} onRetry={() => void state.retry()}
