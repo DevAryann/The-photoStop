@@ -8,7 +8,8 @@ export const dynamic = 'force-dynamic'
 
 export async function generateMetadata({ searchParams }: PageProps<'/room/[code]/gallery'>): Promise<Metadata> {
   const { step } = await searchParams
-  return { title: `${step === 'gallery' ? 'Our six moments' : 'Pick your 4'} · Photobooth`, robots: { index: false, follow: false }, referrer: 'no-referrer' }
+  const title = step === 'style' ? 'Pick a filter' : step === 'gallery' ? 'Our six moments' : 'Pick your 4'
+  return { title: `${title} · Photobooth`, robots: { index: false, follow: false }, referrer: 'no-referrer' }
 }
 
 /** The capability guard and completed source resolver are shared with the API. */
@@ -26,6 +27,6 @@ export default async function GalleryPage({ params, searchParams }: PageProps<'/
   }
   return <CaptureGalleryClient
     code={code} initialResult={initialResult} initialFailure={initialFailure}
-    step={step === 'gallery' || step === 'pick' ? step : 'default'}
+    step={step === 'gallery' || step === 'pick' || step === 'style' ? step : 'default'}
   />
 }

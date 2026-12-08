@@ -1,14 +1,10 @@
 import { CAPTURE_COMPOSITION_SLOT_COUNT, findCaptureCompositionPhoto, type CaptureCompositionSetup, type SelectedPhoto } from '@/lib/capture-composition'
 import type { CaptureGallerySnapshot } from '@/lib/capture-gallery'
-import { FINALIZED_BACKGROUND_COLORS, type PhotoFilter, type PhotoStripStyle } from '@/lib/photo-strip-finalization'
+import { PHOTO_FILTER_CSS } from '@/lib/photo-filters'
+import { FINALIZED_BACKGROUND_COLORS, type PhotoStripStyle } from '@/lib/photo-strip-finalization'
 import { ROOM_FRAME_COLORS } from '@/lib/room-setup'
 
-export const STRIP_PREVIEW_FILTERS: Record<PhotoFilter, string> = {
-  original: 'none',
-  vintage: 'sepia(35%) saturate(85%) contrast(92%) brightness(106%)',
-  grayscale: 'grayscale(100%)',
-  warm: 'sepia(18%) saturate(118%) hue-rotate(-8deg) brightness(103%)',
-}
+export const STRIP_PREVIEW_FILTERS = PHOTO_FILTER_CSS
 
 export const STRIP_PREVIEW_STYLES = {
   plain: { gap: 6, inset: 8, footer: 0, border: 0, photoBorder: 0 },

@@ -1,3 +1,7 @@
+import { PHOTO_FILTERS, type PhotoFilter } from '@/lib/photo-filters'
+
+export type { PhotoFilter } from '@/lib/photo-filters'
+
 export const FINALIZED_BACKGROUND_COLORS = [
   '#ffffff',
   '#000000',
@@ -7,18 +11,12 @@ export const FINALIZED_BACKGROUND_COLORS = [
 ] as const
 
 export const FINALIZED_STRIP_STYLES = ['plain', 'polaroid', 'retro'] as const
-export const FINALIZED_PHOTO_FILTERS = [
-  'original',
-  'vintage',
-  'grayscale',
-  'warm',
-] as const
+export const FINALIZED_PHOTO_FILTERS = Object.keys(PHOTO_FILTERS) as readonly PhotoFilter[]
 export const FINALIZED_STICKER_EMOJIS = ['❤️', '⭐', '✨', '🌸', '😊'] as const
 
 export const MAX_FINALIZED_STICKERS = 8
 export const FINALIZED_CAPTION_MAX_LENGTH = 80
 
-export type PhotoFilter = (typeof FINALIZED_PHOTO_FILTERS)[number]
 export type PhotoStripStyle = (typeof FINALIZED_STRIP_STYLES)[number]
 
 export interface PhotoStripSticker {

@@ -424,7 +424,9 @@ await check('Authorization rechecks expiry after participant lookup (application
     const validation = loadSource('src/lib/room-validation.ts', { globals: { Date: LookupDate }, mocks: {
       '@/lib/supabase/admin': { createAdminClient: () => db }, '@/lib/capability': capabilities, '@/lib/room-code': codes,
       '@/lib/room-presence': loadSource('src/lib/room-presence.ts'),
-      '@/lib/photo-strip-finalization': loadSource('src/lib/photo-strip-finalization.ts'),
+      '@/lib/photo-strip-finalization': loadSource('src/lib/photo-strip-finalization.ts', { mocks: {
+        '@/lib/photo-filters': loadSource('src/lib/photo-filters.ts'),
+      } }),
       '@/lib/room-request-security': { logRoomDiagnostic: () => assert.fail('Expected bounded expiry denial without provider diagnostics') },
     } })
     const access = await validation.authorizeRoomCapability('MOON-47', hostCapability)

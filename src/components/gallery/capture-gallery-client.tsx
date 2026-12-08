@@ -6,6 +6,7 @@ import { useCaptureGallery } from '@/hooks/use-capture-gallery'
 import { useCaptureGalleryPreviews } from '@/hooks/use-capture-gallery-previews'
 import { galleryPhotoKey, type CaptureGalleryFailure, type CaptureGalleryResponse, type GalleryPhotoRef } from '@/lib/capture-gallery'
 import { PickStep } from '@/components/wizard/steps/pick-step'
+import { StyleStep } from '@/components/wizard/steps/style-step'
 import { CaptureGallery, CaptureGalleryLoading, CaptureGalleryShell, CaptureGalleryState } from './capture-gallery'
 import { CompositionDraft } from './composition-draft'
 
@@ -14,7 +15,7 @@ interface CaptureGalleryClientProps {
   code: string
   initialResult: CaptureGalleryResponse | null
   initialFailure?: CaptureGalleryFailure | null
-  step?: 'pick' | 'gallery' | 'default'
+  step?: 'pick' | 'style' | 'gallery' | 'default'
 }
 
 export function CaptureGalleryClient(props: CaptureGalleryClientProps) {
@@ -61,12 +62,15 @@ function CaptureGallerySession({ code, initialResult, initialFailure = null, ste
     window.history.replaceState(null, '', url)
   }, [ready, step])
 
-  if (state.gallery && (step === 'default' || step === 'pick')) {
+  const { gallery } = state
+  if (gallery && (step === 'default' || step === 'pick' || step === 'style')) {
+    const stepProps = {
+      roomCode: code, gallery, nowMs: state.nowMs, getServerNow: state.getServerNow, onAccessLost: state.loseAccess,
+      entries: previews.entries, onStripVisible: setStripVisible, onRetryPhoto: previews.retryPhoto, onImageFailed: previews.imageFailed,
+    }
+    if (step === 'style') return <StyleStep key={gallery.sessionId} {...stepProps} onSampleVisible={setGalleryVisible} />
     return <PickStep
-      key={state.gallery.sessionId} roomCode={code} gallery={state.gallery} nowMs={state.nowMs}
-      getServerNow={state.getServerNow} onAccessLost={state.loseAccess}
-      entries={previews.entries} onPhotosVisible={setGalleryVisible} onStripVisible={setStripVisible}
-      onRetryPhoto={previews.retryPhoto} onImageFailed={previews.imageFailed}
+      key={gallery.sessionId} {...stepProps} onPhotosVisible={setGalleryVisible}
       galleryError={state.error} isRefreshing={state.isRefreshing} onRetryGallery={state.retry}
     />
   }

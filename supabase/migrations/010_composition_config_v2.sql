@@ -25,7 +25,7 @@ BEGIN
       OR jsonb_typeof(p_config->'sizeId') IS DISTINCT FROM 'string'
       OR (p_config->>'sizeId') NOT IN ('4cut', 'polaroid', '2x2', '2cut')
       OR jsonb_typeof(p_config->'frameId') IS DISTINCT FROM 'string'
-      OR (p_config->>'backgroundColor') IS DISTINCT FROM CASE p_config->>'frameId'
+      OR (p_config->>'backgroundColor') IS DISTINCT FROM (CASE p_config->>'frameId'
         WHEN 'black' THEN '#17171c'
         WHEN 'white' THEN '#ffffff'
         WHEN 'cream' THEN '#f2e3c6'
@@ -33,7 +33,7 @@ BEGIN
         WHEN 'blue' THEN '#9cc4f5'
         WHEN 'mint' THEN '#a9e2c8'
         WHEN 'slate' THEN '#6b7280'
-      END
+      END)
       OR jsonb_typeof(v_selection) IS DISTINCT FROM 'array'
     THEN
       RETURN false;
@@ -45,12 +45,21 @@ BEGIN
     RETURN false;
   END IF;
 
+  IF jsonb_typeof(p_config->'photoFilter') IS DISTINCT FROM 'string'
+    OR (p_config->>'photoFilter') NOT IN (
+      'original', 'mono', 'retro', 'film', 'cool', 'peach', 'automat', 'tower', 'vintage', 'grayscale', 'warm'
+    )
+  THEN
+    RETURN false;
+  END IF;
+
+  -- The filter is checked above. Reuse the classic validator for the other fields.
+  v_render_config := jsonb_set(v_render_config, '{photoFilter}', '"original"'::jsonb);
   IF public.is_valid_photo_strip_render_config(v_render_config) IS NOT TRUE THEN
     RETURN false;
   END IF;
 
   IF jsonb_typeof(p_config->'stripStyle') IS DISTINCT FROM 'string'
-    OR jsonb_typeof(p_config->'photoFilter') IS DISTINCT FROM 'string'
     OR EXISTS (
       SELECT 1 FROM jsonb_array_elements(p_config->'stickers') AS item(sticker)
       WHERE item.sticker - ARRAY['id', 'emoji', 'slot'] <> '{}'::jsonb

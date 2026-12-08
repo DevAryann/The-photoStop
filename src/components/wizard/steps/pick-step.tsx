@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState, type KeyboardEvent } from 'react'
+import { useRouter } from 'next/navigation'
+import { useEffect, useRef, useState, useTransition, type KeyboardEvent } from 'react'
 import { CompositionStripPreview } from '@/components/gallery/composition-strip-preview'
 import { useCaptureComposition } from '@/hooks/use-capture-composition'
 import { CAPTURE_COMPOSITION_SLOT_COUNT, type SelectedPhoto } from '@/lib/capture-composition'
@@ -52,7 +53,12 @@ export function PickStep({
   const { config, status } = draft
   const previewConfig = config && { ...config, ...resolveCaptureCompositionSetup(config, roomCode) }
   const selectedPhotos = config?.selectedPhotos ?? []
-  const canSave = draft.canSave && selectedPhotos.length === SLOT_COUNT
+  const router = useRouter()
+  const [isContinuing, startContinuing] = useTransition()
+  const hasFourPicks = selectedPhotos.length === SLOT_COUNT
+  const canSave = draft.canSave && hasFourPicks
+  const canContinue = draft.saved && hasFourPicks
+  const canEdit = draft.canEdit && !isContinuing
   const gridRef = useRef<HTMLUListElement>(null)
   const feedbackRef = useRef<HTMLDivElement>(null)
   const [announcement, setAnnouncement] = useState<{ text: string; swapped?: boolean } | null>(null)
@@ -101,7 +107,7 @@ export function PickStep({
   }, [onPhotosVisible, photos])
 
   function togglePhoto(photo: CaptureGalleryPhoto, selection: SelectedPhoto | undefined) {
-    if (!draft.canEdit) return
+    if (!canEdit) return
     if (selection) {
       const remaining = selectedPhotos.filter((item) => item.slot !== selection.slot).map((item) =>
         item.slot > selection.slot ? { ...item, slot: item.slot - 1 } : item)
@@ -122,7 +128,7 @@ export function PickStep({
 
   function movePhoto(selection: SelectedPhoto, offset: number, label: string) {
     const target = selection.slot + offset
-    if (!draft.canEdit || target < 0 || target >= selectedPhotos.length) return
+    if (!canEdit || target < 0 || target >= selectedPhotos.length) return
     draft.edit('selectedPhotos', selectedPhotos.map((item) => {
       if (item.slot === selection.slot) return { ...item, slot: target }
       if (item.slot === target) return { ...item, slot: selection.slot }
@@ -156,7 +162,10 @@ export function PickStep({
       </div>}
       <form className={styles.form} onSubmit={(event) => {
         event.preventDefault()
-        if (canSave) {
+        if (isContinuing) return
+        if (canContinue) {
+          startContinuing(() => router.push(`/room/${encodeURIComponent(roomCode)}/gallery?step=style`))
+        } else if (canSave) {
           feedbackRef.current?.focus({ preventScroll: true })
           void draft.save()
         }
@@ -192,7 +201,7 @@ export function PickStep({
                 <button
                   type="button" data-pick-photo className={`${styles.tile} booth-focus`}
                   aria-label={label} aria-pressed={Boolean(selection)} aria-describedby={selection ? `${key}-slot` : undefined}
-                  disabled={!draft.canEdit} onClick={() => togglePhoto(photo, selection)}
+                  disabled={!canEdit} onClick={() => togglePhoto(photo, selection)}
                 >
                   <span className={styles.thumbnail}>
                     {url ? (
@@ -219,7 +228,7 @@ export function PickStep({
                     const action = offset === -1 ? 'Move up' : 'Move down'
                     const atEdge = offset === -1 ? selection.slot === 0 : selection.slot === selectedPhotos.length - 1
                     return <button type="button" className={`${styles.moveButton} booth-focus`} key={offset}
-                      aria-label={`${action}: ${label}`} title={action} aria-disabled={atEdge} disabled={!draft.canEdit}
+                       aria-label={`${action}: ${label}`} title={action} aria-disabled={atEdge} disabled={!canEdit}
                       onClick={() => movePhoto(selection, offset, label)}>
                       <svg width="16" height="16" viewBox="0 0 20 20" fill="none" aria-hidden="true">
                         <path d={offset === -1 ? 'M10 15V5m-4 4 4-4 4 4' : 'M10 5v10m-4-4 4 4 4-4'} stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" />
@@ -247,7 +256,9 @@ export function PickStep({
               void draft.retryLoad?.()
             }}>Retry draft</button>}
           </div>
-          <button className="booth-button w-full" type="submit" disabled={!canSave}>Save selection</button>
+          <button className="booth-button w-full" type="submit" disabled={isContinuing || !(canSave || canContinue)}>
+            {isContinuing ? 'Opening filters…' : canContinue ? 'Continue to filters' : 'Save selection'}
+          </button>
         </div>
       </form>
       <div className={announcement?.swapped ? styles.toast : 'sr-only'} role="status" aria-atomic="true">{announcement?.text}</div>

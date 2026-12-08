@@ -1,5 +1,6 @@
 import { useId, useRef } from 'react'
 import { useCaptureComposition } from '@/hooks/use-capture-composition'
+import { PHOTO_FILTERS } from '@/lib/photo-filters'
 import {
   FINALIZED_BACKGROUND_COLORS,
   FINALIZED_CAPTION_MAX_LENGTH,
@@ -15,7 +16,6 @@ const BACKGROUND_LABELS: Record<(typeof FINALIZED_BACKGROUND_COLORS)[number], st
   '#ffffff': 'White', '#000000': 'Black', '#faf8f3': 'Cream', '#d4f1f0': 'Mint', '#fde8e8': 'Rose',
 }
 const STRIP_LABELS: Record<PhotoStripStyle, string> = { plain: 'Clean', polaroid: 'Polaroid', retro: 'Retro' }
-const FILTER_LABELS: Record<PhotoFilter, string> = { original: 'Original', vintage: 'Vintage', grayscale: 'Grayscale', warm: 'Warm' }
 
 const DRAFT_NOTICES: Partial<Record<ReturnType<typeof useCaptureComposition>['status'], string>> = {
   conflict: 'The shared draft changed. Your changes weren’t saved. Loading the latest draft will replace your edits.',
@@ -73,7 +73,7 @@ export function CompositionDraft(props: CompositionDraftProps) {
           <label className={styles.field}>
             Photo filter
             <select value={config.photoFilter} aria-describedby={settingsErrorId} onChange={(event) => draft.edit('photoFilter', event.target.value as PhotoFilter)}>
-              {FINALIZED_PHOTO_FILTERS.map((filter) => <option key={filter} value={filter}>{FILTER_LABELS[filter]}</option>)}
+              {FINALIZED_PHOTO_FILTERS.map((filter) => <option key={filter} value={filter}>{PHOTO_FILTERS[filter].label}</option>)}
             </select>
           </label>
         </div>

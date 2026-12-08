@@ -39,7 +39,9 @@ const codes = loadSource('src/lib/room-code.ts')
 const signaling = loadSource('src/lib/webrtc-signaling.ts')
 const capture = loadSource('src/lib/capture-session.ts')
 const shared = loadSource('src/lib/shared-photos.ts')
-const finalization = loadSource('src/lib/photo-strip-finalization.ts')
+const finalization = loadSource('src/lib/photo-strip-finalization.ts', { mocks: {
+  '@/lib/photo-filters': loadSource('src/lib/photo-filters.ts'),
+} })
 const jpeg = loadSource('src/lib/jpeg.ts')
 const gallery = loadSource('src/lib/capture-gallery.ts', { mocks: {
   '@/lib/capture-session': capture, '@/lib/shared-photos': shared, '@/lib/webrtc-signaling': signaling,

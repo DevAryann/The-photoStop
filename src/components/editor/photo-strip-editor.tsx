@@ -7,6 +7,7 @@ import {
   type PhotoFilter,
   type PhotoStripSticker,
 } from '@/context/photo-strip-context'
+import { LEGACY_PHOTO_FILTER_IDS, PHOTO_FILTER_CSS, PHOTO_FILTERS } from '@/lib/photo-filters'
 import { useEffect, useMemo, useRef, useState } from 'react'
 
 /**
@@ -41,11 +42,6 @@ interface StripStyleOption {
   description: string
 }
 
-interface FilterOption {
-  label: string
-  value: PhotoFilter
-}
-
 const BACKGROUND_OPTIONS: BackgroundOption[] = [
   { label: 'White', value: 'white', hex: '#ffffff' },
   { label: 'Black', value: 'black', hex: '#000000' },
@@ -71,21 +67,6 @@ const STRIP_STYLES: StripStyleOption[] = [
     description: 'Colored borders, film strip style',
   },
 ]
-
-const FILTER_OPTIONS: FilterOption[] = [
-  { label: 'Original', value: 'original' },
-  { label: 'Vintage', value: 'vintage' },
-  { label: 'Grayscale', value: 'grayscale' },
-  { label: 'Warm', value: 'warm' },
-]
-
-// Reused by the DOM preview and Canvas renderer so every output gets the same grade.
-const PHOTO_FILTER_CSS: Record<PhotoFilter, string> = {
-  original: 'none',
-  vintage: 'sepia(35%) saturate(85%) contrast(92%) brightness(106%)',
-  grayscale: 'grayscale(100%)',
-  warm: 'sepia(18%) saturate(118%) hue-rotate(-8deg) brightness(103%)',
-}
 
 const STICKER_OPTIONS = [
   { label: 'Heart', emoji: '❤️' },
@@ -659,13 +640,13 @@ export function PhotoStripEditor({
           Filter
         </legend>
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-          {FILTER_OPTIONS.map((option) => {
-            const isActive = photoFilter === option.value
+          {LEGACY_PHOTO_FILTER_IDS.map((filter) => {
+            const isActive = photoFilter === filter
             return (
               <button
-                key={option.value}
+                key={filter}
                 type="button"
-                onClick={() => setPhotoFilter(option.value)}
+                onClick={() => setPhotoFilter(filter)}
                 aria-pressed={isActive}
                 className={`min-h-11 p-2 rounded-lg border-2 transition-colors flex flex-col gap-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--primary)] ${
                   isActive
@@ -678,11 +659,11 @@ export function PhotoStripEditor({
                     src={photos[0].objectUrl}
                     alt=""
                     className="w-full h-full object-cover"
-                    style={{ filter: PHOTO_FILTER_CSS[option.value] }}
+                    style={{ filter: PHOTO_FILTER_CSS[filter] }}
                   />
                 </span>
                 <span className="flex items-center justify-between gap-2 px-1">
-                  <span className="text-xs font-medium">{option.label}</span>
+                  <span className="text-xs font-medium">{PHOTO_FILTERS[filter].label}</span>
                   {isActive && (
                     <span className="text-[10px] text-[var(--primary)]" aria-hidden="true">
                       Selected

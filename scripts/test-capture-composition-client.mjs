@@ -29,7 +29,8 @@ function compileSource(path) {
   }
 }
 
-const finalization = compileSource('src/lib/photo-strip-finalization.ts')()
+const photoFilters = compileSource('src/lib/photo-filters.ts')()
+const finalization = compileSource('src/lib/photo-strip-finalization.ts')({ '@/lib/photo-filters': photoFilters })
 const loadRoomSetup = compileSource('src/lib/room-setup.ts')
 const roomSetup = loadRoomSetup()
 const composition = compileSource('src/lib/capture-composition.ts')({
@@ -380,6 +381,47 @@ await check('Two clients with different setup share the saved picks, booth, size
   assert.equal(partnerStorageReads, storageReadsBeforeLatest)
 })
 
+await check('Filter-only saves preserve the four choices and the losing participant can load the winner', async () => {
+  for (const photoFilter of photoFilters.LEGACY_PHOTO_FILTER_IDS) {
+    const config = { ...v2Config, photoFilter }
+    const legacy = parse(200, saved(4, config))
+    const draft = helpers.createCaptureCompositionDraft(legacy.draft)
+    assert.equal(draft.config.photoFilter, photoFilter)
+    assert.equal(helpers.buildCaptureCompositionBody(sessionId, draft).config.photoFilter, photoFilter)
+  }
+
+  let record = saved(4, { ...v2Config, photoFilter: 'warm' })
+  const server = ({ method, body }) => {
+    if (method === 'GET') return Response.json(record)
+    if (body.expectedRevision !== record.revision) {
+      return failure(409, 'revision_conflict', { revision: record.revision, config: record.config })
+    }
+    record = saved(record.revision + 1, body.config)
+    return Response.json(record)
+  }
+  const a = mountDraft(server)
+  const b = mountDraft(server)
+  const [first, second] = await Promise.all([a.load(), b.load()])
+  assert.equal(first.config.photoFilter, 'warm')
+  assert.equal(first.canSave, false)
+  first.edit('photoFilter', 'tower')
+  second.edit('photoFilter', 'peach')
+  await a.render().save()
+  await b.render().save()
+  const winningConfig = { ...v2Config, photoFilter: 'tower' }
+  assert.deepEqual(a.calls[1].body, { expectedRevision: 4, config: winningConfig })
+  assert.equal(a.render().saved, true)
+  const conflict = b.render()
+  assert.equal(conflict.status, 'conflict')
+  assert.equal(conflict.config.photoFilter, 'peach')
+  assert.equal(conflict.canSave, false)
+  conflict.loadLatest()
+  assert.equal(b.render().config.photoFilter, 'tower')
+  assert.equal(b.render().canSave, false)
+  assert.equal(b.calls.length, 2)
+  assert.equal((await mountDraft(server).load()).config.photoFilter, 'tower')
+})
+
 await check('Lost connections and 503s retain unsaved edits and repeat the same expected revision only on retry', async () => {
   let attempts = 0
   const client = mountDraft(({ method, body }) => {
@@ -522,7 +564,7 @@ await check('Static markup labels the editors, announces conflicts, and links re
     const { CompositionDraft } = loadPanel({
       react: { useId, useRef }, 'react/jsx-runtime': jsxRuntime,
       '@/hooks/use-capture-composition': { useCaptureComposition: () => ({ config: defaults, ...state }) },
-      '@/lib/photo-strip-finalization': finalization, './composition-draft.module.css': {},
+      '@/lib/photo-strip-finalization': finalization, '@/lib/photo-filters': photoFilters, './composition-draft.module.css': {},
       './composition-strip-preview': { CompositionStripPreview: () => null },
     })
     return renderToStaticMarkup(createElement(CompositionDraft, { roomState: 'active' }))
@@ -534,13 +576,15 @@ await check('Static markup labels the editors, announces conflicts, and links re
   assert.match(conflict, /<button type="submit" disabled="">Save<\/button>/)
   const invalid = panel({ status: 'invalid_render_config', canEdit: true, canSave: true })
   for (const label of ['Background color', 'Strip style', 'Photo filter', 'Caption']) assert.ok(invalid.includes(label))
+  assert.match(invalid, /<option value="tower">Tower Glow<\/option>/)
+  assert.match(invalid, /<option value="warm">Warm<\/option>/)
   const id = invalid.match(/id="([^"]+-settings-error)" role="alert"/)?.[1]
   assert.ok(id)
   assert.equal([...invalid.matchAll(/aria-describedby="([^"]+)"/g)].filter((match) => match[1].split(' ').includes(id)).length, 4)
   assert.match(invalid, /maxLength="80"/i)
 })
 
-await check('Only a ready gallery mounts the panel; its session and server clock come from the snapshot', () => {
+await check('Only a ready gallery mounts Pick, Style or the panel with the snapshot and server clock', () => {
   const nowMs = deadline - 60_000
   const getServerNow = () => nowMs
   const loseAccess = () => {}
@@ -548,6 +592,7 @@ await check('Only a ready gallery mounts the panel; its session and server clock
   const state = { gallery, nowMs, getServerNow, loseAccess, status: 'ready' }
   const draftProps = []
   const pickProps = []
+  const styleProps = []
   const { CaptureGalleryClient } = loadGalleryClient({
     react: { Fragment, useCallback, useRef, useEffect() {} }, 'react/jsx-runtime': jsxRuntime,
     'next/link': () => null,
@@ -559,6 +604,7 @@ await check('Only a ready gallery mounts the panel; its session and server clock
     },
     './composition-draft': { CompositionDraft: (props) => { draftProps.push(props); return null } },
     '@/components/wizard/steps/pick-step': { PickStep: (props) => { pickProps.push(props); return null } },
+    '@/components/wizard/steps/style-step': { StyleStep: (props) => { styleProps.push(props); return null } },
   })
   const render = (step) => renderToStaticMarkup(createElement(CaptureGalleryClient, { code: roomCode, step, initialResult: { status: 'ready', gallery } }))
   render('gallery')
@@ -569,8 +615,10 @@ await check('Only a ready gallery mounts the panel; its session and server clock
   assert.equal(draftProps[0].getServerNow, getServerNow)
   assert.equal(draftProps[0].onAccessLost, loseAccess)
   for (const step of ['default', 'pick']) render(step)
+  render('style')
   assert.equal(pickProps.length, 2)
-  for (const props of pickProps) {
+  assert.equal(styleProps.length, 1)
+  for (const props of [...pickProps, ...styleProps]) {
     assert.equal(props.gallery, gallery)
     assert.equal(props.nowMs, nowMs)
     assert.equal(props.getServerNow, getServerNow)
@@ -578,8 +626,10 @@ await check('Only a ready gallery mounts the panel; its session and server clock
   }
   Object.assign(state, { gallery: null, status: 'not_ready' })
   render('pick')
+  render('style')
   assert.equal(draftProps.length, 1)
   assert.equal(pickProps.length, 2)
+  assert.equal(styleProps.length, 1)
 })
 
 console.log(`\n${passed} capture-composition-client test groups passed. Node helpers, mocked hook requests/timers and static markup only; no Postgres or browser execution.`)

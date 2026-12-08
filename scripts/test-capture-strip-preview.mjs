@@ -36,15 +36,21 @@ const galleryLib = compile('src/lib/capture-gallery.ts')({
   '@/lib/shared-photos': compile('src/lib/shared-photos.ts')(),
   '@/lib/webrtc-signaling': signaling,
 })
-const finalization = compile('src/lib/photo-strip-finalization.ts')()
+const photoFilters = compile('src/lib/photo-filters.ts')()
+const finalization = compile('src/lib/photo-strip-finalization.ts')({ '@/lib/photo-filters': photoFilters })
 const loadRoomSetup = compile('src/lib/room-setup.ts')
 const roomSetup = loadRoomSetup()
 const composition = compile('src/lib/capture-composition.ts')({
   '@/lib/capture-session': captureSession, '@/lib/photo-strip-finalization': finalization, '@/lib/webrtc-signaling': signaling,
   '@/lib/room-setup': roomSetup,
 })
+const loadCompositionClient = compile('src/lib/capture-composition-client.ts')
+const compositionClientMocks = {
+  '@/lib/capture-composition': composition, '@/lib/photo-strip-finalization': finalization, '@/lib/room-setup': roomSetup,
+}
 const helpers = compile('src/lib/capture-strip-preview.ts')({
   '@/lib/capture-composition': composition, '@/lib/photo-strip-finalization': finalization, '@/lib/room-setup': roomSetup,
+  '@/lib/photo-filters': photoFilters,
 })
 const loadPreview = compile('src/components/gallery/composition-strip-preview.tsx')
 const previewMocks = {
@@ -107,6 +113,17 @@ function check(name, test) {
   console.log(`PASS ${name}`)
 }
 
+function findElements(tree, type, matches = () => true) {
+  const found = []
+  function visit(element) {
+    if (!react.isValidElement(element)) return
+    if (element.type === type && matches(element.props)) found.push(element.props)
+    react.Children.forEach(element.props.children, visit)
+  }
+  visit(tree)
+  return found
+}
+
 check('Four slots resolve by moment and position and follow strip order, not pick order', () => {
   assert.ok(galleryLib.isCaptureGalleryResponse({ status: 'ready', gallery }))
   const slots = helpers.getStripPreviewSlots(gallery, selection)
@@ -116,15 +133,34 @@ check('Four slots resolve by moment and position and follow strip order, not pic
   assert.deepEqual(Array.from(partial, (slot) => slot?.label ?? null), [null, null, null, 'Moment 4, you'])
 })
 
-check('All supported filters match the classic CSS values, and each frame has its preset spacing', () => {
-  const classic = source('src/components/editor/photo-strip-editor.tsx')
-  const filterMap = classic.match(/const PHOTO_FILTER_CSS[^\n]+\n([\s\S]*?)\n}/)?.[1]
-  assert.ok(filterMap)
-  assert.deepEqual(Object.keys(helpers.STRIP_PREVIEW_FILTERS), [...finalization.FINALIZED_PHOTO_FILTERS])
-  for (const filter of finalization.FINALIZED_PHOTO_FILTERS) {
-    const value = filterMap.match(new RegExp(`^\\s*${filter}: '([^']+)'`, 'm'))?.[1]
-    assert.equal(helpers.STRIP_PREVIEW_FILTERS[filter], value)
+check('The eight Style filters have the specified CSS and the classic aliases retain their values', () => {
+  const presets = {
+    original: 'none',
+    mono: 'grayscale(100%)',
+    retro: 'sepia(35%) saturate(85%) contrast(92%) brightness(106%)',
+    film: 'contrast(108%) saturate(88%) sepia(12%)',
+    cool: 'saturate(105%) hue-rotate(-8deg) brightness(102%)',
+    peach: 'sepia(18%) saturate(118%) hue-rotate(-10deg) brightness(104%)',
+    automat: 'contrast(115%) saturate(110%) brightness(96%)',
+    tower: 'sepia(10%) saturate(120%) hue-rotate(8deg) brightness(108%)',
   }
+  const expected = {
+    ...presets, vintage: presets.retro, grayscale: presets.mono,
+    warm: 'sepia(18%) saturate(118%) hue-rotate(-8deg) brightness(103%)',
+  }
+  assert.deepEqual([...photoFilters.PHOTO_FILTER_PRESET_IDS], Object.keys(presets))
+  assert.deepEqual([...photoFilters.LEGACY_PHOTO_FILTER_IDS], ['original', 'vintage', 'grayscale', 'warm'])
+  assert.deepEqual([...finalization.FINALIZED_PHOTO_FILTERS], Object.keys(expected))
+  assert.deepEqual({ ...helpers.STRIP_PREVIEW_FILTERS }, expected)
+  for (const [filter, css] of Object.entries(expected)) assert.equal(photoFilters.PHOTO_FILTERS[filter].css, css)
+  assert.equal(helpers.STRIP_PREVIEW_FILTERS, photoFilters.PHOTO_FILTER_CSS)
+  const classic = source('src/components/editor/photo-strip-editor.tsx')
+  assert.match(classic, /import \{[^}]*PHOTO_FILTER_CSS[^}]*\} from '@\/lib\/photo-filters'/)
+  assert.match(classic, /ctx\.filter = PHOTO_FILTER_CSS\[photoFilter\]/)
+  assert.match(classic, /LEGACY_PHOTO_FILTER_IDS\.map/)
+})
+
+check('Each strip style retains its preset spacing', () => {
   const { plain, polaroid, retro } = helpers.STRIP_PREVIEW_STYLES
   assert.deepEqual(Object.keys(helpers.STRIP_PREVIEW_STYLES), [...finalization.FINALIZED_STRIP_STYLES])
   assert.equal(plain.border + plain.photoBorder + plain.footer, 0)
@@ -272,6 +308,7 @@ check('Gallery and strip can share an entry; only the combined visibility change
     react, 'react/jsx-runtime': jsxRuntime, '@/lib/capture-gallery': galleryLib,
     'next/link': () => null,
     '@/components/wizard/steps/pick-step': { PickStep: () => null },
+    '@/components/wizard/steps/style-step': { StyleStep: () => null },
     '@/hooks/use-capture-gallery': { useCaptureGallery: () => ({ gallery }) },
     '@/hooks/use-capture-gallery-previews': {
       useCaptureGalleryPreviews: () => ({ entries, setVisible: (refs, visible) => calls.push({ refs: [...refs], visible }) }),
@@ -302,7 +339,7 @@ check('The editor previews current local settings through save and conflict, and
   const { CompositionDraft } = compile('src/components/gallery/composition-draft.tsx')({
     react, 'react/jsx-runtime': jsxRuntime,
     '@/hooks/use-capture-composition': { useCaptureComposition: () => draft },
-    '@/lib/photo-strip-finalization': finalization,
+    '@/lib/photo-strip-finalization': finalization, '@/lib/photo-filters': photoFilters,
     './composition-strip-preview': previewModule, './composition-draft.module.css': {},
   })
   const render = () => renderToStaticMarkup(react.createElement(CompositionDraft, {
@@ -321,10 +358,10 @@ check('The editor previews current local settings through save and conflict, and
   assert.doesNotMatch(render(), /<figure/)
 })
 
-check('Pick can toggle, reorder, and replace the oldest photo in its current slot; only four can submit', () => {
+check('Pick keeps local choices on failed saves and can only open Style with four acknowledged picks', () => {
   const draft = {
     config: { ...config, selectedPhotos: Array.from({ length: 4 }, (_, slot) => ({ moment: slot + 1, position: 'A', slot })) },
-    status: 'ready', canEdit: true, canSave: true,
+    status: 'ready', saved: false, canEdit: true, canSave: true,
     edit(field, value) { assert.equal(field, 'selectedPhotos'); draft.config = { ...draft.config, [field]: value } },
     save() { saves++ },
   }
@@ -334,13 +371,17 @@ check('Pick can toggle, reorder, and replace the oldest photo in its current slo
     storageReads++
     return JSON.stringify({ boothId: 'meme', frameId: 'cream', sizeId: '4cut' })
   } } } })
-  const client = compile('src/lib/capture-composition-client.ts')({
-    '@/lib/capture-composition': composition, '@/lib/photo-strip-finalization': finalization, '@/lib/room-setup': browserSetup,
-  })
+  const client = loadCompositionClient({ ...compositionClientMocks, '@/lib/room-setup': browserSetup })
   let saves = 0
   let announcement = null
+  let navigating = false
+  const routes = []
   const { PickStep } = compile('src/components/wizard/steps/pick-step.tsx')({
-    react: { ...react, useEffect() {}, useRef: () => ({ current: null }), useState: () => [announcement, (value) => { announcement = value }] },
+    react: {
+      useEffect() {}, useRef: () => ({ current: null }), useState: () => [announcement, (value) => { announcement = value }],
+      useTransition: () => [navigating, (action) => { navigating = true; action() }],
+    },
+    'next/navigation': { useRouter: () => ({ push: (href) => routes.push(href) }) },
     'react/jsx-runtime': jsxRuntime,
     '@/components/gallery/composition-strip-preview': previewModule,
     '@/hooks/use-capture-composition': { useCaptureComposition: () => draft },
@@ -349,17 +390,9 @@ check('Pick can toggle, reorder, and replace the oldest photo in its current slo
     '../wizard-shell': { WizardShell: ({ children }) => children }, './pick-step.module.css': {},
   })
   const view = () => PickStep({ roomCode: 'MOON-47', gallery, entries, nowMs: FIXTURE_TIME_MS })
-  function elements(type, find = () => true) {
-    const found = []
-    function visit(element) {
-      if (!react.isValidElement(element)) return
-      if (element.type === type && find(element.props)) found.push(element.props)
-      react.Children.forEach(element.props.children, visit)
-    }
-    visit(view())
-    return found
-  }
+  const elements = (type, find) => findElements(view(), type, find)
   const button = (label) => elements('button', (props) => props['aria-label'] === label)[0]
+  const cta = () => elements('button', (props) => props.type === 'submit')[0]
   const submit = () => elements('form')[0].onSubmit({ preventDefault() {} })
   assert.equal(elements('button', (props) => 'data-pick-photo' in props).length, 12)
   assert.equal(button('Moment 1, partner')['aria-pressed'], true)
@@ -370,10 +403,15 @@ check('Pick can toggle, reorder, and replace the oldest photo in its current slo
   assert.equal(announcement.text, 'Swapped moment 1')
   assert.equal(button('Moment 1, partner')['aria-pressed'], false)
   assert.equal(draft.config.selectedPhotos.find(({ moment }) => moment === 6).slot, 1)
+  assert.equal(cta().children, 'Save selection')
   submit()
+  assert.deepEqual(routes, [])
+  Object.assign(draft, { status: 'retryable' })
+  assert.equal(cta().children, 'Save selection')
+  assert.equal(draft.config.selectedPhotos.find(({ moment }) => moment === 6).slot, 1)
   button('Moment 6, you').onClick()
   assert.equal(draft.config.selectedPhotos.length, 3)
-  assert.equal(elements('button', (props) => props.type === 'submit')[0].disabled, true)
+  assert.equal(cta().disabled, true)
   submit()
   assert.equal(saves, 1)
   button('Moment 1, you').onClick()
@@ -381,16 +419,135 @@ check('Pick can toggle, reorder, and replace the oldest photo in its current slo
 
   Object.assign(draft, { status: 'conflict', canEdit: false, canSave: false, loadLatest() {
     draft.status = 'ready'
+    draft.saved = true
+    draft.canEdit = true
     draft.config = { ...draft.config, boothId: 'birthday', sizeId: 'polaroid', frameId: 'slate', backgroundColor: '#6b7280' }
   } })
   const conflict = renderToStaticMarkup(view())
   assert.match(conflict, /aria-live="polite"[^>]*><strong>Partner changed the strip —<\/strong>/)
   assert.match(conflict, /<button[^>]+>Load latest<\/button>/)
+  submit()
+  assert.deepEqual(routes, [])
   const loadLatest = elements('button', (props) => props.children === 'Load latest')[0]
   const readsBeforeLatest = storageReads
   loadLatest.onClick()
   assert.match(renderToStaticMarkup(view()), /background-color:#6b7280;[^>]*--strip-width:260px/)
   assert.equal(storageReads, readsBeforeLatest)
+  assert.equal(cta().children, 'Continue to filters')
+  submit()
+  assert.deepEqual(routes, ['/room/MOON-47/gallery?step=style'])
+  assert.equal(cta().disabled, true)
+  assert.equal(button('Moment 1, you').disabled, true)
+  assert.equal(saves, 1)
+})
+
+check('Style shows the saved strip and eight samples from slot zero with accessible selection and save feedback', () => {
+  const savedConfig = { ...config, photoFilter: 'original', boothId: 'classic', sizeId: '4cut', frameId: 'pink' }
+  const draft = { config: savedConfig, status: 'ready', canEdit: true, saved: true, canSave: false }
+  const edits = []
+  let baseline, columns = 2, focused, saves = 0
+  draft.edit = (field, value) => {
+    edits.push({ field, value })
+    Object.assign(draft, { config: { ...draft.config, [field]: value }, saved: false, canSave: true })
+  }
+  draft.save = () => { saves++ }
+  const { StepRail } = compile('src/components/wizard/step-rail.tsx')({ 'react/jsx-runtime': jsxRuntime, './wizard-shell.module.css': {} })
+  const { WizardShell } = compile('src/components/wizard/wizard-shell.tsx')({
+    'react/jsx-runtime': jsxRuntime, './step-rail': { StepRail }, './wizard-shell.module.css': {},
+    './back-pill': { BackPill: ({ href, label }) => react.createElement('a', { href }, label) },
+    './timer-pill': { TimerPill: () => null },
+  })
+  class FilterButton {
+    constructor(index) { this.index = index }
+    matches() { return true }
+    focus() { focused = this.index }
+  }
+  const { StyleStep } = compile('src/components/wizard/steps/style-step.tsx')({
+    react: { useEffect() {}, useRef: () => ({ current: null }), useState: () => [baseline, (value) => { baseline = value }] },
+    'react/jsx-runtime': jsxRuntime,
+    '@/components/gallery/composition-strip-preview': previewModule,
+    '@/hooks/use-capture-composition': { useCaptureComposition: () => draft },
+    '@/lib/capture-composition': composition, '@/lib/capture-gallery': galleryLib,
+    '@/lib/capture-composition-client': loadCompositionClient(compositionClientMocks), '@/lib/photo-filters': photoFilters,
+    '../wizard-shell': { WizardShell }, './style-step.module.css': { check: 'filter-check' },
+  }, { HTMLButtonElement: FilterButton, getComputedStyle: () => ({ gridTemplateColumns: Array(columns).fill('160px').join(' ') }) })
+  const view = (overrides) => StyleStep({ roomCode: 'MOON-47', gallery, entries, nowMs: FIXTURE_TIME_MS, ...overrides })
+  const render = (overrides) => renderToStaticMarkup(view(overrides))
+  const cards = () => findElements(view(), 'button', (props) => 'data-photo-filter' in props)
+  const cta = () => findElements(view(), 'button', (props) => props.type === 'submit')[0]
+  const submit = () => findElements(view(), 'form')[0].onSubmit({ preventDefault() {} })
+
+  const ready = render({ entries: { ...entries, [galleryLib.galleryPhotoKey(canonicalRefs[7])]: {
+    ...entries[galleryLib.galleryPhotoKey(canonicalRefs[0])], url: 'https://storage.example.invalid/preview/not-first',
+  } } })
+  assert.match(ready, /<h1 id="style-title">Pick a filter<\/h1><p>It changes the whole strip, for both of you\.<\/p>/)
+  assert.match(ready, /href="\/room\/MOON-47\/gallery\?step=pick">Back to Pick/)
+  assert.match(ready, /aria-current="step" data-state="current"[^]*?Style<\/span>/)
+  assert.equal([...ready.matchAll(/data-state="complete"/g)].length, 3)
+  assert.match(ready, /background-color:#f7a8c4;[^>]*--strip-filter:none;[^>]*--strip-width:220px/)
+  assert.equal([...ready.matchAll(/<img /g)].length, 8)
+  assert.equal([...ready.matchAll(/referrerPolicy="no-referrer"/gi)].length, 8)
+  assert.equal([...ready.matchAll(/src="https:\/\/storage\.example\.invalid\/preview\/ready"/g)].length, 8)
+  assert.doesNotMatch(ready, /not-first|expired|\/_next\/image/)
+  assert.doesNotMatch(render({ nowMs: FIXTURE_TIME_MS + 60_000 }), /<img /)
+  assert.match(ready, /data-photo-filter="original" aria-pressed="true"[^]*?class="filter-check"/)
+  assert.match(ready, /data-photo-filter="tower" aria-pressed="false"[^]*?style="filter:sepia\(10%\) saturate\(120%\) hue-rotate\(8deg\) brightness\(108%\)"[^]*?Tower Glow/)
+  assert.match(ready, /<strong>Saved<\/strong>/)
+  assert.equal(cta().disabled, true)
+  submit()
+  assert.equal(saves, 0)
+
+  const grid = findElements(view(), 'ul')[0]
+  const focusable = Array.from({ length: 8 }, (_, index) => new FilterButton(index))
+  function keyDown(index, key) {
+    let prevented = false
+    grid.onKeyDown({ target: focusable[index], key, currentTarget: { querySelectorAll: () => focusable },
+      preventDefault() { prevented = true },
+    })
+    return prevented
+  }
+  assert.equal(keyDown(0, 'ArrowDown'), true)
+  assert.equal(focused, 2)
+  columns = 3
+  keyDown(0, 'ArrowDown')
+  assert.equal(focused, 3)
+  keyDown(3, 'ArrowRight')
+  assert.equal(focused, 4)
+  assert.equal(keyDown(0, 'Tab'), false)
+
+  Object.assign(draft, { config: { ...savedConfig, photoFilter: 'warm' } })
+  assert.equal(cards().length, 9)
+  assert.match(render(), /data-photo-filter="warm" aria-pressed="true"/)
+  cards().find((card) => card['data-photo-filter'] === 'mono').onClick()
+  assert.deepEqual(edits, [{ field: 'photoFilter', value: 'mono' }])
+  assert.match(render(), /--strip-filter:grayscale\(100%\)/)
+  assert.match(render(), /<strong>Not saved<\/strong>/)
+  assert.equal(cta().disabled, false)
+  submit()
+  assert.equal(saves, 1)
+
+  Object.assign(draft, { status: 'saving', canEdit: false, canSave: false })
+  assert.match(render(), /<strong>Saving…<\/strong>/)
+  assert.equal(cta().disabled, true)
+  Object.assign(draft, { status: 'conflict', loadLatest() {
+    Object.assign(draft, { status: 'ready', config: savedConfig, saved: true, canEdit: true, loadLatest: undefined })
+  } })
+  assert.match(render(), /Partner changed the strip —/)
+  assert.match(render(), /<button[^>]+>Load latest<\/button>/)
+  assert.match(render(), /--strip-filter:grayscale\(100%\)/)
+  findElements(view(), 'button', (props) => props.children === 'Load latest')[0].onClick()
+  assert.equal(cards().length, 8)
+  assert.match(render(), /data-photo-filter="original" aria-pressed="true"/)
+  assert.equal(cta().disabled, true)
+
+  Object.assign(draft, { saved: false, canSave: true }) // Revision zero suggests four picks without saving them.
+  const unsaved = render()
+  assert.match(unsaved, /Go back to Pick and save four photos to try filters\./)
+  assert.doesNotMatch(unsaved, /<img |aria-pressed="true"/)
+  assert.ok(cards().every((card) => card.disabled))
+  assert.equal(cta().disabled, true)
+  submit()
+  assert.equal(saves, 1)
 })
 
 console.log(`\n${passed} capture-strip-preview test groups passed. Node helpers, static markup and mocked visibility/callbacks only; no browser, Postgres or Storage execution.`)

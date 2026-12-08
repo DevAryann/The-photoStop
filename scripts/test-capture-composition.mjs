@@ -32,7 +32,8 @@ function compileSource(path) {
 const capabilities = compileSource('src/lib/capability.ts')()
 const roomCodes = compileSource('src/lib/room-code.ts')()
 const signaling = compileSource('src/lib/webrtc-signaling.ts')()
-const finalization = compileSource('src/lib/photo-strip-finalization.ts')()
+const photoFilters = compileSource('src/lib/photo-filters.ts')()
+const finalization = compileSource('src/lib/photo-strip-finalization.ts')({ '@/lib/photo-filters': photoFilters })
 const roomSetup = compileSource('src/lib/room-setup.ts')()
 const captureSession = compileSource('src/lib/capture-session.ts')()
 const composition = compileSource('src/lib/capture-composition.ts')({
@@ -231,6 +232,10 @@ await check('Migration 010 mirrors the v2 shape and palette without changing cla
   assert.match(validator, /v_render_config jsonb := p_config/)
   assert.match(validator, /jsonb_typeof\(p_config->'backgroundColor'\) IS DISTINCT FROM 'string'\s+THEN\s+RETURN false;\s+END IF;\s+IF p_config \? 'schemaVersion'/)
   assert.match(validator, /IF p_config \? 'schemaVersion' THEN[\s\S]*v_render_config := jsonb_set\(p_config, '\{backgroundColor\}', '"#ffffff"'::jsonb\);\s+ELSIF p_config - v_render_fields <> '\{\}'::jsonb THEN\s+RETURN false/)
+  const filterIds = validator.match(/jsonb_typeof\(p_config->'photoFilter'\) IS DISTINCT FROM 'string'\s+OR \(p_config->>'photoFilter'\) NOT IN \(([^)]+)\)\s+THEN\s+RETURN false;/)?.[1]
+  assert.ok(filterIds)
+  assert.deepEqual([...filterIds.matchAll(/'(\w+)'/g)].map(([, id]) => id), [...finalization.FINALIZED_PHOTO_FILTERS])
+  assert.match(validator, /v_render_config := jsonb_set\(v_render_config, '\{photoFilter\}', '"original"'::jsonb\);/)
   assert.match(validator, /is_valid_photo_strip_render_config\(v_render_config\) IS NOT TRUE/)
   assert.match(validator, /v_render_fields text\[\] := ARRAY\['backgroundColor', 'stripStyle', 'photoFilter', 'stickers', 'caption'\]/)
   assert.match(validator, /v_v2_fields text\[\] := v_render_fields \|\| ARRAY\['schemaVersion', 'boothId', 'sizeId', 'frameId', 'selectedPhotos'\]/)
@@ -240,7 +245,8 @@ await check('Migration 010 mirrors the v2 shape and palette without changing cla
     assert.ok(validator.includes(`jsonb_typeof(p_config->'${field}') IS DISTINCT FROM 'string'`))
     if (field !== 'frameId') assert.ok(validator.includes(`(p_config->>'${field}') NOT IN (${ids.map((id) => `'${id}'`).join(', ')})`))
   }
-  assert.match(validator, /backgroundColor'\) IS DISTINCT FROM CASE p_config->>'frameId'/)
+  // plpgsql needs parentheses around CASE when it is the operand of IS DISTINCT FROM.
+  assert.match(validator, /backgroundColor'\) IS DISTINCT FROM \(CASE p_config->>'frameId'/)
   const sqlPalette = Object.fromEntries([...validator.matchAll(/WHEN '(\w+)' THEN '(#[0-9a-f]{6})'/g)]
     .map(([, frameId, color]) => [frameId, color]))
   assert.deepEqual(sqlPalette, structuredClone(roomSetup.ROOM_FRAME_COLORS))
@@ -260,7 +266,7 @@ await check('Migration 010 mirrors the v2 shape and palette without changing cla
     saveSql.slice(end)).trim())
 })
 
-await check('Composition settings accept the classic presets and enforce the exact JSON shape', () => {
+await check('Composition settings accept shared presets and enforce the exact JSON shape', () => {
   const isConfig = composition.isCaptureCompositionConfig
   for (const [field, presets] of [
     ['backgroundColor', finalization.FINALIZED_BACKGROUND_COLORS],
@@ -290,6 +296,17 @@ await check('Composition settings accept the classic presets and enforce the exa
   assert.equal(finalization.isPhotoStripRenderConfig({ ...config, theme: 'retro' }), true)
   assert.equal(isConfig({ ...config, backgroundColor: v2Config.backgroundColor }), false)
   assert.equal(finalization.isPhotoStripRenderConfig(v2Config), false)
+})
+
+await check('Version 2 accepts each filter ID and legacy alias but never accepts CSS or non-string filters', () => {
+  for (const photoFilter of finalization.FINALIZED_PHOTO_FILTERS) {
+    assert.equal(composition.isCaptureCompositionConfig({ ...v2Config, photoFilter }), true)
+  }
+  for (const photoFilter of [null, true, ['mono'], { id: 'mono' }, '__proto__', 'none', 'grayscale(100%)', 'url(https://example.invalid)']) {
+    for (const settings of [config, v2Config]) {
+      assert.equal(composition.isCaptureCompositionConfig({ ...settings, photoFilter }), false)
+    }
+  }
 })
 
 await check('Version 2 is closed and requires allowlisted setup strings and the matching frame colour', () => {
@@ -406,6 +423,7 @@ await check('PUT rejects extra authority fields, missing fields, invalid presets
   for (const invalidConfig of [undefined, null, config, { ...v2Config, layout: 'composed' },
     { ...v2Config, boothId: 'solo' }, { ...v2Config, sizeId: 4 }, { ...v2Config, frameId: 'custom' },
     { ...v2Config, backgroundColor: '#ffffff' }, { ...v2Config, backgroundId: 'blush' }, { ...v2Config, filterId: 'warm' },
+    { ...v2Config, photoFilter: 'contrast(108%)' },
   ]) {
     await expectResponse(await route.PUT(putRequest({ ...putBody, config: invalidConfig }), context), 400, 'invalid_render_config')
   }
@@ -417,13 +435,14 @@ await check('PUT resolves picks from the authorized snapshot and sends one revis
   for (const expectedRevision of [0, 1]) {
     const token = expectedRevision === 0 ? capability : 'C'.repeat(43)
     const revision = expectedRevision + 1
-    const route = routes({ cookie: token, result: rows(rpcRow({ revision, config: v2Config, room_id: 'private', session_id: 'private' })) })
-    const request = putRequest({ ...putBody, expectedRevision }, { 'X-Capture-Session-ID': otherSessionId })
+    const config = { ...v2Config, photoFilter: expectedRevision === 0 ? 'tower' : 'grayscale' }
+    const route = routes({ cookie: token, result: rows(rpcRow({ revision, config, room_id: 'private', session_id: 'private' })) })
+    const request = putRequest({ config, expectedRevision }, { 'X-Capture-Session-ID': otherSessionId })
     const data = await expectResponse(await route.PUT(request, context), 200)
-    assert.deepEqual(data, { status: 'ready', sessionId, revision, config: v2Config, lockedAt: null, expiresAt })
+    assert.deepEqual(data, { status: 'ready', sessionId, revision, config, lockedAt: null, expiresAt })
     assert.deepEqual(structuredClone(route.galleryCalls), [{ code, token }, { roomCode: code, capability: token, access: { expiresAt, roomState: 'active' } }])
     assert.deepEqual(route.calls, [{ name: 'save_capture_composition', args: {
-      p_room_code: code, p_capability_hash: capabilities.hashCapability(token), p_config: v2Config, p_expected_revision: expectedRevision,
+      p_room_code: code, p_capability_hash: capabilities.hashCapability(token), p_config: config, p_expected_revision: expectedRevision,
     }, headers: { 'x-capture-session-id': sessionId } }])
   }
 })
