@@ -93,7 +93,7 @@ Estimated effort: **M1 2–3 sessions · M2 2–3 · M3 2–3 · M4 1–2.** The
 - Capture/gallery/WebRTC test suites still pass.
 
 ### Risks
-- Migration 009 is not applied to any live database yet. Apply 009 + 010 together in a disposable environment before claiming M2 done.
+- Migrations `009`–`011` are recorded on `faiwhrqwpakfrnrdpmvi`; `011` repairs the validator bodies that `010` recorded before its `CASE` fix. Replay `009`–`011` in a disposable environment before claiming M2 done.
 - `selectedPhotos` must be resolved server-side against the session snapshot. Do not accept arbitrary photo refs.
 - The picker touches the composition API; keep the exact-key validator in sync on client and server or saves will fail.
 

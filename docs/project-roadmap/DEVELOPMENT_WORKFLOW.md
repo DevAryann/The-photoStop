@@ -88,8 +88,9 @@ Record browser/OS/device/network and any limitation. Do not use real participant
 ## 4. Database and deployment discipline
 
 - Never edit applied migrations `001`–`009`.
-- Add new migrations with the next free number (`010_…`). Review the SQL before running it.
-- Migration 009 is not applied to any live database. Apply `009` + `010` together in a disposable environment before claiming M2.
+- `001`–`010` are recorded on `faiwhrqwpakfrnrdpmvi`. `010` was recorded before its `CASE` parenthesization fix, so the live body differs from the file: `011_repair_composition_validators.sql` is the repair and carries the current validator bodies (v2 setup fields and the extended filter list). Treat `010` as frozen from here.
+- Add new migrations with the next free number (`011_…`). Review the SQL before running it.
+- Compare live function bodies by MD5 of whitespace-stripped `prosrc`; a recorded version number alone does not prove the file and the database agree.
 - Service-role keys stay server-side. Never expose them to the browser.
 - Do not delete `storage.objects` directly; use the Storage API.
 - Deployment, SQL execution, environment changes and production access need separate approval.

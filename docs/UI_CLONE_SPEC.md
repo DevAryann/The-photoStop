@@ -368,6 +368,7 @@ Proposed v2:
 
 Implementation notes:
 - Add migration `010_composition_config_v2.sql` that replaces/extents the SQL validator. Keep accepting v1 configs for old drafts.
+- `011_repair_composition_validators.sql` re-applies the shipped validator bodies on databases that recorded `010` before its `CASE` fix. Both are applied on `faiwhrqwpakfrnrdpmvi`.
 - Update `src/lib/capture-composition.ts` exact-key validation, `capture-composition-client.ts` dirty check/body builder, and the composition route.
 - Do not trust `selectedPhotos` blindly: resolve each `(moment, position)` against the session snapshot and reject unknown/duplicate pairs.
 - Bound arrays and strings; no URLs, CSS, HTML or font names from the client.

@@ -52,7 +52,7 @@ That is the product. Everything else waits.
 
 ## 4. Engineering rules
 
-- **No backend rewrite.** Additive config fields and one migration (`010`) only. Do not touch applied migrations 001–009.
+- **No backend rewrite.** Additive config fields and migrations `010`/`011` only. Do not touch applied migrations 001–009.
 - **No new UI library.** Tailwind v4 + CSS Modules + inline SVG. No shadcn, Framer Motion, carousel or state library.
 - **No fake actions.** A button that cannot do the thing is disabled with `Soon` or omitted.
 - **One strip renderer.** Preview and export consume the same geometry/preset module; do not maintain two layouts.
