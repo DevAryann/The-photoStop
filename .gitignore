@@ -39,6 +39,9 @@ docs/reference/
 # vercel
 .vercel
 
+# supabase CLI link cache (regenerated on every CLI run)
+/supabase/.temp/
+
 # typescript
 *.tsbuildinfo
 next-env.d.ts
