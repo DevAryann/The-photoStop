@@ -1,0 +1,545 @@
+.shoot {
+  display: grid;
+  width: 100%;
+  max-width: 48rem;
+  margin-inline: auto;
+  gap: 16px;
+  color: var(--ink);
+}
+
+.intro {
+  margin-block-end: 4px;
+  text-align: center;
+}
+
+.intro h1 {
+  font-size: clamp(2.125rem, 4.6vw, 3.25rem);
+  font-weight: 800;
+  line-height: 1.08;
+  letter-spacing: -0.025em;
+}
+
+.intro h1:focus {
+  outline: none;
+}
+
+.intro p {
+  max-width: 48ch;
+  margin: 10px auto 0;
+  color: var(--ink-2);
+  text-wrap: balance;
+}
+
+.stage,
+.cameraPlaceholder {
+  display: grid;
+  padding: 8px;
+  border-radius: var(--booth-radius-lg);
+  background: var(--surface);
+  box-shadow: var(--booth-shadow-sm);
+}
+
+.stage {
+  position: relative;
+  isolation: isolate;
+  width: 100%;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  overflow: hidden;
+}
+
+.cameraTile,
+.photo {
+  position: relative;
+  min-width: 0;
+  overflow: hidden;
+  border-radius: var(--booth-radius-md);
+  background: var(--surface-muted);
+}
+
+.cameraTile {
+  aspect-ratio: 3 / 4;
+}
+
+.cameraTile video,
+.photo img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.participantPill,
+.connectionPill {
+  position: absolute;
+  max-width: calc(100% - 16px);
+  padding: 4px 8px;
+  border-radius: var(--radius-pill);
+  font-size: 0.75rem;
+  font-weight: 800;
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+}
+
+.participantPill {
+  inset-block-end: 8px;
+  inset-inline-start: 8px;
+  background: var(--surface-pink);
+  color: var(--pink-700);
+}
+
+.connectionPill {
+  inset-block-start: 8px;
+  inset-inline-end: 8px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  background: var(--surface);
+  color: var(--ink-2);
+}
+
+.cameraEmpty,
+.photoEmpty {
+  display: grid;
+  height: 100%;
+  place-items: center;
+  padding: 16px;
+  color: var(--ink-2);
+  font-size: 0.875rem;
+  text-align: center;
+  text-wrap: balance;
+}
+
+.cameraEmpty {
+  padding-block: 40px;
+}
+
+.shoot .stage,
+.cameraPlaceholder {
+  border: 1px solid var(--line);
+}
+
+.shoot .stage {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.shoot .cameraTile {
+  aspect-ratio: 2 / 1;
+}
+
+.cameraPlaceholder {
+  aspect-ratio: 1;
+  gap: 12px;
+  align-content: center;
+  justify-items: center;
+  color: var(--ink-2);
+  font-weight: 700;
+  text-align: center;
+}
+
+.cameraIcon {
+  width: 64px;
+  height: 64px;
+  padding: 14px;
+  border-radius: 50%;
+  background: var(--surface-pink);
+  color: var(--pink-700);
+}
+
+.countdown,
+.flash {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+}
+
+.countdown {
+  display: grid;
+  place-items: center;
+  background: rgb(23 23 28 / 0.48);
+  color: var(--ink-inverse);
+  font-size: clamp(5rem, 22vw, 6rem);
+  font-weight: 900;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+  text-shadow: 0 2px 18px rgb(23 23 28 / 0.6);
+}
+
+.flash {
+  background: var(--surface);
+  opacity: 0;
+}
+
+.progress {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 12px;
+  padding-block: 4px;
+}
+
+.progressDot {
+  position: relative;
+  display: grid;
+  width: 34px;
+  height: 34px;
+  place-items: center;
+  border: 1px solid var(--line-strong);
+  border-radius: 50%;
+  background: var(--surface);
+  color: var(--ink-2);
+  font-size: 0.875rem;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+
+.progressDot[data-status='active'] {
+  border-color: var(--pink-700);
+  background: var(--pink-700);
+  color: var(--ink-inverse);
+  box-shadow: 0 0 0 2px var(--surface), 0 0 0 4px var(--pink-500);
+}
+
+.progressDot[data-status='complete'] {
+  border-color: var(--pink-200);
+  background: var(--surface-pink);
+  color: var(--pink-700);
+}
+
+.progressCheck {
+  position: absolute;
+  inset-block-start: -4px;
+  inset-inline-end: -4px;
+  width: 16px;
+  height: 16px;
+  border: 1px solid var(--surface);
+  border-radius: 50%;
+  background: var(--pink-700);
+  color: var(--ink-inverse);
+}
+
+.status {
+  display: grid;
+  gap: 2px;
+  color: var(--ink-2);
+  font-size: 0.875rem;
+  text-align: center;
+}
+
+.momentLabel {
+  color: var(--ink);
+  font-weight: 800;
+}
+
+.readiness,
+.latest,
+.notice,
+.completed {
+  border: 1px solid var(--line);
+  border-radius: var(--booth-radius-md);
+  background: var(--surface);
+  box-shadow: var(--booth-shadow-sm);
+  color: var(--ink-2);
+  font-size: 0.875rem;
+}
+
+.readiness {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.readiness li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 12px;
+  overflow-wrap: anywhere;
+}
+
+.readiness li + li {
+  border-inline-start: 1px solid var(--line);
+}
+
+.readyMark {
+  width: 8px;
+  height: 8px;
+  flex: none;
+  border-radius: 50%;
+  background: var(--ink-3);
+}
+
+[data-ready='true'] .readyMark {
+  background: var(--pink-600);
+}
+
+.latest,
+.notice,
+.completed {
+  padding: 16px;
+}
+
+.latest,
+.completed {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+}
+
+.latest {
+  justify-content: space-between;
+}
+
+.latest h2,
+.notice h2,
+.completed h2 {
+  color: var(--ink);
+  font-size: 1.125rem;
+  font-weight: 800;
+}
+
+.pair {
+  display: grid;
+  width: min(100%, 20rem);
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.photo {
+  aspect-ratio: 4 / 3;
+}
+
+.photoEmpty {
+  padding-block: 8px 36px;
+}
+
+.completedIcon {
+  width: 40px;
+  height: 40px;
+  padding: 8px;
+  border-radius: 50%;
+  background: var(--surface-pink);
+  color: var(--pink-700);
+}
+
+.notice {
+  display: grid;
+  gap: 8px;
+  border-color: var(--pink-200);
+  color: var(--pink-700);
+  overflow-wrap: anywhere;
+}
+
+.noticeActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-block-start: 4px;
+}
+
+.noticeActions button {
+  flex: 1 1 13rem;
+}
+
+.actionBar {
+  width: min(100%, 520px);
+  margin-inline: auto;
+}
+
+.actionBar button {
+  width: 100%;
+}
+
+.controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}
+
+.quietAction {
+  min-height: 44px;
+  padding-inline: 12px;
+  border-radius: var(--radius-pill);
+  color: var(--ink-2);
+  font-size: 0.875rem;
+  font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+  cursor: pointer;
+}
+
+.quietAction:hover {
+  color: var(--ink);
+}
+
+.clock {
+  margin-block-start: -8px;
+  color: var(--ink-2);
+  font-size: 0.75rem;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+}
+
+.experience {
+  display: grid;
+  width: min(100%, 26rem);
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  margin-inline: auto;
+  padding: 4px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-pill);
+  background: var(--surface-muted);
+}
+
+.experience button {
+  min-height: 44px;
+  padding: 4px 8px;
+  border: 1px solid transparent;
+  border-radius: var(--radius-pill);
+  color: var(--ink-2);
+  font-size: 0.875rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.experience button[aria-pressed='true'] {
+  border-color: var(--pink-200);
+  background: var(--surface);
+  box-shadow: var(--booth-shadow-xs);
+  color: var(--pink-700);
+  font-weight: 800;
+}
+
+.experience button:hover {
+  color: var(--pink-700);
+}
+
+.roomDetails {
+  width: min(100%, 48rem);
+}
+
+.roomDetails summary {
+  width: fit-content;
+  min-height: 44px;
+  margin-inline: auto;
+  padding: 12px 16px;
+  border-radius: var(--radius-pill);
+  color: var(--ink-2);
+  font-size: 0.875rem;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.roomDetails summary:hover {
+  background: var(--surface);
+  color: var(--ink);
+}
+
+.roomDetails section[aria-labelledby='shared-strip-heading'] button {
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-pill);
+  background: var(--surface);
+  color: var(--ink);
+}
+
+.roomDetails section[aria-labelledby='shared-strip-heading'] button:hover {
+  border-color: var(--pink-300);
+  background: var(--surface-pink);
+}
+
+.roomShell {
+  display: contents;
+}
+
+/* Keep the shared top bar in place when its Back pill is hidden during capture. */
+.roomShell[data-capturing='true'] > main > header > :global(.booth-focus) {
+  visibility: hidden;
+}
+
+.endRoomDialog button {
+  border-radius: var(--radius-pill);
+}
+
+.endRoomDialog button:last-of-type {
+  border: 1px solid var(--pink-300);
+  background: var(--surface-pink);
+  color: var(--pink-700);
+}
+
+.shoot button:focus-visible,
+.experience button:focus-visible,
+.roomDetails :is(summary, input, button):focus-visible,
+.endRoomDialog button:focus-visible,
+.roomShell[data-shoot='true'] > main > header > :global(.booth-focus):focus-visible {
+  outline: 2px solid var(--pink-500);
+  outline-offset: 2px;
+  box-shadow: 0 0 0 3px var(--surface);
+}
+
+@media (min-width: 640px) {
+  .stage {
+    gap: 12px;
+    padding: 12px;
+  }
+
+  .cameraTile,
+  .shoot .stage,
+  .cameraPlaceholder {
+    aspect-ratio: 4 / 3;
+  }
+
+  .shoot .stage {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-rows: minmax(0, 1fr);
+  }
+
+  .shoot .cameraTile {
+    aspect-ratio: auto;
+  }
+
+  .progress {
+    gap: 16px;
+  }
+}
+
+@media (max-width: 639px) {
+  .actionBar {
+    position: sticky;
+    inset-block-end: 0;
+    z-index: 2;
+    padding-block: 8px max(16px, env(safe-area-inset-bottom));
+    background: linear-gradient(0deg, var(--bg) 78%, transparent);
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .countdownNumber {
+    animation: countdown-pop 120ms ease-out;
+  }
+
+  .flash {
+    animation: capture-flash 120ms ease-out;
+  }
+
+  .pair {
+    animation: pair-arrival 220ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+}
+
+@keyframes countdown-pop {
+  from { scale: 1.15; }
+  to { scale: 1; }
+}
+
+@keyframes capture-flash {
+  from { opacity: 1; }
+  to { opacity: 0; }
+}
+
+@keyframes pair-arrival {
+  from { opacity: 0.65; translate: 0 -4px; }
+  to { opacity: 1; translate: 0; }
+}

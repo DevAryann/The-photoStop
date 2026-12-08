@@ -1,12 +1,14 @@
 'use client'
 
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, type RefObject } from 'react'
 import { DualCameraStage } from '@/components/camera/dual-camera-stage'
+import { Button } from '@/components/ui/button'
 import type { UseCameraReturn } from '@/hooks/use-camera'
 import type { UseRoomWebRtcReturn } from '@/hooks/use-room-webrtc'
 import {
   CAPTURE_COUNTDOWN_MS,
   CAPTURE_JPEG_QUALITY,
+  CAPTURE_MOMENT_COUNT,
   estimateServerClock,
   getCaptureImageDimensions,
   getMonotonicCaptureDeadline,
@@ -21,6 +23,7 @@ import {
 import { SHARED_PHOTO_BUCKET } from '@/lib/shared-photos'
 import { createClient } from '@/lib/supabase/client'
 import { canOpenCaptureGallery } from '@/lib/capture-gallery'
+import styles from './synchronized-capture-view.module.css'
 
 interface SynchronizedCaptureViewProps {
   roomCode: string
@@ -28,6 +31,7 @@ interface SynchronizedCaptureViewProps {
   webrtc: UseRoomWebRtcReturn
   localLabel: string
   remoteLabel: string
+  headingRef?: RefObject<HTMLHeadingElement | null>
   captureSignalVersion: number
   subscriptionVersion: number
   onCaptureActivityChange?: (active: boolean) => void
@@ -105,6 +109,7 @@ export function SynchronizedCaptureView({
   webrtc,
   localLabel,
   remoteLabel,
+  headingRef,
   captureSignalVersion,
   subscriptionVersion,
   onCaptureActivityChange,
@@ -716,155 +721,190 @@ export function SynchronizedCaptureView({
     }
   }
 
-  if (camera.status !== 'active') {
-    return (
-      <section className="flex w-full flex-col items-center gap-6" aria-labelledby="sync-camera-title">
-        <div className="flex aspect-[4/3] w-full items-center justify-center rounded-xl border border-[var(--border)] bg-[var(--canvas)] px-6 text-center">
-          <div className="max-w-md">
-            <h2 id="sync-camera-title" className="text-xl font-semibold">Bring both cameras into the booth</h2>
-            <p className="mt-3 text-sm leading-relaxed text-[var(--text-secondary)]">
-              Each of you captures your own camera at the same six scheduled moments. Video only—microphones stay off.
-            </p>
-          </div>
-        </div>
-        {camera.error && <p className="text-sm text-[var(--error)]" role="alert">{camera.error.message}</p>}
-        <button
-          type="button"
-          onClick={() => void camera.startCamera()}
-          disabled={camera.status === 'requesting'}
-          className="min-h-11 rounded-lg bg-gradient-to-br from-[var(--primary)] to-[var(--secondary)] px-8 py-3 font-semibold text-white transition-opacity hover:opacity-90 disabled:cursor-wait disabled:opacity-60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--primary)]"
-        >
-          {camera.status === 'requesting' ? 'Opening Camera…' : camera.status === 'idle' ? 'Share My Camera' : 'Try Camera Again'}
-        </button>
-      </section>
-    )
-  }
+  const cameraActive = camera.status === 'active'
+  const cameraRequesting = camera.status === 'requesting'
+  const recoveringMoment = uiState === 'recoverable_failure'
+  const canRetryUpload = Boolean(error && hasPendingCapture)
+  const showReadinessAction = !recoveringMoment && captureState?.phase !== 'completed' && !captureState?.currentAttempt
 
   return (
-    <section className="flex w-full flex-col gap-5" aria-labelledby="sync-capture-title">
-      <div className="flex flex-wrap items-end justify-between gap-3">
-        <div>
-          <h2 id="sync-capture-title" className="text-2xl font-bold">Moment {momentNumber} of 6</h2>
-          <p className="mt-1 text-sm text-[var(--text-secondary)]" aria-live="polite">
-            {uiState === 'waiting_participants' && 'Waiting for both live cameras'}
-            {uiState === 'waiting_readiness' && (partnerMember?.ready ? 'Your partner is ready' : 'Ready up when both previews are live')}
-            {uiState === 'scheduled' && 'Capture time is locked on both devices'}
-            {uiState === 'countdown' && 'Look at your own camera—capture is automatic'}
-            {uiState === 'capturing' && 'Capturing this moment…'}
-            {uiState === 'uploading' && 'Securing your photo…'}
-            {uiState === 'waiting_partner_upload' && 'Your photo is safe. Waiting for your partner…'}
-            {uiState === 'moment_completed' && 'Both photos are in'}
-            {uiState === 'session_completed' && 'All twelve photos are safely stored'}
-            {uiState === 'recoverable_failure' && 'This moment needs a quick recovery'}
-          </p>
-        </div>
-        {clock && (
-          <span className="text-xs tabular-nums text-[var(--text-tertiary)]" title="Best observed clock synchronization round trip">
-            Clock sync ±{Math.ceil(clock.roundTripMs / 2)} ms network bound
-          </span>
-        )}
-      </div>
+    <section className={styles.shoot} aria-labelledby="sync-capture-title">
+      <header className={styles.intro}>
+        <h1 id="sync-capture-title" tabIndex={-1} ref={headingRef}>Say cheese</h1>
+        {!cameraActive && <p>Capture six moments together. Your microphone stays off.</p>}
+      </header>
 
-      <div className="grid grid-cols-6 gap-2" aria-label={`${captureState?.completedMomentCount ?? 0} of 6 moments complete`}>
-        {Array.from({ length: 6 }, (_, index) => {
-          const moment = captureState?.moments[index]
-          return (
-            <div key={index} className="flex flex-col gap-1.5">
-              <div className={`h-1.5 rounded-full ${moment?.status === 'complete' ? 'bg-[var(--success)]' : moment?.status === 'active' ? 'bg-[var(--secondary)]' : 'bg-[var(--border-active)]'}`} />
-              <span className="text-center text-[0.6875rem] tabular-nums text-[var(--text-tertiary)]">{index + 1}</span>
+      {cameraActive ? (
+        <DualCameraStage
+          localVideoRef={camera.videoRef}
+          remoteStream={webrtc.remoteStream}
+          connectionStatus={webrtc.status}
+          connectionError={webrtc.error}
+          localLabel={localLabel}
+          remoteLabel={remoteLabel}
+          variant="paired"
+        >
+          {flash ? <div className={styles.flash} aria-hidden="true" /> : countdown !== null && (
+            <div className={styles.countdown} aria-hidden="true">
+              <span key={countdown} className={styles.countdownNumber}>{countdown}</span>
             </div>
+          )}
+        </DualCameraStage>
+      ) : (
+        <div className={styles.cameraPlaceholder}>
+          <svg className={styles.cameraIcon} viewBox="0 0 32 32" fill="none" aria-hidden="true">
+            <path d="M7 10h4l2-3h6l2 3h4a3 3 0 0 1 3 3v10a3 3 0 0 1-3 3H7a3 3 0 0 1-3-3V13a3 3 0 0 1 3-3Z" stroke="currentColor" strokeWidth="1.5" strokeLinejoin="round" />
+            <circle cx="16" cy="18" r="4.5" stroke="currentColor" strokeWidth="1.5" />
+          </svg>
+          <p role="status">{cameraRequesting ? 'Allow camera access in your browser.' : 'Your camera is off'}</p>
+        </div>
+      )}
+
+      <ol className={styles.progress} role="list" aria-label={`${captureState?.completedMomentCount ?? 0} of ${CAPTURE_MOMENT_COUNT} moments complete`}>
+        {Array.from({ length: CAPTURE_MOMENT_COUNT }, (_, index) => {
+          const status = captureState?.moments[index]?.status ?? 'pending'
+          return (
+            <li key={index} className={styles.progressDot} data-status={status} aria-current={status === 'active' ? 'step' : undefined}>
+              <span className="sr-only">Moment </span>{index + 1}
+              <span className="sr-only">, {status === 'pending' ? 'upcoming' : status}</span>
+              {status === 'complete' && (
+                <svg className={styles.progressCheck} viewBox="0 0 16 16" fill="none" aria-hidden="true">
+                  <path d="m4.5 8 2.25 2.25 4.75-4.75" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" />
+                </svg>
+              )}
+            </li>
           )
         })}
-      </div>
+      </ol>
 
-      <DualCameraStage
-        localVideoRef={camera.videoRef}
-        remoteStream={webrtc.remoteStream}
-        connectionStatus={webrtc.status}
-        connectionError={webrtc.error}
-        localLabel={localLabel}
-        remoteLabel={remoteLabel}
-        variant="paired"
-      >
-        {(countdown !== null || flash) && (
-          <div className={`absolute inset-0 z-20 flex items-center justify-center rounded-xl ${flash ? 'bg-white' : 'bg-black/45'} transition-opacity`} aria-live="assertive" aria-atomic="true">
-            {!flash && <span className="text-[clamp(5rem,22vw,8rem)] font-bold tabular-nums text-white drop-shadow-lg">{countdown}</span>}
+      {!cameraActive ? (
+        <>
+          {camera.error && <p className={styles.notice} role="alert">{camera.error.message}</p>}
+          <div className={styles.actionBar}>
+            <Button variant="primary" onClick={() => void camera.startCamera()} disabled={cameraRequesting}>
+              {cameraRequesting ? 'Opening camera…' : camera.status === 'idle' ? 'Share my camera' : 'Try camera again'}
+            </Button>
           </div>
-        )}
-      </DualCameraStage>
-      <canvas ref={canvasRef} className="hidden" />
-
-      <div className="grid grid-cols-2 gap-3" aria-label="Participant readiness">
-        {[{ position: localPosition, label: localLabel, member: ownMember }, { position: localPosition === 'A' ? 'B' : 'A', label: remoteLabel, member: partnerMember }].map((item) => (
-          <div key={item.position ?? item.label} className="flex min-w-0 items-center gap-2 border-y border-[var(--border)] py-3">
-            <span className={`size-2.5 shrink-0 rounded-full ${item.member?.ready ? 'bg-[var(--success)]' : 'bg-[var(--text-tertiary)]'}`} aria-hidden="true" />
-            <span className="min-w-0 truncate text-sm font-medium">{item.label}</span>
-            <span className="ml-auto text-xs text-[var(--text-secondary)]">{item.member?.ready ? 'Ready' : 'Getting ready'}</span>
+        </>
+      ) : (
+        <>
+          <canvas ref={canvasRef} className="hidden" />
+          <div className="sr-only" aria-live="assertive" aria-atomic="true">
+            {countdown !== null && !flash && `Capture in ${countdown}`}
           </div>
-        ))}
-      </div>
-
-      {error && (
-        <div className="flex flex-col gap-3 rounded-lg border border-[var(--error)]/40 bg-[var(--error)]/10 px-4 py-3 sm:flex-row sm:items-center sm:justify-between" role="alert">
-          <p className="text-sm leading-relaxed">{error}</p>
-          {hasPendingCapture && (
-            <button type="button" onClick={() => void retryUpload()} disabled={isUploading} className="min-h-11 shrink-0 rounded-lg border border-[var(--error)]/60 px-4 text-sm font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--error)]">
-              Retry My Upload
-            </button>
-          )}
-        </div>
-      )}
-
-      {uiState === 'recoverable_failure' ? (
-        <button type="button" onClick={() => void restartMoment()} disabled={isMutating || !bothCamerasConnected} className="min-h-12 rounded-lg bg-[var(--secondary)] px-6 py-3 font-semibold text-white disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--secondary)]">
-          {isMutating ? 'Scheduling…' : isMissingOnlyRecovery ? 'Recapture My Missing Photo' : 'Restart This Moment Together'}
-        </button>
-      ) : captureState?.phase !== 'completed' && !captureState?.currentAttempt ? (
-        <button type="button" onClick={() => void toggleReady()} disabled={isMutating || (!bothCamerasConnected && !ownMember?.ready)} className={`min-h-12 rounded-lg px-6 py-3 font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-offset-2 ${ownMember?.ready ? 'border border-[var(--border-active)] text-[var(--text-primary)] focus-visible:outline-[var(--primary)]' : 'bg-gradient-to-br from-[var(--primary)] to-[var(--secondary)] text-white focus-visible:outline-[var(--primary)]'}`}>
-          {isMutating ? 'Updating…' : ownMember?.ready && partnerMember?.ready ? 'Resume Together' : ownMember?.ready ? 'I Need a Moment' : partnerMember?.ready ? 'Join Them—Ready' : 'I’m Ready'}
-        </button>
-      ) : null}
-
-      {latestCompletedMoment?.attempt && (
-        <div className="border-t border-[var(--border)] pt-5">
-          <div className="mb-3 flex items-center justify-between gap-3">
-            <h3 className="font-semibold">Latest pair</h3>
-            <span className="text-xs text-[var(--text-secondary)]">Moment {latestCompletedMoment.captureIndex}</span>
+          <div className={styles.status}>
+            <p className={styles.momentLabel}>Moment {momentNumber} of {CAPTURE_MOMENT_COUNT}</p>
+            <p role="status">
+              {uiState === 'waiting_participants' && 'Waiting for both live cameras'}
+              {uiState === 'waiting_readiness' && (partnerMember?.ready ? 'Your partner is ready' : 'Tap ready when both cameras are live')}
+              {uiState === 'scheduled' && 'Getting ready to capture on both devices'}
+              {uiState === 'countdown' && 'Look at your camera. We’ll take the photo for you.'}
+              {uiState === 'capturing' && 'Capturing this moment…'}
+              {uiState === 'uploading' && 'Saving your photo…'}
+              {uiState === 'waiting_partner_upload' && 'Your photo is saved. Waiting for your partner…'}
+              {uiState === 'moment_completed' && 'Both photos are in'}
+              {uiState === 'session_completed' && 'All twelve photos are saved'}
+              {recoveringMoment && 'This moment needs another try'}
+            </p>
           </div>
-          <div className="grid grid-cols-2 gap-2 sm:gap-3">
-            {latestCompletedMoment.attempt.photos.map((photo) => (
-              <div key={photo.position} className="relative aspect-[4/3] overflow-hidden rounded-lg bg-[var(--canvas)]">
-                {photo.previewUrl ? (
-                  // Signed private URLs are short-lived and intentionally bypass image optimization.
-                  // eslint-disable-next-line @next/next/no-img-element
-                  <img src={photo.previewUrl} alt={`Participant ${photo.position}, moment ${latestCompletedMoment.captureIndex}`} className="h-full w-full object-cover" />
-                ) : (
-                  <div className="flex h-full items-center justify-center text-sm text-[var(--text-secondary)]">Photo secured</div>
-                )}
-                <span className="absolute bottom-2 left-2 rounded bg-black/70 px-2 py-1 text-xs font-semibold text-white">Participant {photo.position}</span>
-              </div>
+
+          <ul className={styles.readiness} role="list" aria-label="Participant readiness">
+            {[{ position: localPosition, label: localLabel, member: ownMember }, { position: localPosition === 'A' ? 'B' : 'A', label: remoteLabel, member: partnerMember }].map((item) => (
+              <li key={item.position ?? item.label} data-ready={Boolean(item.member?.ready)}>
+                <span className={styles.readyMark} aria-hidden="true" />
+                <div>
+                  <p className={styles.momentLabel}>{item.label}</p>
+                  <p>{item.member?.ready ? 'Ready' : 'Getting ready'}</p>
+                </div>
+              </li>
             ))}
+          </ul>
+
+          {latestCompletedMoment?.attempt && (
+            <section className={styles.latest} aria-labelledby="sync-latest-title">
+              <div>
+                <h2 id="sync-latest-title">Latest pair</h2>
+                <p>Moment {latestCompletedMoment.captureIndex}</p>
+              </div>
+              <div key={latestCompletedMoment.captureIndex} className={styles.pair}>
+                {latestCompletedMoment.attempt.photos.map((photo) => (
+                  <div key={photo.position} className={styles.photo}>
+                    {photo.previewUrl ? (
+                      // Signed private URLs are short-lived and intentionally bypass image optimization.
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img src={photo.previewUrl} alt={`Moment ${latestCompletedMoment.captureIndex}, ${photo.position === localPosition ? 'you' : 'partner'}`} />
+                    ) : (
+                      <p className={styles.photoEmpty}>Photo secured</p>
+                    )}
+                    <span className={styles.participantPill}>Participant {photo.position}</span>
+                  </div>
+                ))}
+              </div>
+            </section>
+          )}
+
+          {captureState?.phase === 'completed' && (
+            <div className={styles.completed} role="status">
+              <svg className={styles.completedIcon} viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                <path d="m6 12 4 4 8-8" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+              </svg>
+              <div>
+                <h2>All six captured</h2>
+                <p>Your photo pairs are ready in the room gallery.</p>
+              </div>
+            </div>
+          )}
+
+          {(error || recoveringMoment) && (
+            <div className={styles.notice}>
+              {recoveringMoment && <h2>Recover this moment</h2>}
+              {error && <p role="alert">{error}</p>}
+              {(canRetryUpload || recoveringMoment) && (
+                <div className={styles.noticeActions}>
+                  {canRetryUpload && (
+                    <Button variant="primary" onClick={() => void retryUpload()} disabled={isUploading}>
+                      Retry my upload
+                    </Button>
+                  )}
+                  {recoveringMoment && (
+                    <Button variant={canRetryUpload ? 'secondary' : 'primary'} onClick={() => void restartMoment()} disabled={isMutating || !bothCamerasConnected}>
+                      {isMutating ? 'Scheduling…' : isMissingOnlyRecovery ? 'Recapture my missing photo' : 'Restart this moment together'}
+                    </Button>
+                  )}
+                </div>
+              )}
+            </div>
+          )}
+
+          {showReadinessAction && (
+            <div className={styles.actionBar}>
+              <Button
+                variant={canRetryUpload || (ownMember?.ready && !partnerMember?.ready) ? 'secondary' : 'primary'}
+                onClick={() => void toggleReady()}
+                disabled={isMutating || (!bothCamerasConnected && !ownMember?.ready)}
+              >
+                {isMutating ? 'Updating…' : ownMember?.ready && partnerMember?.ready ? 'Resume together' : ownMember?.ready ? 'I need a moment' : partnerMember?.ready ? 'I’m ready too' : 'I’m ready'}
+              </Button>
+            </div>
+          )}
+
+          <div className={styles.controls}>
+            {webrtc.error && webrtc.error.code !== 'access_lost' && (
+              <Button variant="secondary" onClick={webrtc.reconnect}>
+                {webrtc.error.code === 'another_tab' ? 'Use this tab' : 'Reconnect cameras'}
+              </Button>
+            )}
+            <button type="button" onClick={camera.stopCamera} className={`booth-focus ${styles.quietAction}`}>
+              Stop sharing camera
+            </button>
           </div>
-        </div>
+          {clock && (
+            <p className={styles.clock} title="Best observed clock synchronization round trip">
+              Clock sync ±{Math.ceil(clock.roundTripMs / 2)} ms
+            </p>
+          )}
+        </>
       )}
-
-      {captureState?.phase === 'completed' && (
-        <div className="border-y border-[var(--success)]/35 py-6 text-center" role="status">
-          <h3 className="text-xl font-semibold">Six moments, one shared session</h3>
-          <p className="mt-2 text-sm text-[var(--text-secondary)]">Both participants’ twelve private photos were verified. The classic four-photo editor remains separate.</p>
-        </div>
-      )}
-
-      <div className="flex flex-wrap justify-center gap-3">
-        {webrtc.error && webrtc.error.code !== 'access_lost' && (
-          <button type="button" onClick={webrtc.reconnect} className="min-h-11 rounded-lg border border-[var(--border-active)] px-5 text-sm font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--primary)]">
-            {webrtc.error.code === 'another_tab' ? 'Use This Tab' : 'Reconnect Cameras'}
-          </button>
-        )}
-        <button type="button" onClick={camera.stopCamera} className="min-h-11 px-4 text-sm text-[var(--text-secondary)] underline underline-offset-4 hover:text-[var(--text-primary)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--primary)]">
-          Stop Sharing Camera
-        </button>
-      </div>
     </section>
   )
 }

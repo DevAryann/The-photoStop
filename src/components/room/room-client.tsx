@@ -8,6 +8,7 @@ import { useCamera } from '@/hooks/use-camera'
 import { useRoomWebRtc } from '@/hooks/use-room-webrtc'
 import { CameraView } from '@/components/camera/camera-view'
 import { SynchronizedCaptureView } from '@/components/camera/synchronized-capture-view'
+import shootStyles from '@/components/camera/synchronized-capture-view.module.css'
 import { PhotoStripEditor } from '@/components/editor/photo-strip-editor'
 import {
   PhotoStripProvider,
@@ -33,13 +34,14 @@ import { ReadyStep } from '@/components/wizard/steps/ready-step'
 import { SizeStep } from '@/components/wizard/steps/size-step'
 import setupStyles from '@/components/wizard/steps/setup-steps.module.css'
 import {
-  getSetupStep,
+  getSetupUrlStep,
   readRoomSetup,
   restoreRoomSetup,
   saveRoomSetup,
   type RoomSetup,
   type RoomSetupStage,
   type RoomSetupStep,
+  type RoomSetupUrlStep,
 } from '@/lib/room-setup'
 import {
   isRoomFinalization,
@@ -56,7 +58,7 @@ interface RoomClientProps {
   initialFinalization: RoomFinalization | null
   roomExpiresAt: string
   initialCaptureExperience: 'synchronized' | 'classic'
-  initialSetupStep: RoomSetupStep | null
+  initialSetupStep: RoomSetupUrlStep | null
   skipSetup: boolean
 }
 
@@ -226,8 +228,12 @@ function RoomSession({
     () => updatedSetup ?? restoreRoomSetup(setupSnapshot, initialSetupStep, roomState),
     [updatedSetup, setupSnapshot, initialSetupStep, roomState],
   )
-  const setupStep = canUseSetup ? getSetupStep(setup.stage) : null
+  const setupUrlStep = canUseSetup ? getSetupUrlStep(setup.stage) : null
+  const setupStep = setupUrlStep === 'shoot' ? null : setupUrlStep
   const setupScreen = setupStep ? SETUP_SCREENS[setupStep] : null
+  const showCamera = !setupScreen && isActive && !isFinalized && viewMode === 'camera' &&
+    !hasLostRoomAccess && !completedCaptureId
+  const isSynchronizedShoot = showCamera && captureExperience === 'synchronized'
   const setupHeadingRef = useRef<HTMLHeadingElement>(null)
   const { stream, videoRef } = camera
 
@@ -253,18 +259,28 @@ function RoomSession({
   const continueAfterInvite = useCallback(() => updateSetup({ stage: 'size' }), [updateSetup])
 
   useEffect(() => {
-    if (!canUseSetup || setupSnapshot === undefined) return
-    if (!updatedSetup) saveRoomSetup(code, setup)
-
-    const url = new URL(window.location.href)
-    if (setupStep) url.searchParams.set('step', setupStep)
-    else url.searchParams.delete('step')
-    if (url.href !== window.location.href) window.history.replaceState(null, '', url)
-  }, [canUseSetup, code, setupSnapshot, setup, setupStep, updatedSetup])
+    // A direct Shoot link only selects a view; it must not overwrite setup saved by this tab.
+    if (canUseSetup && setupSnapshot !== undefined && !updatedSetup && initialSetupStep !== 'shoot') {
+      saveRoomSetup(code, setup)
+    }
+  }, [canUseSetup, code, initialSetupStep, setupSnapshot, setup, updatedSetup])
 
   useEffect(() => {
-    if (hasHydrated && canUseSetup) setupHeadingRef.current?.focus()
-  }, [canUseSetup, hasHydrated, setupStep])
+    if (canUseSetup ? setupSnapshot === undefined : !showCamera) return
+    const url = new URL(window.location.href)
+    const step = isSynchronizedShoot ? 'shoot' : setupStep
+    if (step) url.searchParams.set('step', step)
+    else url.searchParams.delete('step')
+
+    if (showCamera && captureExperience === 'classic') url.searchParams.set('experience', 'classic')
+    else if (url.searchParams.get('experience') === 'classic') url.searchParams.delete('experience')
+
+    if (url.href !== window.location.href) window.history.replaceState(null, '', url)
+  }, [canUseSetup, captureExperience, isSynchronizedShoot, setupSnapshot, setupStep, showCamera])
+
+  useEffect(() => {
+    if (hasHydrated && (canUseSetup || isSynchronizedShoot)) setupHeadingRef.current?.focus()
+  }, [canUseSetup, hasHydrated, isSynchronizedShoot, setupStep])
 
   const handleCopyCode = async () => {
     let message = 'Select the code and copy it.'
@@ -683,55 +699,10 @@ function RoomSession({
     setIsEndDialogOpen(true)
   }
 
-  return (
-    <WizardShell
-      expiresAt={roomExpiresAt}
-      currentStep={setupStep === 'ready' ? 'Shoot' : setupStep ? 'Frame' : currentStep}
-      completedSteps={setupStep === 'ready' ? ['Frame'] : setupStep ? undefined : completedSteps}
-      back={back}
-    >
-      {setupScreen ? (
-        <section className={setupStyles.step} aria-labelledby="room-setup-title">
-          <div className={setupStyles.intro}>
-            <h1 id="room-setup-title" tabIndex={-1} ref={setupHeadingRef}>{setupScreen.title}</h1>
-            <p>{setupScreen.subtitle}</p>
-          </div>
-          {setupStep === 'booth' && <BoothStep selected={setup.boothId} onSelect={(boothId) => updateSetup({ boothId })} />}
-          {setupStep === 'invite' && (
-            <InviteStep
-              code={code}
-              joined={isActive}
-              autoAdvance={setup.stage === 'invite'}
-              onContinue={continueAfterInvite}
-              onEndRoom={isHost ? openEndRoomDialog : undefined}
-            />
-          )}
-          {setupStep === 'size' && <SizeStep selected={setup.sizeId} onSelect={(sizeId) => updateSetup({ sizeId })} />}
-          {setupStep === 'frame' && <FrameStep selected={setup.frameId} onSelect={(frameId) => updateSetup({ frameId })} />}
-          {setupStep === 'ready' && (
-            <ReadyStep
-              camera={camera}
-              webrtc={webrtc}
-              localLabel={localCameraLabel}
-              remoteLabel={remoteCameraLabel}
-              roomActive={isActive}
-              backgroundId={setup.backgroundId}
-              filterId={setup.filterId}
-              onBackgroundChange={(backgroundId) => updateSetup({ backgroundId })}
-              onFilterChange={(filterId) => updateSetup({ filterId })}
-              onContinue={() => updateSetup({ stage: setupScreen.next })}
-            />
-          )}
-          {setupStep !== 'ready' && (setupStep !== 'invite' || isActive) && (
-            <div className={setupStyles.nextBar}>
-              <Button onClick={() => updateSetup({ stage: setupScreen.next })}>Next</Button>
-            </div>
-          )}
-        </section>
-      ) : (
-        <>
+  const roomDetails = (
+    <>
         {/* Room Status - Only show when camera view is active */}
-        {!isFinalized && viewMode === 'camera' && (
+        {!isSynchronizedShoot && !isFinalized && viewMode === 'camera' && (
           <div className="flex flex-col items-center gap-4 text-center">
             <div className="grid size-14 place-items-center rounded-full bg-surface-pink text-pink-700" aria-hidden="true">
               {isWaiting ? (
@@ -962,11 +933,76 @@ function RoomSession({
             )}
           </div>
         )}
+    </>
+  )
 
-        {/* Camera View - Only shown when room is active and in camera mode */}
-        {isActive && !isFinalized && viewMode === 'camera' && (
-          <div className="legacy-room flex w-full flex-col gap-5 rounded-booth-lg p-3 sm:p-6">
-            <div className="flex w-full items-center justify-center gap-1 rounded-lg border border-[var(--border)] bg-[var(--surface)] p-1" role="group" aria-label="Capture experience">
+  const wizard = (
+    <WizardShell
+      expiresAt={roomExpiresAt}
+      currentStep={setupStep === 'ready' ? 'Shoot' : setupStep ? 'Frame' : currentStep}
+      completedSteps={setupStep === 'ready' ? ['Frame'] : setupStep ? undefined : completedSteps}
+      back={back}
+    >
+      {setupScreen ? (
+        <section className={setupStyles.step} aria-labelledby="room-setup-title">
+          <div className={setupStyles.intro}>
+            <h1 id="room-setup-title" tabIndex={-1} ref={setupHeadingRef}>{setupScreen.title}</h1>
+            <p>{setupScreen.subtitle}</p>
+          </div>
+          {setupStep === 'booth' && <BoothStep selected={setup.boothId} onSelect={(boothId) => updateSetup({ boothId })} />}
+          {setupStep === 'invite' && (
+            <InviteStep
+              code={code}
+              joined={isActive}
+              autoAdvance={setup.stage === 'invite'}
+              onContinue={continueAfterInvite}
+              onEndRoom={isHost ? openEndRoomDialog : undefined}
+            />
+          )}
+          {setupStep === 'size' && <SizeStep selected={setup.sizeId} onSelect={(sizeId) => updateSetup({ sizeId })} />}
+          {setupStep === 'frame' && <FrameStep selected={setup.frameId} onSelect={(frameId) => updateSetup({ frameId })} />}
+          {setupStep === 'ready' && (
+            <ReadyStep
+              camera={camera}
+              webrtc={webrtc}
+              localLabel={localCameraLabel}
+              remoteLabel={remoteCameraLabel}
+              roomActive={isActive}
+              backgroundId={setup.backgroundId}
+              filterId={setup.filterId}
+              onBackgroundChange={(backgroundId) => updateSetup({ backgroundId })}
+              onFilterChange={(filterId) => updateSetup({ filterId })}
+              onContinue={() => updateSetup({ stage: setupScreen.next })}
+            />
+          )}
+          {setupStep !== 'ready' && (setupStep !== 'invite' || isActive) && (
+            <div className={setupStyles.nextBar}>
+              <Button onClick={() => updateSetup({ stage: setupScreen.next })}>Next</Button>
+            </div>
+          )}
+        </section>
+      ) : (
+        <>
+        {!isSynchronizedShoot && roomDetails}
+
+        {showCamera && (
+          <div className="flex w-full min-w-0 flex-col gap-4">
+            {isSynchronizedShoot && (
+              <SynchronizedCaptureView
+                roomCode={code}
+                camera={camera}
+                webrtc={webrtc}
+                localLabel={localCameraLabel}
+                remoteLabel={remoteCameraLabel}
+                headingRef={setupHeadingRef}
+                captureSignalVersion={captureSignalVersion}
+                subscriptionVersion={subscriptionVersion}
+                onCaptureActivityChange={setIsCapturing}
+                onSessionCompleted={handleSynchronizedCompleted}
+              />
+            )}
+
+            <div className={shootStyles.experience} role="group" aria-label="Capture experience">
               <button
                 type="button"
                 onClick={() => {
@@ -974,7 +1010,7 @@ function RoomSession({
                   setCaptureExperience('synchronized')
                 }}
                 aria-pressed={captureExperience === 'synchronized'}
-                className={`min-h-11 flex-1 rounded-md px-3 text-sm font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--primary)] ${captureExperience === 'synchronized' ? 'bg-[var(--canvas)] text-[var(--text-primary)]' : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'}`}
+                className="booth-focus"
               >
                 Together · 6 moments
               </button>
@@ -985,36 +1021,33 @@ function RoomSession({
                   setCaptureExperience('classic')
                 }}
                 aria-pressed={captureExperience === 'classic'}
-                className={`min-h-11 flex-1 rounded-md px-3 text-sm font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--primary)] ${captureExperience === 'classic' ? 'bg-[var(--canvas)] text-[var(--text-primary)]' : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'}`}
+                className="booth-focus"
               >
                 Classic · 4 photos
               </button>
             </div>
 
-            {captureExperience === 'synchronized' ? (
-              <SynchronizedCaptureView
-                roomCode={code}
-                camera={camera}
-                webrtc={webrtc}
-                localLabel={localCameraLabel}
-                remoteLabel={remoteCameraLabel}
-                captureSignalVersion={captureSignalVersion}
-                subscriptionVersion={subscriptionVersion}
-                onCaptureActivityChange={setIsCapturing}
-                onSessionCompleted={handleSynchronizedCompleted}
-              />
-            ) : (
-              <CameraView
-                camera={camera}
-                webrtc={webrtc}
-                localLabel={localCameraLabel}
-                remoteLabel={remoteCameraLabel}
-                onReviewOpen={() => setViewMode('review')}
-                onPhotosReady={handlePhotosReady}
-                onCaptureActivityChange={setIsCapturing}
-              />
+            {!isSynchronizedShoot && (
+              <div className="legacy-room w-full rounded-booth-lg p-3 sm:p-6">
+                <CameraView
+                  camera={camera}
+                  webrtc={webrtc}
+                  localLabel={localCameraLabel}
+                  remoteLabel={remoteCameraLabel}
+                  onReviewOpen={() => setViewMode('review')}
+                  onPhotosReady={handlePhotosReady}
+                  onCaptureActivityChange={setIsCapturing}
+                />
+              </div>
             )}
           </div>
+        )}
+
+        {isSynchronizedShoot && (
+          <details className={shootStyles.roomDetails}>
+            <summary>Room details</summary>
+            <div className="mt-2 grid gap-4">{roomDetails}</div>
+          </details>
         )}
 
         {/* Review Screen - 4 photos captured, ready to edit or retake */}
@@ -1176,7 +1209,9 @@ function RoomSession({
                 setIsEndDialogOpen(false)
               }
             }}
-            className="legacy-room m-auto w-[min(28rem,calc(100vw-2rem))] rounded-xl border border-[var(--border-active)] bg-[var(--surface)] p-0 text-[var(--text-primary)] shadow-[0_24px_80px_rgba(0,0,0,0.55)] backdrop:bg-black/80 backdrop:backdrop-blur-sm"
+            className={`m-auto w-[min(28rem,calc(100vw-2rem))] border p-0 ${isSynchronizedShoot
+              ? `${shootStyles.endRoomDialog} rounded-booth-xl border-line bg-surface text-ink shadow-booth-lg backdrop:bg-ink/45`
+              : 'legacy-room rounded-xl border-[var(--border-active)] bg-[var(--surface)] text-[var(--text-primary)] shadow-[0_24px_80px_rgba(0,0,0,0.55)] backdrop:bg-black/80 backdrop:backdrop-blur-sm'}`}
           >
             <div className="flex flex-col gap-6 p-6" aria-busy={isEndingRoom}>
               <div className="flex items-start gap-4">
@@ -1211,7 +1246,7 @@ function RoomSession({
                   disabled={isEndingRoom}
                   className="min-h-11 rounded-lg border border-[var(--border-active)] px-5 py-2.5 font-semibold text-[var(--text-primary)] transition-colors hover:bg-[var(--canvas)] disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--primary)]"
                 >
-                  Keep Room Open
+                  Keep room open
                 </button>
                 <button
                   type="button"
@@ -1219,12 +1254,18 @@ function RoomSession({
                   disabled={isEndingRoom}
                   className="min-h-11 rounded-lg bg-[var(--error)] px-5 py-2.5 font-semibold text-[#210406] transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--error)]"
                 >
-                  {isEndingRoom ? 'Ending Room…' : 'End Room for Everyone'}
+                  {isEndingRoom ? 'Ending room…' : 'End room for everyone'}
                 </button>
               </div>
             </div>
           </dialog>
         )}
     </WizardShell>
+  )
+
+  return (
+    <div className={shootStyles.roomShell} data-shoot={isSynchronizedShoot} data-capturing={isSynchronizedShoot && isCapturing}>
+      {wizard}
+    </div>
   )
 }

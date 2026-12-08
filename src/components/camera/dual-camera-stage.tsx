@@ -5,6 +5,7 @@ import type {
   RoomWebRtcError,
   RoomWebRtcStatus,
 } from '@/hooks/use-room-webrtc'
+import styles from './synchronized-capture-view.module.css'
 
 interface DualCameraStageProps {
   localVideoRef: RefObject<HTMLVideoElement | null>
@@ -86,22 +87,20 @@ export function DualCameraStage({
 
   if (variant === 'paired') {
     return (
-      <div className="relative grid w-full grid-cols-2 gap-2 overflow-hidden rounded-xl bg-[#070a0f] p-2 shadow-[0_24px_70px_-34px_rgba(255,74,125,0.45)] sm:gap-3 sm:p-3">
-        <div className="relative aspect-[3/4] overflow-hidden rounded-lg bg-[var(--canvas)] sm:aspect-[4/3]">
+      <div className={styles.stage}>
+        <div className={styles.cameraTile}>
           <video
             ref={localVideoRef}
             autoPlay
             playsInline
             muted
             aria-label={`${localLabel} camera preview`}
-            className="h-full w-full -scale-x-100 object-cover"
+            className="-scale-x-100"
           />
-          <span className="absolute bottom-2 left-2 max-w-[calc(100%-1rem)] truncate rounded bg-black/70 px-2 py-1 text-xs font-semibold text-white">
-            {localLabel}
-          </span>
+          <span className={styles.participantPill}>{localLabel}</span>
         </div>
 
-        <div className="relative aspect-[3/4] overflow-hidden rounded-lg bg-[var(--canvas)] sm:aspect-[4/3]">
+        <div className={styles.cameraTile}>
           {remoteStream ? (
             <video
               ref={remoteVideoRef}
@@ -109,20 +108,15 @@ export function DualCameraStage({
               playsInline
               muted
               aria-label={`${remoteLabel} live camera`}
-              className="h-full w-full object-cover"
             />
           ) : (
-            <div className="flex h-full items-center justify-center bg-[linear-gradient(145deg,#101722_0%,#090d14_70%)] px-4 text-center">
-              <p className="text-sm font-medium text-[var(--text-secondary)]">
-                {getEmptyStateCopy(connectionStatus, connectionError)}
-              </p>
+            <div className={styles.cameraEmpty}>
+              <p>{getEmptyStateCopy(connectionStatus, connectionError)}</p>
             </div>
           )}
-          <span className="absolute bottom-2 left-2 max-w-[calc(100%-1rem)] truncate rounded bg-black/70 px-2 py-1 text-xs font-semibold text-white">
-            {remoteLabel}
-          </span>
-          <span className="absolute top-2 right-2 flex items-center gap-1.5 rounded-full bg-black/70 px-2 py-1 text-[0.6875rem] font-semibold text-white">
-            <span className={`size-1.5 rounded-full ${statusDetails.dotClassName}`} aria-hidden="true" />
+          <span className={styles.participantPill}>{remoteLabel}</span>
+          <span className={styles.connectionPill}>
+            <span className={`size-1.5 shrink-0 rounded-full ${connectionStatus === 'idle' ? 'bg-ink-3' : statusDetails.dotClassName}`} aria-hidden="true" />
             {statusDetails.label}
           </span>
         </div>

@@ -8,6 +8,7 @@ export const BACKGROUND_IDS = ['none', 'blush', 'peach', 'lilac', 'mint', 'sky',
 export const FILTER_IDS = ['none', 'soft', 'warm', 'mono', 'vivid'] as const
 
 export type RoomSetupStep = (typeof SETUP_STEPS)[number]
+export type RoomSetupUrlStep = RoomSetupStep | 'shoot'
 export type BoothId = (typeof BOOTH_IDS)[number]
 export type SizeId = (typeof SIZE_IDS)[number]
 export type FrameId = (typeof FRAME_IDS)[number]
@@ -34,9 +35,10 @@ function normalizeSetupStep(value: unknown): RoomSetupStep | null {
   return isAllowed(SETUP_STEPS, value) ? value : null
 }
 
-export function getSetupStep(stage: RoomSetupStage): RoomSetupStep | null {
+export function getSetupUrlStep(stage: RoomSetupStage): RoomSetupUrlStep {
   if (stage === 'invite-review') return 'invite'
-  return normalizeSetupStep(stage)
+  if (stage === 'camera') return 'shoot'
+  return stage
 }
 
 function setupKey(code: string) {
@@ -61,7 +63,7 @@ export function saveRoomSetup(code: string, setup: RoomSetup) {
 
 export function restoreRoomSetup(
   snapshot: string | null | undefined,
-  requestedStep: RoomSetupStep | null,
+  requestedStep: RoomSetupUrlStep | null,
   roomState: RoomState,
 ): RoomSetup {
   let stored: Partial<Record<keyof RoomSetup, unknown>> = {}
@@ -74,11 +76,12 @@ export function restoreRoomSetup(
     }
   }
 
-  let stage: RoomSetupStage = requestedStep ?? normalizeSetupStep(stored.stage) ?? 'booth'
-  if ((!requestedStep || requestedStep === 'invite') && stored.stage === 'invite-review') {
-    stage = roomState === 'active' ? 'invite-review' : 'invite'
-  } else if (!requestedStep && stored.stage === 'camera') {
+  const requestedStage = requestedStep === 'shoot' ? 'camera' : requestedStep
+  let stage: RoomSetupStage = requestedStage ?? normalizeSetupStep(stored.stage) ?? 'booth'
+  if (requestedStage === 'camera' || (!requestedStage && stored.stage === 'camera')) {
     stage = roomState === 'active' ? 'camera' : 'invite'
+  } else if ((!requestedStage || requestedStage === 'invite') && stored.stage === 'invite-review') {
+    stage = roomState === 'active' ? 'invite-review' : 'invite'
   }
 
   return {

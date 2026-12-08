@@ -7,7 +7,7 @@ import { CaptureGalleryClient } from '@/components/gallery/capture-gallery-clien
 import { galleryFailure } from '@/lib/capture-gallery-api'
 import { loadCaptureGallery } from '@/lib/capture-gallery-server'
 import type { CaptureGalleryFailure, CaptureGalleryResponse } from '@/lib/capture-gallery'
-import type { RoomSetupStep } from '@/lib/room-setup'
+import type { RoomSetupUrlStep } from '@/lib/room-setup'
 
 export const dynamic = 'force-dynamic'
 
@@ -93,8 +93,8 @@ export default async function RoomPage({ params, searchParams }: RoomPageProps) 
   // Discover durable completion before mounting camera consent or WebRTC. The
   // explicit classic link preserves its separate four-photo context and editor.
   const classicRequested = experience === 'classic'
-  const initialSetupStep: RoomSetupStep | null =
-    step === 'booth' || step === 'invite' || step === 'size' || step === 'frame' || step === 'ready'
+  const initialSetupStep: RoomSetupUrlStep | null =
+    step === 'booth' || step === 'invite' || step === 'size' || step === 'frame' || step === 'ready' || step === 'shoot'
       ? step
       : null
   let skipSetup = classicRequested
@@ -118,8 +118,8 @@ export default async function RoomPage({ params, searchParams }: RoomPageProps) 
       </main>
     }
     // Sharing a camera can initialize a session while either participant is
-    // still in setup. Explicit setup links restore their step; bare links resume Shoot.
-    skipSetup = result?.status === 'not_ready' && initialSetupStep === null
+    // still in setup. Pre-shoot links restore their step; bare and Shoot links resume capture.
+    skipSetup = result?.status === 'not_ready' && (initialSetupStep === null || initialSetupStep === 'shoot')
   }
 
   // Access granted - render client component with real-time subscription
