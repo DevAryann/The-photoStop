@@ -1,6 +1,6 @@
 # Photobooth progress ledger
 
-**Snapshot:** 2026-12-08 · code `d94607b` · **This file records reality, not intent.**
+**Snapshot:** 2026-12-08 · code `0f2ef0d` · **This file records reality, not intent.**
 
 [Roadmap](MASTER_ROADMAP.md) · [MVP scope](MVP_SCOPE.md) · [Design system](../DESIGN.md) · [UI spec](../UI_CLONE_SPEC.md) · [Workflow](DEVELOPMENT_WORKFLOW.md)
 
@@ -25,12 +25,12 @@ Status vocabulary: **A** verified · **B** implemented, not fully verified · **
 | Field | Value |
 | --- | --- |
 | Launch definition | [MVP_SCOPE.md](MVP_SCOPE.md) — active |
-| Last shipped capability | M2.3 pick your 4 + config v2 setup: `src/lib/capture-composition.ts` now requires `boothId`/`sizeId`/`frameId` in a v2 config and derives the strip colour from the frame (`ROOM_FRAME_COLORS` in `src/lib/room-setup.ts`); `src/lib/capture-composition-client.ts` saves the booth/size/frame the room already chose and maps the older background presets; `supabase/migrations/010_composition_config_v2.sql` enforces the same closed shape and canonical colour; the pick preview renders the saved frame and a per-size strip width (`d94607b`, 2026-12-08) |
-| Active milestone | **M2 — camera setup, shoot, pick + config v2** (in progress); **M1 — brand and wizard shell** stays open until its verification and remaining UI kit land |
-| Active task | M2 close-out — dry-run and apply the revised migration `010` on `faiwhrqwpakfrnrdpmvi`, live composition GET/PUT, two-device pick sync at 375/768/1440, and a visual pass on the new frame/size preview; M1 close-out (verify `9162e37`, `3118e2b`, `68083f0`, `3761ab7`, `d94607b`, remaining UI kit) still outstanding |
-| Next task | Apply `010` on `faiwhrqwpakfrnrdpmvi`, exercise the picker on two devices, then M3 style/decorate |
-| Blocked / waiting on you | Migration `009` confirmed applied on `faiwhrqwpakfrnrdpmvi` — `to_regclass`/`to_regprocedure` resolve `capture_compositions` and both RPCs (SQL editor, 2026-12-07); `010` was rewritten in `d94607b`, so the 2026-12-07 dry run does not cover the current text, and it is still not applied — v2 saves carrying setup fields will fail `invalid_render_config` until it is; no two-device run, no 375/768/1440 visual check and no live composition GET/PUT; booth/size/frame now travel in a saved draft, but the setup flow still reads per-device `sessionStorage` and shares nothing until someone saves; get-ready toolbar is reduced versus the spec (`1 by 1`, `Guide`, `Flash`, `Flip` absent); ngrok tunnel origin path untested |
-| Working tree | Clean at `d94607b`; `supabase/.temp/` is untracked and ignored since `fac6335`, so CLI cache churn can no longer dirty the tree |
+| Last shipped capability | M3.1 filter screen + shared filter presets, plus the M2 config-v2 repair: new `src/components/wizard/steps/style-step.tsx` + `.module.css` mount `?step=style` ("Pick a filter") with eight preset cards, a filtered sample from slot 0, a live strip preview and a revision-checked "Save filter"; `src/lib/photo-filters.ts` becomes the single filter list (eight presets + three legacy ids) consumed by the style step, the editor, the draft panel and the strip preview shown in the pick step; `supabase/migrations/010_composition_config_v2.sql` parenthesizes its `CASE` and allowlists all 11 filter ids, and new `011_repair_composition_validators.sql` re-applies both validator bodies with the v2 setup fields and the 11-filter list; `009`–`011` are applied on `faiwhrqwpakfrnrdpmvi` with the live bodies matching the repo (`0f2ef0d`, 2026-12-08; docs follow-up `a1a56fd`) |
+| Active milestone | **M2 — camera setup, shoot, pick + config v2** (close-out); **M3 — style/decorate/render/lock/done** now started with its filter screen only; **M1 — brand and wizard shell** stays open until its verification and remaining UI kit land |
+| Active task | M2 close-out — two-device pick sync at 375/768/1440, a visual pass on the pick and style previews, a live composition GET/PUT, and a disposable replay of `009`–`011` before M2 is called done; then M3 decorate + caption. M1 close-out (verify `9162e37`, `3118e2b`, `68083f0`, `3761ab7`, `d94607b`, `0f2ef0d`, remaining UI kit) still outstanding |
+| Next task | M3 decorate screen — stickers (fixed anchors, max 8) + caption, then the shared strip renderer; M2 two-device run stays open in parallel |
+| Blocked / waiting on you | The migration blocker is closed: `011` was pushed to `faiwhrqwpakfrnrdpmvi` on 2026-12-08, the MD5 of whitespace-stripped `prosrc` matches this repo for both validators, and live calls accept the v2 setup config and all 11 filters while rejecting the malformed cases. Still unverified: no two-device pick sync, no 375/768/1440 visual check, no live composition GET/PUT, and no disposable replay of `009`–`011`, which `MASTER_ROADMAP.md` lists as an M2 risk — `011` went straight to production. Also: the setup flow still reads per-device `sessionStorage` and shares nothing until someone saves a draft; get-ready toolbar is reduced versus the spec (`1 by 1`, `Guide`, `Flash`, `Flip` absent); the style step has no browser run; ngrok tunnel origin path untested |
+| Working tree | Clean at `0f2ef0d`; `a1a56fd` is the docs sync. `supabase/.temp/` is untracked and ignored since `fac6335`, so CLI cache churn cannot dirty the tree |
 
 ### What changed on 2026-12-03 (docs + tooling committed)
 
@@ -58,8 +58,8 @@ Updated `UI_CLONE_SPEC.md` (§1, §4–§6, screen/code and acceptance maps),
 | Milestone | State | Evidence |
 | --- | --- | --- |
 | M1 — brand + wizard shell | **In progress** | `9162e37` (2026-12-06): booth/invite/size/frame steps, join-from-invite link, `?step=` restore and sessionStorage setup state. Earlier `0526cf4` (2026-12-05): light/pink tokens + Nunito, `ui/button`, wizard shell/step rail/timer/back pills, restyled home and room entry/ended states. Verification for `9162e37` unrecorded; UI kit beyond `ui/button` and shared setup persistence still missing |
-| M2 — ready/shoot/pick + config v2 | **In progress** | `3118e2b` (2026-12-07): M2.1 get ready screen — new `ready-step.tsx` + `.module.css` with paired local/partner stage, Background/Face filter tabs (6 backgrounds + none, 4 CSS filters + none), six-slot order row, 3s countdown and disabled Song, "I'm ready" gated on an active room; setup flow is now frame → ready → camera and `?step=ready` restores. `68083f0` (2026-12-08): M2.2 shoot screen restyled — its own `?step=shoot` and "Say cheese" heading outside the setup shell, paired light stage with in-stage countdown/flash, six progress dots, latest-pair thumbnails, retry and readiness actions, classic experience kept behind the legacy styling; capture logic untouched. Deliverables 4 and 6 now exist and 5 is partial. `3761ab7` (2026-12-08): M2.3 pick your 4 + config v2 — new `wizard/steps/pick-step.tsx` + module (12-photo grid, numbered badges, replace-oldest, slot moves, live four-slot strip), `composition-strip-preview` resolves exactly four saved picks, `schemaVersion: 2` + `selectedPhotos` validated on client and server against the authorized gallery snapshot, the composition route derives the session from the gallery instead of the client, and migration `010` extends the validator while keeping v1 drafts valid. Still open: `010` unapplied, no live composition GET/PUT or save, ready-step presets still preview-only and per device, no two-device or visual run. `d94607b` (2026-12-08): config v2 setup — v2 now requires `boothId`/`sizeId`/`frameId` in `src/lib/capture-composition.ts` and, with the canonical frame colour, in `supabase/migrations/010_composition_config_v2.sql`; `src/lib/capture-composition-client.ts` resolves and saves the room's setup and honours the old background presets, and the pick preview uses the saved frame and per-size width (`src/lib/capture-strip-preview.ts`). Started before M1 close-out |
-| M3 — style/decorate/render/lock/done | **Not started** | — |
+| M2 — ready/shoot/pick + config v2 | **In progress** | `3118e2b` (2026-12-07): M2.1 get ready screen — new `ready-step.tsx` + `.module.css` with paired local/partner stage, Background/Face filter tabs (6 backgrounds + none, 4 CSS filters + none), six-slot order row, 3s countdown and disabled Song, "I'm ready" gated on an active room; setup flow is now frame → ready → camera and `?step=ready` restores. `68083f0` (2026-12-08): M2.2 shoot screen restyled — its own `?step=shoot` and "Say cheese" heading outside the setup shell, paired light stage with in-stage countdown/flash, six progress dots, latest-pair thumbnails, retry and readiness actions, classic experience kept behind the legacy styling; capture logic untouched. Deliverables 4 and 6 now exist and 5 is partial. `3761ab7` (2026-12-08): M2.3 pick your 4 + config v2 — new `wizard/steps/pick-step.tsx` + module (12-photo grid, numbered badges, replace-oldest, slot moves, live four-slot strip), `composition-strip-preview` resolves exactly four saved picks, `schemaVersion: 2` + `selectedPhotos` validated on client and server against the authorized gallery snapshot, the composition route derives the session from the gallery instead of the client, and migration `010` extends the validator while keeping v1 drafts valid. Still open: `010` unapplied, no live composition GET/PUT or save, ready-step presets still preview-only and per device, no two-device or visual run. `d94607b` (2026-12-08): config v2 setup — v2 now requires `boothId`/`sizeId`/`frameId` in `src/lib/capture-composition.ts` and, with the canonical frame colour, in `supabase/migrations/010_composition_config_v2.sql`; `src/lib/capture-composition-client.ts` resolves and saves the room's setup and honours the old background presets, and the pick preview uses the saved frame and per-size width (`src/lib/capture-strip-preview.ts`). Started before M1 close-out. `0f2ef0d` (2026-12-08): M2 config-v2 repair — migration `010` is repaired (the `CASE` parentheses plus an explicit 11-id filter allowlist) and `011` re-applies both validator bodies; the same commit adds the M3.1 filter screen and the shared filter list (recorded under M3). `009`/`010`/`011` are applied on `faiwhrqwpakfrnrdpmvi` and the live bodies match the repo, but no two-device pick sync, no 375/768/1440 visual pass, no live composition GET/PUT and no disposable replay are recorded |
+| M3 — style/decorate/render/lock/done | **In progress** | `0f2ef0d` (2026-12-08): deliverable 1 only — `src/components/wizard/steps/style-step.tsx` + `.module.css` render "Pick a filter" at `?step=style` with eight preset cards (`original`, `mono`, `retro`, `film`, `cool`, `peach`, `automat`, `tower`), a filtered sample card per filter, a live strip preview and a save that keeps `Saved` / `Not saved` / `Partner changed the strip` states; the pick step gains "Continue to filters" once four picks are saved. No decorate, renderer, lock or done screen. No browser or two-device run |
 | M4 — polish/cleanup/ship | **Not started** | — |
 
 ### Existing backend capabilities (reuse, do not rebuild)
@@ -69,10 +69,10 @@ Updated `UI_CLONE_SPEC.md` (§1, §4–§6, screen/code and acceptance maps),
 | Room create/join, capability auth, 30-min expiry | B | `c17e9ea`, admission/request suites |
 | Six-moment synchronized capture | B | `a84f1cb`, capture suite |
 | Twelve-photo read-only gallery | B | `a25138c`, gallery suite |
-| Shared composition draft (config/revision/lock column) | B | `1e9e497`, `69eb1bd`; `009` objects confirmed present on `faiwhrqwpakfrnrdpmvi` (2026-12-07); live GET/PUT still unexercised |
+| Shared composition draft (config/revision/lock column) | B | `1e9e497`, `69eb1bd`; `009` objects confirmed present on `faiwhrqwpakfrnrdpmvi` (2026-12-07); `010`+`011` applied there (2026-12-08) so the validator now accepts the v2 shape the client sends; live GET/PUT still unexercised |
 | Live strip preview over 12 photos | B | `16be8e1` |
 | Host lock + PNG export for synchronized flow | D | — |
-| Photo selection / setup / filter v2 | C | `3761ab7`: `selectedPhotos` (4 of 12) with server-side resolution against the gallery snapshot; `d94607b`: `boothId`/`sizeId`/`frameId` added to the v2 shape on client and in `010`, with the frame colour canonicalised; migration `010` application and any live GET/PUT still outstanding |
+| Photo selection / setup / filter v2 | B | `3761ab7`: `selectedPhotos` (4 of 12) with server-side resolution against the gallery snapshot; `d94607b`: `boothId`/`sizeId`/`frameId` in the v2 shape on client and in `010`, frame colour canonicalised; `0f2ef0d`: one filter list of eight presets + three legacy ids across pick/editor/draft/preview, and `011` re-applies both validators. `009`–`011` are applied on `faiwhrqwpakfrnrdpmvi` and the live bodies match the repo; a live GET/PUT and a saved v2 draft are still unexercised |
 
 ---
 
@@ -91,11 +91,11 @@ Updated `UI_CLONE_SPEC.md` (§1, §4–§6, screen/code and acceptance maps),
 - [ ] Get ready screen with split camera, backgrounds/filters, toolbar — partial in `3118e2b`: split stage, six-slot order row, 6+none backgrounds and 4+none filters ship; toolbar has only the 3s countdown and a disabled Song; filter/background are preview-only and per device
 - [x] Restyled synchronized capture (logic unchanged) — `68083f0` adds the shoot screen's own step/heading, paired light stage, countdown/flash, six progress dots, latest pair and retry controls; no test or visual check recorded
 - [x] Pick 4 of 12 with live strip and numbered slots — `3761ab7` adds `?step=pick`, numbered selection badges, replace-oldest, slot moves and the four-slot strip preview; no two-device or visual run recorded
-- [x] Composition config v2 + migration 010 — `3761ab7` shipped `schemaVersion: 2` + `selectedPhotos`; `d94607b` adds `boothId`/`sizeId`/`frameId` and the canonical frame colour on client and in `010`, keeping v1 drafts valid (18 composition + 18 client groups pass on that tree). `010` is still not applied to any database and no live save has been exercised
+- [x] Composition config v2 + migration 010 — `3761ab7` shipped `schemaVersion: 2` + `selectedPhotos`; `d94607b` adds `boothId`/`sizeId`/`frameId` and the canonical frame colour on client and in `010`; `0f2ef0d` parenthesizes the `CASE`, allowlists all 11 filter ids and adds `011_repair_composition_validators.sql`. `009`–`011` are applied on `faiwhrqwpakfrnrdpmvi`: `migration list` shows local + remote for all three, whitespace-stripped `prosrc` MD5 matches this repo for both validators, and live calls return true for the v2 config and false for an extra key, unknown booth, wrong frame colour, missing setup, duplicate slot, three photos, a `sepia` filter, an 81-char caption and a bad emoji. Still unverified: live GET/PUT, save, conflict, and a disposable replay
 - [x] Shared selection conflict state — `3761ab7` surfaces "Partner changed the strip" with a Load latest action in the picker; mocked in `test-capture-composition-client.mjs` only
 
 ### M3 — style and output
-- [ ] Eight filters with live preview
+- [x] Eight filters with live preview — `0f2ef0d` ships eight presets (`original`, `mono`, `retro`, `film`, `cool`, `peach`, `automat`, `tower`) in `src/lib/photo-filters.ts` with a filtered sample card, keyboard-navigable grid, a live strip preview and a persisted `photoFilter` save; the three legacy ids stay accepted. Source and contract tests only — no browser, two-device or 375/768/1440 visual check recorded
 - [ ] Stickers (fixed anchors) + caption; draw optional
 - [ ] Shared canvas renderer for preview and PNG
 - [ ] Host lock + read-only final
@@ -158,11 +158,75 @@ No application code was changed by the docs overhaul; these runs prove the worki
 
 **M2.3 config v2 setup checkpoint (`d94607b`, 2026-12-08):** the commit body records no test output, so these were run here on a clean tree at this commit, not supplied by the commit. `npm run test:capture` → **89 groups pass** (13 synchronized-capture, 30 capture-gallery, 18 capture-composition, 18 capture-composition-client, 10 capture-strip-preview). `npx --no-install tsc --noEmit --incremental false` → exit 0. `npm run lint` → **0 errors, 154 warnings**, none in the files this commit touched. `node scripts/test-webrtc.mjs` → 10 groups pass. `node scripts/test-webrtc-origin.mjs` → 15 groups pass. Everything is Node/contract level: compiled modules, mocked route calls, static markup, and SQL text patterns. Not run: `npm run build` (reserved for M4), any Postgres execution or dry run of the rewritten `010`, a two-device pick, and a 375/768/1440 visual check. The 2026-12-07 dry run predates this migration text and does not cover it.
 
+**M3.1 filter screen + M2 validator repair (`0f2ef0d`, 2026-12-08):** the commit body records no test output and no group counts were supplied for this checkpoint, so nothing here is a suite count. User-supplied on a clean tree at this commit: `npm run lint` → **0 errors, 154 warnings**; `npm run test:capture` → **all groups pass** (counts not supplied). `tsc`, `npm run build`, `node scripts/test-webrtc.mjs` and `node scripts/test-webrtc-origin.mjs` were not reported as run for this commit. The commit also extends `scripts/test-capture-strip-preview.mjs` (+211 lines), `test-capture-composition.mjs` (+33) and `test-capture-composition-client.mjs` (+58), so its group count is not comparable to the 89 groups recorded at `d94607b`.
+
+**Live database checks (`faiwhrqwpakfrnrdpmvi`, 2026-12-08, user-supplied, no repo output):** `npx supabase db push --remote` applied `011_repair_composition_validators.sql`, and `migration list` shows `009`, `010` and `011` as local + remote. The MD5 of whitespace-stripped `prosrc` matches this repo for `is_valid_capture_composition_config` (`0ef68b5f…`) and `is_valid_photo_strip_render_config` (`e3df58df…`), so the file and the server agree and the `010` body that predated its `CASE` fix is superseded by `011`. Live calls: a v2 setup config returns true; an extra key, unknown booth, wrong frame colour, missing setup, duplicate slot, three photos, a `sepia` filter, an 81-character caption and a bad emoji all return false; all 11 filters (original, vintage, grayscale, warm, mono, retro, film, cool, peach, automat, tower) return true; `anon` and `authenticated` still cannot execute either validator. This proves the validator functions only — not a saved draft, not a composition GET/PUT, and not that a browser can reach the style screen.
+
+**Docs sync (`a1a56fd`, 2026-12-08):** docs only (+6/−4 across `docs/UI_CLONE_SPEC.md`, `DEVELOPMENT_WORKFLOW.md`, `MASTER_ROADMAP.md`, `MVP_SCOPE.md`); it records `009`–`011` as applied on `faiwhrqwpakfrnrdpmvi` and notes the MD5 comparison method. No code or database change.
+
 ---
 
 ## 6. Session log (newest first, append-only)
 
 ```
+2026-12-08  0f2ef0d  feat(gallery): add the style step with shared photo filters
+  M3.1 filter screen checkpoint (19 files, +942/-103) that also carries the
+  M2 config-v2 validator repair and the Supabase MCP config; the user treats
+  it as one checkpoint, not separate milestones. New
+  wizard/steps/style-step.tsx (178 lines) and style-step.module.css (208)
+  mount ?step=style as "Pick a filter": a keyboard-navigable grid of eight
+  preset cards, each previewing the slot-0 pick through its CSS filter, a
+  live CompositionStripPreview picker, the saved filter's label, an
+  aria-live line with Saved / Not saved / Partner changed the strip, Load
+  latest, Retry draft and a Save filter button enabled only when the filter
+  differs from the acknowledged one. The back link asks before discarding an
+  unsaved filter, and a stored legacy filter is appended to the grid rather
+  than hidden.
+  New src/lib/photo-filters.ts is the single filter source: eight presets
+  (original, mono, retro, film, cool, peach, automat, tower) plus three
+  legacy ids (vintage, grayscale, warm) and PHOTO_FILTER_CSS.
+  photo-strip-finalization re-exports PhotoFilter and derives
+  FINALIZED_PHOTO_FILTERS from it; capture-strip-preview's
+  STRIP_PREVIEW_FILTERS becomes PHOTO_FILTER_CSS; the photo-strip-editor
+  (legacy ids only) and composition-draft read the same labels, and the
+  pick step shows the filter through CompositionStripPreview. pick-step.tsx
+  adds useRouter/useTransition, canContinue when the
+  draft is saved with four picks, a "Continue to filters" submit label and
+  navigation to ?step=style. gallery/page.tsx accepts step=style and titles
+  it "Pick a filter"; capture-gallery-client mounts StyleStep and shares one
+  stepProps object with PickStep.
+  supabase/migrations/010_composition_config_v2.sql parenthesizes the
+  backgroundColor CASE that plpgsql parsed wrong and moves photoFilter to an
+  explicit 11-id allowlist before substituting "original" for the classic
+  validator, so non-legacy presets no longer fail invalid_render_config. New
+  011_repair_composition_validators.sql (187 lines) CREATE OR REPLACEs both
+  validator bodies and re-revokes PUBLIC/anon/authenticated: the render
+  validator gains the 11 filter ids and the composition validator keeps the
+  closed v2 shape while accepting every preset.
+  Bundled unrelated tooling: opencode.jsonc adds the Supabase MCP remote
+  server for project ref faiwhrqwpakfrnrdpmvi.
+  Tests not recorded in this commit: the message lists none and no group
+  counts were supplied. User-supplied on a clean tree: npm run lint -> 0
+  errors, 154 warnings; npm run test:capture -> all groups pass. tsc, build,
+  test-webrtc and test-webrtc-origin were not reported for this commit. The
+  suites themselves grew (strip preview +211, composition client +58,
+  composition +33), so its group count is not comparable to 89 at d94607b.
+  Live, user-supplied: npx supabase db push --remote applied 011; migration
+  list shows 009/010/011 local + remote on faiwhrqwpakfrnrdpmvi;
+  whitespace-stripped prosrc MD5 matches the repo for both validators
+  (0ef68b5f..., e3df58df...). Calls: v2 config true; extra key, unknown
+  booth, wrong frame colour, missing setup, duplicate slot, three photos,
+  sepia, 81-char caption and bad emoji false; all 11 filters true; anon and
+  authenticated still cannot execute either validator.
+  Unverified: no live composition GET/PUT or saved v2 draft, no two-device
+  pick sync, no 375/768/1440 visual pass on pick or style, no npm run build
+  (M4 only), and no disposable replay of 009-011 -- 011 went straight to
+  production, which MASTER_ROADMAP lists as an M2 risk. Docs follow-up
+  a1a56fd syncs the migration status in MASTER_ROADMAP, MVP_SCOPE,
+  DEVELOPMENT_WORKFLOW and UI_CLONE_SPEC; docs only, no code.
+  Next: M3 decorate (stickers + caption), then the shared renderer, while
+  the M2 two-device close-out runs.
+
 2026-12-08  d94607b  feat(gallery): save the booth frame and size in the strip config
   M2.3 config v2 setup checkpoint (12 files, +432/-108). room-setup.ts adds
   ROOM_FRAME_COLORS, one canonical colour per frame (black #17171c, white
