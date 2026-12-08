@@ -1,6 +1,6 @@
 # Photobooth progress ledger
 
-**Snapshot:** 2026-12-07 · code `3118e2b` · **This file records reality, not intent.**
+**Snapshot:** 2026-12-08 · code `68083f0` · **This file records reality, not intent.**
 
 [Roadmap](MASTER_ROADMAP.md) · [MVP scope](MVP_SCOPE.md) · [Design system](../DESIGN.md) · [UI spec](../UI_CLONE_SPEC.md) · [Workflow](DEVELOPMENT_WORKFLOW.md)
 
@@ -25,12 +25,12 @@ Status vocabulary: **A** verified · **B** implemented, not fully verified · **
 | Field | Value |
 | --- | --- |
 | Launch definition | [MVP_SCOPE.md](MVP_SCOPE.md) — active |
-| Last shipped capability | M2.1 get ready screen: split local/partner camera, background and face-filter previews, six-slot order row, "I'm ready" (`3118e2b`, 2026-12-07) |
+| Last shipped capability | M2.2 restyled synchronized shoot: "Say cheese" heading and paired light stage, in-stage countdown/flash, six progress dots, latest-pair thumbnails, retry and readiness actions in the new visual language, with its own `?step=shoot` (`68083f0`, 2026-12-08) |
 | Active milestone | **M2 — camera setup, shoot, pick + config v2** (in progress); **M1 — brand and wizard shell** stays open until its verification and remaining UI kit land |
-| Active task | M2.2 — restyle the shoot screen; M1 close-out (verify `9162e37` and `3118e2b`, remaining UI kit) still outstanding |
-| Next task | Verify (`tsc`, `lint`, `test:capture`, `test-webrtc`, `test-webrtc-origin`, `build`) plus a 375/768/1440 and two-device ready check; then M2.2 shoot restyle |
-| Blocked / waiting on you | Migration `009` confirmed applied on `faiwhrqwpakfrnrdpmvi` — `to_regclass`/`to_regprocedure` resolve `capture_compositions` and both RPCs (SQL editor, 2026-12-07); `010` is not written and should be dry-run then pushed when config v2 lands; no test run recorded for `9162e37` or `3118e2b`; no visual 375/768/1440 check or two-device run; setup choices including the new background/filter are per-device `sessionStorage` only and not yet shared via the composition draft (M2 config v2); get-ready toolbar is reduced versus the spec (`1 by 1`, `Guide`, `Flash`, `Flip` absent); ngrok tunnel origin path untested |
-| Working tree | Ledger committed through `b29468a`; only `supabase/.temp/cli-latest` is modified (CLI version bump — never commit it) |
+| Active task | M2.3 — pick 4 of 12 with live strip; M1 close-out (verify `9162e37`, `3118e2b`, `68083f0`, remaining UI kit) still outstanding |
+| Next task | Verify (`tsc`, `lint`, `test:capture`, `test-webrtc`, `test-webrtc-origin`, `build`) plus a 375/768/1440 and two-device shoot check; then M2.3 pick 4 of 12 |
+| Blocked / waiting on you | Migration `009` confirmed applied on `faiwhrqwpakfrnrdpmvi` — `to_regclass`/`to_regprocedure` resolve `capture_compositions` and both RPCs (SQL editor, 2026-12-07); `010` is not written and should be dry-run then pushed when config v2 lands; no test run recorded for `9162e37`, `3118e2b` or `68083f0`; no visual 375/768/1440 check or two-device run; setup choices including the new background/filter are per-device `sessionStorage` only and not yet shared via the composition draft (M2 config v2); get-ready toolbar is reduced versus the spec (`1 by 1`, `Guide`, `Flash`, `Flip` absent); ngrok tunnel origin path untested |
+| Working tree | Ledger committed through `008793c`; only `supabase/.temp/cli-latest` is modified (CLI version bump — never commit it) |
 
 ### What changed on 2026-12-03 (docs + tooling committed)
 
@@ -58,7 +58,7 @@ Updated `UI_CLONE_SPEC.md` (§1, §4–§6, screen/code and acceptance maps),
 | Milestone | State | Evidence |
 | --- | --- | --- |
 | M1 — brand + wizard shell | **In progress** | `9162e37` (2026-12-06): booth/invite/size/frame steps, join-from-invite link, `?step=` restore and sessionStorage setup state. Earlier `0526cf4` (2026-12-05): light/pink tokens + Nunito, `ui/button`, wizard shell/step rail/timer/back pills, restyled home and room entry/ended states. Verification for `9162e37` unrecorded; UI kit beyond `ui/button` and shared setup persistence still missing |
-| M2 — ready/shoot/pick + config v2 | **In progress** | `3118e2b` (2026-12-07): M2.1 get ready screen — new `ready-step.tsx` + `.module.css` with paired local/partner stage, Background/Face filter tabs (6 backgrounds + none, 4 CSS filters + none), six-slot order row, 3s countdown and disabled Song, "I'm ready" gated on an active room; setup flow is now frame → ready → camera and `?step=ready` restores. Deliverables 3–6 (shoot, pick, config v2 + migration 010, shared draft) absent; the deliverable 2 presets ship preview-only and ready choices stay per device in `sessionStorage`. Verification unrecorded. Started before M1 close-out |
+| M2 — ready/shoot/pick + config v2 | **In progress** | `3118e2b` (2026-12-07): M2.1 get ready screen — new `ready-step.tsx` + `.module.css` with paired local/partner stage, Background/Face filter tabs (6 backgrounds + none, 4 CSS filters + none), six-slot order row, 3s countdown and disabled Song, "I'm ready" gated on an active room; setup flow is now frame → ready → camera and `?step=ready` restores. `68083f0` (2026-12-08): M2.2 shoot screen restyled — its own `?step=shoot` and "Say cheese" heading outside the setup shell, paired light stage with in-stage countdown/flash, six progress dots, latest-pair thumbnails, retry and readiness actions, classic experience kept behind the legacy styling; capture logic untouched. Deliverables 4–6 (pick, config v2 + migration 010, shared draft) absent; the deliverable 2 presets ship preview-only and ready choices stay per device in `sessionStorage`. Verification unrecorded for both. Started before M1 close-out |
 | M3 — style/decorate/render/lock/done | **Not started** | — |
 | M4 — polish/cleanup/ship | **Not started** | — |
 
@@ -89,7 +89,7 @@ Updated `UI_CLONE_SPEC.md` (§1, §4–§6, screen/code and acceptance maps),
 
 ### M2 — shoot and pick
 - [ ] Get ready screen with split camera, backgrounds/filters, toolbar — partial in `3118e2b`: split stage, six-slot order row, 6+none backgrounds and 4+none filters ship; toolbar has only the 3s countdown and a disabled Song; filter/background are preview-only and per device
-- [ ] Restyled synchronized capture (logic unchanged)
+- [x] Restyled synchronized capture (logic unchanged) — `68083f0` adds the shoot screen's own step/heading, paired light stage, countdown/flash, six progress dots, latest pair and retry controls; no test or visual check recorded
 - [ ] Pick 4 of 12 with live strip and numbered slots
 - [ ] Composition config v2 + migration 010
 - [ ] Shared selection conflict state
@@ -152,11 +152,53 @@ No application code was changed by the docs overhaul; these runs prove the worki
 
 **Migration 009 object check (2026-12-07, user-supplied SQL editor output, no commit):** ran `select to_regclass('public.capture_compositions'), to_regprocedure('public.load_capture_composition(text,text)'), to_regprocedure('public.save_capture_composition(text,text,jsonb,integer)')` against `faiwhrqwpakfrnrdpmvi`. All three resolve: `capture_compositions`, `load_capture_composition(text,text)`, `save_capture_composition(text,text,jsonb,integer)`. So `009` was genuinely applied, not merely marked applied, and the "009 unapplied" blocker is closed. Still unrecorded: column-level shape (does the table carry the `config`/`revision`/`locked_at` columns the RPCs read), a `migration list --remote` run, and any live GET/PUT against `/api/rooms/[code]/capture-session/composition`. Earlier log entries are left as written; the `3118e2b` note that says objects are unverified is superseded by this paragraph.
 
+**M2.2 shoot restyle (`68083f0`, 2026-12-08):** no verification output recorded for this commit. It changed 6 files (new `synchronized-capture-view.module.css` at 545 lines, plus `synchronized-capture-view.tsx`, `dual-camera-stage.tsx`, `room-client.tsx`, `src/lib/room-setup.ts` and `room/[code]/page.tsx`). `tsc`, `lint`, `npm run test:capture`, `node scripts/test-webrtc.mjs`, `node scripts/test-webrtc-origin.mjs` and `build` were not reported as run, and no shoot-screen test exists in `scripts/`. No 375/768/1440 or two-device check was reported. Evidence for this checkpoint is source existence only; the claim "capture logic unchanged" rests on the diff, which touches only the presentation block of `synchronized-capture-view.tsx`.
+
 ---
 
 ## 6. Session log (newest first, append-only)
 
 ```
+2026-12-08  68083f0  feat(rooms): restyle the synchronized shoot screen
+  M2.2 shoot checkpoint (6 files, +877/-254; 545 of the insertions are the
+  new CSS module). New camera/synchronized-capture-view.module.css rebuilds
+  the shoot screen on the light tokens: centered "Say cheese" h1, 48rem
+  single column, paired stage, participant and connection pills, six
+  progress dots with check marks, latest-pair photo grid, flash and
+  countdown overlays, notice, action bar, controls, clock line, a room-shell
+  wrapper driving data-shoot/data-capturing, and a room-details disclosure.
+  synchronized-capture-view.tsx drops the separate "Bring both cameras"
+  screen: an inactive camera renders a camera icon placeholder with "Your
+  camera is off" / "Allow camera access in your browser" and a Share my
+  camera CTA inside the same layout, so heading and progress row persist.
+  The six-cell moment grid becomes an ordered dot list built from
+  CAPTURE_MOMENT_COUNT with sr-only status text and aria-current; the
+  header clock moves to a footer "Clock sync ±n ms"; status copy is
+  rewritten; a new "Latest pair" section shows the last completed moment's
+  two signed previews with a "Photo secured" fallback; readiness, retry and
+  reconnect controls move to ui/button with secondary/primary variants;
+  the countdown now announces through a visually hidden aria-live region
+  instead of the overlay. New headingRef prop lets the room focus the shoot
+  heading. dual-camera-stage.tsx consumes the shared module for the paired
+  variant and dims an idle connection dot with bg-ink-3.
+  room-client.tsx adds the RoomSetupUrlStep split (setupUrlStep vs
+  setupStep), renders the synchronized shoot full width when there is no
+  setup screen, the room is active and viewMode is camera, keeps CameraView
+  and legacy-room styling for the classic experience, folds the old room
+  status block into a Room details <details> on the shoot, restyles the
+  end-room dialog for the shoot, lowercases the dialog buttons, and wraps
+  the wizard in a roomShell div. room-setup.ts replaces getSetupStep with
+  getSetupUrlStep (camera maps to 'shoot') and maps a requested shoot step
+  back to the camera stage in restoreRoomSetup; a direct shoot link no
+  longer overwrites saved setup. room/[code]/page.tsx accepts step=shoot
+  and resumes capture only for a bare link or a shoot link. Capture and
+  WebRTC logic is unchanged in this diff. Tests not recorded in this
+  commit: tsc, lint, test:capture, test-webrtc, test-webrtc-origin and build
+  were not reported as run; no visual or two-device check, and no
+  shoot-screen suite exists. No unrelated tooling or docs bundled. Tree has
+  only the never-commit supabase/.temp/cli-latest bump. Next: verify, then
+  M2.3 pick 4 of 12.
+
 2026-12-07  3118e2b  feat(rooms): add ready step with background and filter previews
   M2.1 get ready screen, the first M2 deliverable (6 files, +627/-20). New
   wizard/steps/ready-step.tsx mounts DualCameraStage variant="paired" with
