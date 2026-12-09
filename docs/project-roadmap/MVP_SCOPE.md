@@ -24,7 +24,7 @@ That is the product. Everything else waits.
 | 5 | Six-moment synchronized capture | Existing engine, restyled; countdown, progress, retry |
 | 6 | Pick 4 of 12 | Exactly four, numbered, live strip, shared and refresh-safe |
 | 7 | Filter presets | Eight filters, instant preview, persisted |
-| 8 | Decorate | Up to 8 stickers on fixed anchors + caption; draw optional |
+| 8 | Decorate | Five emoji choices, up to 8 stickers on fixed anchors, and an 80-character auto-contrast caption; Draw is `Soon` |
 | 9 | Host lock + read-only final | Guest cannot edit; both see the same final |
 | 10 | Client-rendered PNG download + native share fallback | Correct file on iOS Safari and desktop Chrome |
 | 11 | Truthful copy + mobile-first responsive UI | No fake paywall, video, print, games, solo or group-of-4 |
@@ -52,7 +52,7 @@ That is the product. Everything else waits.
 
 ## 4. Engineering rules
 
-- **No backend rewrite.** Additive config fields and migrations `010`/`011` only. Do not touch applied migrations 001–009.
+- **No backend rewrite.** `010`/`011` cover config v2; `012` adds the service-role-only finalize RPC. Applied migrations `001`–`012` are frozen. Any further migration requires separate approval.
 - **No new UI library.** Tailwind v4 + CSS Modules + inline SVG. No shadcn, Framer Motion, carousel or state library.
 - **No fake actions.** A button that cannot do the thing is disabled with `Soon` or omitted.
 - **One strip renderer.** Preview and export consume the same geometry/preset module; do not maintain two layouts.
@@ -72,18 +72,20 @@ That is the product. Everything else waits.
 | M3 | Filters, decorate, canvas render, host lock, done/download | 2–3 sessions |
 | M4 | Responsive, a11y, states, cleanup, real-device, ship | 1–2 sessions |
 
-Details: [MASTER_ROADMAP.md](MASTER_ROADMAP.md).
+Details: [MASTER_ROADMAP.md](MASTER_ROADMAP.md) · [Working timeline](MASTER_ROADMAP.md#5-working-timeline).
 
 ---
 
 ## 6. The only launch gates
 
+The checked items have pre-release evidence on the accepted M3 branch. The fresh-phone journey, device matrix and other open items are M4 release checks. See the [M3 acceptance record](PROGRESS.md#m3-acceptance) for the desktop browser results.
+
 - [ ] Fresh phone creates a room; a second device joins with the code.
 - [ ] Both choose booth/size/frame; choices are shared.
 - [ ] Six moments captured by both; the gallery shows twelve correct photos.
 - [ ] Pick 4 works, persists on refresh, and syncs to the partner.
-- [ ] Filter and sticker/caption changes persist and sync.
-- [ ] Host locks; guest sees the same final and cannot edit.
+- [x] Filter and sticker/caption changes persist and sync.
+- [x] Host locks; guest sees the same final and cannot edit.
 - [ ] Download produces a correct PNG on iOS Safari and desktop Chrome.
 - [ ] Expired room fails closed; no photo is publicly reachable.
 - [ ] No fake paywall/video/print/game/solo/group action is clickable.

@@ -289,29 +289,23 @@ These map to `photoFilter` in the existing config (extend the allowed list; keep
 ## 11. Decorate — `?step=decorate`
 
 ### Layout
-- Title `Decorate`, subtitle `Stickers and doodles. Or skip it.`
+- Title `Decorate`, subtitle `Make the strip yours with stickers and a caption.`
 - Desktop: strip preview left, controls right.
 - Mobile: preview top, controls below.
-- Segmented tabs: `Stickers` (active, black pill), `Draw`, `Text`.
-- Sticker grid: 5×5 tiles, 56px, white cards, hover lift. Pagination `‹ 1/4 ›` with page count.
-- Bottom CTA `Finish` (pink pill), plus a small `Skip` text button.
+- Segmented tabs: `Stickers`, disabled `Draw · Soon`, `Text`.
+- Sticker grid: five white 56px tiles in a wrapping grid.
+- `Save decorations` saves edits. `Finish` (pink pill) opens Done once the draft is saved. A saved strip can continue without decorations.
 
-### Sticker packs (v1)
-- 20 curated emoji/SVG stickers: heart, star, sparkle, flower, bow, crown, cake, balloon, gift, snowman, reindeer, candy cane, gingerbread, mug, cherry, teddy, dog, cat, HBD, cutie.
-- Use emoji for speed or bundle SVG for consistent rendering. Emoji rendering varies by OS; for the exported PNG, prefer SVG/PNG assets. If using emoji, document the cross-platform variance.
-- Placement: tap a sticker to add it to the next free slot around the strip (fixed anchors: 4 corners + 4 mid-edges). v1 does **not** need free drag/resize; that is M4+.
-- Selected sticker: small `×` remove button.
+### Stickers
+- Five emoji: heart, star, sparkle, flower and smiley. Emoji appearance can vary by OS.
+- Tap a sticker to fill the next free anchor (four corners and four mid-edges, eight placements maximum). Remove a sticker from the placed list.
+- The larger pack, pagination and free placement are deferred.
 
-### Draw
-- A `<canvas>` overlay on the strip preview, pointer events, 2px pink/white/black brush, undo, clear.
-- Store strokes as normalized points in config? That can get large. For v1, **defer Draw** if it threatens the milestone; show the tab as `Soon` or ship a simple 3-colour doodle layer with a bounded stroke count.
-- Do not store unbounded paths. Cap at 200 points per stroke and 20 strokes.
+### Draw and text
+- Draw remains a disabled `Soon` tab.
+- Text accepts one footer caption, up to 80 characters. Preview and PNG use the same automatic contrast colour for the selected frame. Manual caption colour is deferred.
 
-### Text
-- One text element (caption) with content, colour (white/black/pink), and a fixed position (footer or top). Max 80 characters. This reuses the existing caption field.
-- Do not build a full text editor with fonts/sizes in v1.
-
-Store `stickers` (existing bounded 8) and `caption`. Add `textColor` if needed.
+Save through the existing `stickers` and `caption` draft fields.
 
 ---
 
@@ -319,37 +313,33 @@ Store `stickers` (existing bounded 8) and `caption`. Add `textColor` if needed.
 
 ### Layout
 - Title `Your strip is ready`.
-- Desktop: strip preview left (large), action panel right (max 520px).
-- Mobile: strip top, actions below.
+- At 768px and wider, strip preview on the left and action panel on the right. Below 768px, stack the strip above the actions. The panel is at most 520px wide.
 - Action panel:
-  1. Primary pill `Save strip` (free) — generates/downloads the PNG.
-  2. Secondary row: `Share` (native share, fallback download) and `Copy link` (disabled/`Soon` — no public result page in v1).
-  3. `Save standard quality` — same as primary in v1; hide if redundant.
-  4. `Print this strip` card — **Soon**, not clickable. Do not imply a fulfillment partner exists.
-  5. Small premium card `HD download · $3` — **Soon / demo only**. No payment integration in v1. If you keep it, label `Premium coming soon` and make it a non-action. Do not collect card data.
-- Below: `Play something together` — **omit in v1**. Games are a separate product surface and the screenshots' games are not part of the photobooth backend. If you want visual parity, show one muted card with `Soon`, but do not build games.
+  1. Primary 56px pill `Save strip` — downloads the PNG.
+  2. White secondary pills with a 1px `--line` border: `Share` and disabled `Copy link · Soon`.
+  3. Two informational cards: `Print this strip · Soon` and `HD download · Premium coming soon`. Both are non-interactive; no price or fulfillment partner is shown.
+- Omit extra quality actions, payments, video and games.
 
 ### Final behaviour
-- Host locks the final revision (existing planned P5; implement in M3).
-- Both see the same locked strip and can download.
-- Guest cannot edit after lock.
-- Download uses the client canvas renderer at a fixed size (e.g. 1200×3600 for 4-cut at 300dpi-ish; tune for memory). Show `Preparing your strip…` while rendering.
-- File name: `photobooth-{code}-{yyyy-mm-dd}.png`.
-- After download: toast `Saved to your device` (do not claim the file is in Photos).
+- The host locks the acknowledged revision with `Lock strip`; the guest sees a waiting message while the draft is unlocked.
+- The guest learns of the lock within one 10-second poll or on focus, keeps unsaved edits in the open editor, and can no longer save or edit there. Both participants can open the same locked strip on Done.
+- Client Canvas uses the shared preview geometry and caps the output at 1200×4096. The filename `photobooth-{code}-{yyyy-mm-dd}.png` and the footer date use the UTC lock date.
+- Announce `Preparing your strip…`, `Saved to your device` or the render failure in the status region. A render failure offers `Retry PNG`.
+- Share uses native file sharing when supported and falls back to downloading the PNG. Cancelling the system sheet restores both actions without downloading.
 
 ### Backend reuse
-Composition lock + final snapshot; no PNG bucket. Client-side canvas. Existing finalization patterns from the classic editor can be reused, but keep the synchronized composition separate.
+The synchronized composition's finalize route accepts `{ expectedRevision }`. It derives the host and session from authorized room state and calls the service-role-only RPC from `012_finalize_capture_composition.sql`. Rendering uses private signed photo previews; the final PNG is generated on-device. Locking preserves the room's original expiry.
 
 ---
 
 ## 13. Config v2 (additive)
 
-Current config (migration 009 / `is_valid_photo_strip_render_config`):
+Legacy v1 config (migration `009` / `is_valid_photo_strip_render_config`):
 ```ts
 { backgroundColor, stripStyle, photoFilter, stickers, caption }
 ```
 
-Proposed v2:
+Current v2:
 ```ts
 {
   schemaVersion: 2,
@@ -359,20 +349,19 @@ Proposed v2:
   backgroundColor: string,        // derived from frameId, kept for old renderer
   stripStyle: 'plain' | 'polaroid' | 'retro',
   photoFilter: PhotoFilter,       // extended list
-  selectedPhotos: SelectedPhoto[],// exactly 4, unique slots
+  selectedPhotos: SelectedPhoto[], // exactly 4, unique slots
   stickers: PhotoStripSticker[],  // bounded
-  caption: string,
-  textColor?: 'auto' | 'white' | 'black' | 'pink'
+  caption: string
 }
 ```
 
 Implementation notes:
-- Add migration `010_composition_config_v2.sql` that replaces/extents the SQL validator. Keep accepting v1 configs for old drafts.
+- `010_composition_config_v2.sql` extends the SQL validator. V1 configs remain readable for old drafts.
 - `011_repair_composition_validators.sql` re-applies the shipped validator bodies on databases that recorded `010` before its `CASE` fix. Both are applied on `faiwhrqwpakfrnrdpmvi`.
-- Update `src/lib/capture-composition.ts` exact-key validation, `capture-composition-client.ts` dirty check/body builder, and the composition route.
+- `src/lib/capture-composition.ts`, `capture-composition-client.ts` and the composition route validate and save the v2 shape using the exact keys above.
 - Do not trust `selectedPhotos` blindly: resolve each `(moment, position)` against the session snapshot and reject unknown/duplicate pairs.
 - Bound arrays and strings; no URLs, CSS, HTML or font names from the client.
-- Bump the config schema in the client and renderer; keep a v1→v2 normalizer.
+- Keep the v1 compatibility path when changing this config.
 
 ---
 
@@ -389,9 +378,9 @@ Implementation notes:
 | Ready | `.../ready-step.tsx`, restyled camera components | `use-camera`, `use-room-webrtc` |
 | Shoot | restyled `synchronized-capture-view.tsx` | capture session APIs |
 | Pick | `.../pick-step.tsx` | gallery snapshot, composition |
-| Filter | `.../style-step.tsx` | composition config |
-| Decorate | `.../decorate-step.tsx` | composition config |
-| Done | `.../done-step.tsx`, `src/lib/strip-renderer.ts` | composition lock, canvas |
+| Filter | `src/components/wizard/steps/style-step.tsx` | composition config |
+| Decorate | `src/components/wizard/steps/decorate-step.tsx` | composition config |
+| Done | `src/components/wizard/steps/done-step.tsx`, `src/lib/strip-renderer.ts` | composition lock, canvas |
 | UI kit | `src/components/ui/button.tsx`, `pill.tsx`, `option-card.tsx`, `dialog.tsx`, `toast.tsx`, `icons.tsx` | — |
 
 Keep components small. No barrel files. No new state library: React state + the existing hooks are enough.
@@ -411,6 +400,8 @@ Keep components small. No barrel files. No new state library: React state + the 
 ---
 
 ## 16. Acceptance per screen
+
+These are release checks. The [M3 acceptance record](project-roadmap/PROGRESS.md#m3-acceptance) covers the two desktop profiles and manual Share cancellation; physical-device parity remains open.
 
 | Screen | Done when |
 | --- | --- |

@@ -87,9 +87,9 @@ Record browser/OS/device/network and any limitation. Do not use real participant
 
 ## 4. Database and deployment discipline
 
-- Never edit applied migrations `001`–`009`.
-- `001`–`010` are recorded on `faiwhrqwpakfrnrdpmvi`. `010` was recorded before its `CASE` parenthesization fix, so the live body differs from the file: `011_repair_composition_validators.sql` is the repair and carries the current validator bodies (v2 setup fields and the extended filter list). Treat `010` as frozen from here.
-- Add new migrations with the next free number (`011_…`). Review the SQL before running it.
+- Treat applied migrations as immutable. The linked list for `faiwhrqwpakfrnrdpmvi` matched `001`–`012` locally and remotely on 2026-12-09; see the [exact output](PROGRESS.md#m3-acceptance).
+- `010` was recorded before its `CASE` parenthesization fix. `011_repair_composition_validators.sql` reapplied both current validator bodies (v2 setup fields and the extended filter list). `012_finalize_capture_composition.sql` added the host lock RPC; it was applied with explicit approval after the pre-lock browser pass.
+- Use the next free number (`013_…`) if a new migration is separately approved. Review the SQL before running it.
 - Compare live function bodies by MD5 of whitespace-stripped `prosrc`; a recorded version number alone does not prove the file and the database agree.
 - Service-role keys stay server-side. Never expose them to the browser.
 - Do not delete `storage.objects` directly; use the Storage API.

@@ -1,7 +1,7 @@
 # Photobooth master roadmap — visual parity in four milestones
 
 **Date:** 2026-12-03
-**Status:** active plan. Supersedes the previous P0–P7 micro-slice roadmap.
+**Status (2026-12-09):** M3 accepted on `m3-style-lock-done`. M1/M2 close-out and M4 release verification remain. See the [working timeline](#5-working-timeline).
 **Strategy:** keep the working capture, WebRTC, gallery, composition and Supabase backend. Rebuild the front-of-house into the light, pink, five-step wizard shown in the reference screenshots. Ship in four large milestones instead of fourteen small phases.
 
 Companion docs:
@@ -105,22 +105,22 @@ Estimated effort: **M1 2–3 sessions · M2 2–3 · M3 2–3 · M4 1–2.** The
 
 ### Deliverables
 1. **Filter screen.** 8 filters from UI_CLONE_SPEC, filtered sample cards, live preview, persistence.
-2. **Decorate screen.** Stickers (20 curated, fixed anchors, max 8), caption/text (80 chars, colour), optional simple draw (bounded strokes) or `Soon` if it threatens the milestone. Pagination `1/4`.
-3. **Strip renderer.** New `src/lib/strip-renderer.ts`: pure layout geometry + Canvas 2D renderer for `4cut` (and `polaroid` if time). Shared by preview and export. Handles cover crop, frame colour, gaps, footer/date, caption, stickers, filter. No DOM-to-image library.
-4. **Final lock.** Host locks the acknowledged revision via a new finalize route/RPC. Guest becomes read-only. Both reconcile to the same final snapshot. No unlock, no host transfer.
-5. **Done screen.** Final strip, `Save strip` (PNG), `Share` (native share with download fallback), `Print` and `HD` cards marked `Soon`, no games. Download renders on the client, shows progress, and names the file `photobooth-{code}-{date}.png`.
+2. **Decorate screen.** Five emoji, eight fixed anchors, and an 80-character caption with automatic contrast. Draw is disabled and marked `Soon`. The larger pack, pagination and manual caption colour are deferred.
+3. **Strip renderer.** `src/lib/strip-renderer.ts` shares the `4cut` and `polaroid` geometry between preview and Canvas export. It handles cover crop, frame colour, gaps, footer/date, caption, stickers and filters. M3 browser acceptance exercised `4cut`.
+4. **Final lock.** Host locks the acknowledged revision via the finalize route and migration `012`. Guest becomes read-only and retains unsaved edits locally. Both use the same locked snapshot for Done. No unlock or host transfer.
+5. **Done screen.** Final strip, `Save strip` (PNG), `Share` (native share with download fallback), disabled `Copy link · Soon`, and informational Print and HD cards. Client-side export shows preparation, success and retry feedback and names the file `photobooth-{code}-{yyyy-mm-dd}.png` using the UTC lock date.
 6. **Truthful copy.** No "video", "HD $3", "print & ship" or "play together" action unless it actually works.
 
 ### Files
-`src/components/wizard/steps/style-step.tsx`, `decorate-step.tsx`, `done-step.tsx`, `src/lib/strip-renderer.ts`, `src/lib/photo-strip-finalization.ts` (extend presets), composition finalize route, new `src/components/editor/strip-canvas.tsx`, tests.
+`src/components/wizard/steps/{style,decorate,done}-step.tsx` and CSS modules, `src/components/gallery/composition-strip-preview.tsx`, `src/lib/strip-renderer.ts`, `src/lib/photo-filters.ts`, `src/hooks/use-capture-composition.ts`, `src/app/api/rooms/[code]/capture-session/composition/finalize/route.ts`, `supabase/migrations/012_finalize_capture_composition.sql`, and tests. The approved startup repair is in `src/hooks/use-room-webrtc.ts`.
 
 ### Acceptance
-- Filter and sticker changes persist and sync.
-- Host lock is enforced server-side; guest cannot edit after lock.
-- The downloaded PNG matches the on-screen preview (crop, order, filter, frame, caption, stickers).
-- PNG opens correctly on iOS Safari, Android Chrome and desktop Chrome/Edge.
-- Render failure, missing photo, OOM and share cancellation have clear fallbacks.
-- No payment, print or video button pretends to work.
+- Filter, sticker and caption changes persist and sync.
+- Host lock is enforced server-side; guest becomes read-only and keeps unsaved edits.
+- Both desktop Chrome profiles open a PNG that matches the preview (crop, order, filter, frame, caption, stickers and UTC lock date).
+- The Done layout, render failure and recovery, Share fallback and native cancellation are verified. Payment, print and video remain unavailable.
+
+Accepted on 2026-12-09; see the [verification record](PROGRESS.md#m3-acceptance). Physical-device PNG parity, missing-photo recovery and low-memory behaviour remain in the M4 release pass.
 
 ### Risks
 - Canvas filter parity varies by browser. Test each filter in the target browsers; if a filter cannot render faithfully, disable it in both preview and export rather than exporting a different look.
@@ -139,7 +139,7 @@ Estimated effort: **M1 2–3 sessions · M2 2–3 · M3 2–3 · M4 1–2.** The
 3. **State pass.** Loading, empty, error, offline, expired room, partner left, camera denied, save conflict, render failure. Every state has a next action.
 4. **Motion pass.** Step transitions, selection, strip build, countdown. 150–320ms. Reduced-motion safe.
 5. **Cleanup.** Remove dead dark-theme CSS, unused starter assets, obsolete scripts and stale docs. Keep the archive. Ensure `.env.example` is complete and no secrets are committed.
-6. **Verification.** Full test suites, `tsc`, `lint`, production build, two-device manual run, iOS Safari + Android Chrome + desktop, expired-room and third-browser denial.
+6. **Verification.** Full test suites, `tsc`, `lint`, production build, two physical devices, PNG parity on iOS Safari + Android Chrome + desktop, expired-room and third-browser denial. Close the outstanding M1/M2 entry, refresh, conflict and migration replay checks.
 7. **Docs truth.** Update PROGRESS with real evidence. Fix any doc that describes a feature that does not exist.
 
 ### Acceptance
@@ -186,4 +186,28 @@ At the end of each milestone, record in PROGRESS:
 - what is still unverified;
 - the next milestone's first task.
 
-**Immediate next action:** M1.1 — replace the global tokens and font, then build the shared shell and home hero. No backend changes. No migration.
+**Immediate next action after M4 approval:** run create → join → setup → capture on two physical devices using the accepted M3 branch as the baseline, then carry both through export.
+
+---
+
+## 5. Working timeline
+
+### Work to date
+
+| Date | Checkpoint |
+| --- | --- |
+| 2026-12-03–04 | Adopted the light/pink visual system and four-milestone plan (`a076b6e`). Settled the setup order: booth → invite → size → frame → ready (`01f6dcd`). |
+| 2026-12-05–06 | M1 implemented the home, tokens, wizard shell and setup steps (`0526cf4`, `9162e37`). Entry and shared setup still need the release pass. |
+| 2026-12-07–08 | M2 added Ready, Shoot, Pick and v2 config (`3118e2b`, `68083f0`, `3761ab7`, `d94607b`). Applied the `011` validator repair on December 8. |
+| 2026-12-08–09 | M3 added filters, decorations, the shared renderer, lock and PNG export (`0f2ef0d`, `ae26fe5`, `c93cae3`, `d2f0279`). |
+| 2026-12-09 | Pre-lock Chrome pass → approved `012` application → lock and PNG parity pass → user confirmed native Share cancellation and accepted M3. The reviewed source is local at `168f726`. |
+
+### Remaining work after approval
+
+| When | Work | Exit condition |
+| --- | --- | --- |
+| Working session 1 | Run the full journey on physical iOS Safari and Android Chrome and compare both exports with their previews. Recheck shared setup, Pick refresh, concurrent save conflict, camera retry, and layout/accessibility across the supported widths. Reproduce any release blocker before fixing it. | Record the device/browser/network matrix and the remaining issues with reproduction evidence. |
+| Working session 2 | Resolve and retest confirmed release blockers. Run the full suites and production build; verify third-browser denial, private previews and the full 30-minute expiry. Complete the disposable `009`–`011` replay when approved. | Record pass/fail for every [launch gate](MVP_SCOPE.md#6-the-only-launch-gates) and present the release candidate for approval. |
+| After release approval | Integrate and deploy the approved release candidate, then smoke-test room entry, capture, lock and download on the deployed app. | Record the deployed commit and smoke-test result in the ledger. |
+
+Allow **1–2 working sessions** for M4 if devices, a disposable database and the review environment are available and no blocking defects need a larger fix. Device access, any changes to shared setup, the expiry check and release approval can affect the calendar date.

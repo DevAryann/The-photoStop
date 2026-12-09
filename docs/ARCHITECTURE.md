@@ -1,9 +1,19 @@
 # Photobooth Architecture
 
-> **Status:** backend reference. The UI sections predate the visual rebuild; use [DESIGN.md](DESIGN.md) and [UI_CLONE_SPEC.md](UI_CLONE_SPEC.md) for the current front-of-house direction.
+> **Status:** the synchronized flow below is current as of M3. The numbered sections describe the initial V1 design. See [DESIGN.md](DESIGN.md) and [UI_CLONE_SPEC.md](UI_CLONE_SPEC.md) for the current wizard.
 
-**Version**: 1.0  
-**Last Updated**: 2026-08-25
+**Initial design:** v1.0 · 2026-08-25
+
+---
+
+## Current synchronized capture and export
+
+- Two participants use capability cookies to access the current capture session. The server enforces the room's absolute 30-minute deadline. The gallery uses time-limited signed previews from private Storage.
+- `/api/rooms/[code]/capture-session/composition` loads the draft with `GET` and saves it with a revision-checked `PUT`. Saves resolve selected photos against the authorized gallery. The gallery snapshot carries `isHost` for the UI.
+- `POST /api/rooms/[code]/capture-session/composition/finalize` accepts only `{ expectedRevision }`. It derives the host and session from authorized room state. The database stamps `locked_at` without changing the revision, config or expiry. The guest's open editor becomes read-only and retains unsaved edits; Done uses the locked config.
+- `src/lib/strip-renderer.ts` supplies the preview geometry and renders the PNG in the browser. Save and native file Share use this output; the app does not publish a final PNG URL.
+
+See [database migration state](DATABASE.md#current-migration-state) and the [M3 acceptance record](project-roadmap/PROGRESS.md#m3-acceptance).
 
 ---
 

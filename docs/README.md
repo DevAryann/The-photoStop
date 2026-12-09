@@ -1,6 +1,6 @@
 # Photobooth documentation
 
-Active documents only. Historical material lives in [`archive/`](archive/).
+Start here for active documentation. Retired plans and reports live in [`archive/`](archive/).
 
 ## Start here
 
@@ -9,7 +9,7 @@ Active documents only. Historical material lives in [`archive/`](archive/).
 | [DESIGN.md](DESIGN.md) | Colour, type, spacing, components, motion, responsive and accessibility rules |
 | [UI_CLONE_SPEC.md](UI_CLONE_SPEC.md) | Every screen, copy, state, data and code map for the 11-screen wizard |
 | [REFERENCE.md](REFERENCE.md) | Map of the local-only reference screenshots, flow order, and what not to copy |
-| [project-roadmap/MASTER_ROADMAP.md](project-roadmap/MASTER_ROADMAP.md) | The four milestones and what each one ships |
+| [project-roadmap/MASTER_ROADMAP.md](project-roadmap/MASTER_ROADMAP.md) | The four milestones and the [working timeline](project-roadmap/MASTER_ROADMAP.md#5-working-timeline) |
 | [project-roadmap/MVP_SCOPE.md](project-roadmap/MVP_SCOPE.md) | Launch definition, in-scope list, cut list, gates |
 | [project-roadmap/PROGRESS.md](project-roadmap/PROGRESS.md) | What is actually done, with evidence, and the next task |
 | [project-roadmap/DEVELOPMENT_WORKFLOW.md](project-roadmap/DEVELOPMENT_WORKFLOW.md) | How to work in milestone mode, verify, and hand off |
@@ -18,10 +18,10 @@ Active documents only. Historical material lives in [`archive/`](archive/).
 
 | Doc | What it answers |
 | --- | --- |
-| [ARCHITECTURE.md](ARCHITECTURE.md) | System architecture, APIs, capture/WebRTC design |
-| [DATABASE.md](DATABASE.md) | Schema, RLS, storage and data model |
+| [ARCHITECTURE.md](ARCHITECTURE.md) | Current synchronized capture and export, followed by the initial system design |
+| [DATABASE.md](DATABASE.md) | Current migration state, followed by the initial room schema design |
 
-These two predate the visual rebuild. Their UI sections are superseded by DESIGN.md; their backend/security content is still useful.
+Use the implementation and `supabase/migrations/` for current backend contracts and security policies. The numbered sections in these two files are design history.
 
 ## Archive
 
