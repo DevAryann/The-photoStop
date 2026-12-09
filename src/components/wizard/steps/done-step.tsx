@@ -170,8 +170,13 @@ function LockedStripActions({
   const canExport = result?.ok === true && !sharing
   return <>
     <button className="booth-button" type="button" disabled={!canExport} onClick={download}>Save strip</button>
-    <button className="booth-button" data-variant="secondary" type="button" disabled={!canExport}
-      onClick={() => void share()}>{sharing ? 'Sharing…' : 'Share'}</button>
+    <div className={styles.secondaryActions}>
+      <button className="booth-button" data-variant="secondary" type="button" disabled={!canExport}
+        onClick={() => void share()}>{sharing ? 'Sharing…' : 'Share'}</button>
+      <button className={`booth-button ${styles.copyLink}`} data-variant="secondary" type="button" disabled>
+        Copy link <span className={styles.soon}>Soon</span>
+      </button>
+    </div>
     <p role="status" aria-atomic="true" tabIndex={-1} ref={feedback} className={styles.feedback}>
       {error ? RENDER_NOTICES[error.code] : !result ? 'Preparing your strip…' : message}
     </p>
@@ -207,23 +212,29 @@ export function DoneStep({ roomCode, gallery, nowMs, getServerNow, onAccessLost,
             onVisible={onStripVisible} onRetryPhoto={onRetryPhoto} onImageFailed={onImageFailed} />
         </div>
         <div className={styles.actions}>
-          <p role="status" aria-atomic="true" tabIndex={-1} ref={feedback}>{notice}</p>
-          {config && lockedAt ? <LockedStripActions roomCode={roomCode} gallery={gallery} config={config} lockedAt={lockedAt}
-            entries={entries} getServerNow={getServerNow} onRetryPhoto={onRetryPhoto} /> : <>
-            {!isHost && status === 'ready' && config && <p>This strip is read-only.</p>}
-            {isHost && <button className="booth-button" type="button" disabled={!draft.canFinalize} onClick={() => {
-              feedback.current?.focus({ preventScroll: true })
-              void draft.finalize()
-            }}>{status === 'finalizing' ? 'Locking…' : 'Lock strip'}</button>}
-            {draft.loadLatest && <button className="booth-button" data-variant="secondary" type="button" onClick={() => {
-              feedback.current?.focus({ preventScroll: true })
-              void draft.loadLatest?.()
-            }}>Load latest</button>}
-            {draft.retryLoad && <button className="booth-button" data-variant="secondary" type="button" onClick={() => {
-              feedback.current?.focus({ preventScroll: true })
-              void draft.retryLoad?.()
-            }}>Retry strip</button>}
-          </>}
+          <div className={styles.actionCard}>
+            <p role="status" aria-atomic="true" tabIndex={-1} ref={feedback}>{notice}</p>
+            {config && lockedAt ? <LockedStripActions roomCode={roomCode} gallery={gallery} config={config} lockedAt={lockedAt}
+              entries={entries} getServerNow={getServerNow} onRetryPhoto={onRetryPhoto} /> : <>
+              {!isHost && status === 'ready' && config && <p>This strip is read-only.</p>}
+              {isHost && <button className="booth-button" type="button" disabled={!draft.canFinalize} onClick={() => {
+                feedback.current?.focus({ preventScroll: true })
+                void draft.finalize()
+              }}>{status === 'finalizing' ? 'Locking…' : 'Lock strip'}</button>}
+              {draft.loadLatest && <button className="booth-button" data-variant="secondary" type="button" onClick={() => {
+                feedback.current?.focus({ preventScroll: true })
+                void draft.loadLatest?.()
+              }}>Load latest</button>}
+              {draft.retryLoad && <button className="booth-button" data-variant="secondary" type="button" onClick={() => {
+                feedback.current?.focus({ preventScroll: true })
+                void draft.retryLoad?.()
+              }}>Retry strip</button>}
+            </>}
+          </div>
+          {config && lockedAt && <ul className={styles.upcoming} role="list" aria-label="Coming soon">
+            <li><strong>Print this strip</strong><span className={styles.soon}>Soon</span></li>
+            <li><strong>HD download</strong><span className={styles.soon}>Premium coming soon</span></li>
+          </ul>}
         </div>
       </div>
     </section>

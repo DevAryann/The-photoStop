@@ -603,35 +603,27 @@ export function useRoomWebRtc({
         return
       }
 
-      // B may arrive after the initial offer expired, or refresh before answering.
-      // A must replace that unanswered offer rather than wait forever for stable.
-      if (iceRestart && peer.signalingState === 'have-local-offer') {
-        pendingIceRestartRef.current = false
-        pendingLocalOfferIdRef.current = null
-        outgoingNegotiationIdRef.current = null
-        try {
-          await peer.setLocalDescription({ type: 'rollback' })
-        } catch {
-          if (peerRef.current === peer) void startConnectionRef.current(true)
-          return
-        }
-        if (peerRef.current !== peer) return
-      }
-      if (peer.signalingState !== 'stable') {
+      // B may already be answering this offer when its restart request arrives.
+      // Replay it so that answer stays valid and the media sections keep their IDs.
+      const replayOffer = iceRestart && peer.signalingState === 'have-local-offer'
+      if (!replayOffer && peer.signalingState !== 'stable') {
         pendingIceRestartRef.current = pendingIceRestartRef.current || iceRestart
         return
       }
 
+      const negotiationId = replayOffer ? pendingLocalOfferIdRef.current : crypto.randomUUID()
+      if (!negotiationId) return
       makingOfferRef.current = true
-      const negotiationId = crypto.randomUUID()
-      outgoingNegotiationIdRef.current = negotiationId
-      pendingLocalOfferIdRef.current = negotiationId
 
       try {
-        const offer = await peer.createOffer({ iceRestart })
-        if (peerRef.current !== peer) return
-        await peer.setLocalDescription(offer)
-        if (peerRef.current !== peer) return
+        if (!replayOffer) {
+          outgoingNegotiationIdRef.current = negotiationId
+          pendingLocalOfferIdRef.current = negotiationId
+          const offer = await peer.createOffer({ iceRestart })
+          if (peerRef.current !== peer) return
+          await peer.setLocalDescription(offer)
+          if (peerRef.current !== peer) return
+        }
         const sdp = peer.localDescription?.sdp
         if (!sdp) throw new Error('The browser did not create a video offer.')
         await sendSignalRef.current('offer', { sdp }, negotiationId)
@@ -781,6 +773,13 @@ export function useRoomWebRtc({
         if (!isCurrent()) return
         pendingLocalOfferIdRef.current = null
         await acceptRemoteNegotiation(message.negotiationId)
+        return
+      }
+
+      const localAnswer = peer.currentLocalDescription
+      if (acceptedRemoteNegotiationIdRef.current === message.negotiationId &&
+        peer.signalingState === 'stable' && localAnswer?.type === 'answer') {
+        await sendSignalRef.current('answer', { sdp: localAnswer.sdp }, message.negotiationId)
         return
       }
 
