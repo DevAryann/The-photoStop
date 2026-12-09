@@ -1,6 +1,6 @@
 # Photobooth progress ledger
 
-**Snapshot:** 2026-12-08 · code `0f2ef0d` · **This file records reality, not intent.**
+**Snapshot:** 2026-12-09 · code `ae26fe5` · **This file records reality, not intent.**
 
 [Roadmap](MASTER_ROADMAP.md) · [MVP scope](MVP_SCOPE.md) · [Design system](../DESIGN.md) · [UI spec](../UI_CLONE_SPEC.md) · [Workflow](DEVELOPMENT_WORKFLOW.md)
 
@@ -25,12 +25,12 @@ Status vocabulary: **A** verified · **B** implemented, not fully verified · **
 | Field | Value |
 | --- | --- |
 | Launch definition | [MVP_SCOPE.md](MVP_SCOPE.md) — active |
-| Last shipped capability | M3.1 filter screen + shared filter presets, plus the M2 config-v2 repair: new `src/components/wizard/steps/style-step.tsx` + `.module.css` mount `?step=style` ("Pick a filter") with eight preset cards, a filtered sample from slot 0, a live strip preview and a revision-checked "Save filter"; `src/lib/photo-filters.ts` becomes the single filter list (eight presets + three legacy ids) consumed by the style step, the editor, the draft panel and the strip preview shown in the pick step; `supabase/migrations/010_composition_config_v2.sql` parenthesizes its `CASE` and allowlists all 11 filter ids, and new `011_repair_composition_validators.sql` re-applies both validator bodies with the v2 setup fields and the 11-filter list; `009`–`011` are applied on `faiwhrqwpakfrnrdpmvi` with the live bodies matching the repo (`0f2ef0d`, 2026-12-08; docs follow-up `a1a56fd`) |
-| Active milestone | **M2 — camera setup, shoot, pick + config v2** (close-out); **M3 — style/decorate/render/lock/done** now started with its filter screen only; **M1 — brand and wizard shell** stays open until its verification and remaining UI kit land |
-| Active task | M2 close-out — two-device pick sync at 375/768/1440, a visual pass on the pick and style previews, a live composition GET/PUT, and a disposable replay of `009`–`011` before M2 is called done; then M3 decorate + caption. M1 close-out (verify `9162e37`, `3118e2b`, `68083f0`, `3761ab7`, `d94607b`, `0f2ef0d`, remaining UI kit) still outstanding |
-| Next task | M3 decorate screen — stickers (fixed anchors, max 8) + caption, then the shared strip renderer; M2 two-device run stays open in parallel |
-| Blocked / waiting on you | The migration blocker is closed: `011` was pushed to `faiwhrqwpakfrnrdpmvi` on 2026-12-08, the MD5 of whitespace-stripped `prosrc` matches this repo for both validators, and live calls accept the v2 setup config and all 11 filters while rejecting the malformed cases. Still unverified: no two-device pick sync, no 375/768/1440 visual check, no live composition GET/PUT, and no disposable replay of `009`–`011`, which `MASTER_ROADMAP.md` lists as an M2 risk — `011` went straight to production. Also: the setup flow still reads per-device `sessionStorage` and shares nothing until someone saves a draft; get-ready toolbar is reduced versus the spec (`1 by 1`, `Guide`, `Flash`, `Flip` absent); the style step has no browser run; ngrok tunnel origin path untested |
-| Working tree | Clean at `0f2ef0d`; `a1a56fd` is the docs sync. `supabase/.temp/` is untracked and ignored since `fac6335`, so CLI cache churn cannot dirty the tree |
+| Last shipped capability | M3.2 decorate screen: new `src/components/wizard/steps/decorate-step.tsx` + `.module.css` mount `?step=decorate` ("Decorate") with five sticker emoji on eight fixed anchors (max 8), an 80-character caption tab, Draw disabled and labelled `Soon`, a live `decorating` strip preview and a revision-checked "Save decorations"; `src/lib/capture-composition-client.ts` makes stickers editable (they were a read-only pass-through) so they count as dirty and round-trip through the PUT body, and `src/components/wizard/steps/style-step.tsx` now ends with "Continue to decorations", saving a pending filter before it navigates (`ae26fe5`, 2026-12-09) |
+| Active milestone | **M3 — style/decorate/render/lock/done** (in progress: filter and decorate screens exist, renderer/lock/done do not); **M2 — camera setup, shoot, pick + config v2** (close-out); **M1 — brand and wizard shell** stays open until its verification and remaining UI kit land |
+| Active task | M3 deliverable 3 — the shared strip renderer (`src/lib/strip-renderer.ts`) used by both preview and PNG, then host lock and the done screen. M2 close-out — two-device pick sync at 375/768/1440, a visual pass on the pick/style/decorate previews, a live composition GET/PUT, and a disposable replay of `009`–`011` — stays open. M1 close-out (verify `9162e37`, `3118e2b`, `68083f0`, `3761ab7`, `d94607b`, `0f2ef0d`, `ae26fe5`, remaining UI kit) still outstanding |
+| Next task | M3 strip renderer — one geometry/Canvas 2D module for `4cut` (and `polaroid` if time) that draws cover crop, frame colour, gaps, footer, caption and stickers, shared by the preview and the future PNG export; M2 two-device run stays open in parallel |
+| Blocked / waiting on you | The migration blocker is closed: `011` was pushed to `faiwhrqwpakfrnrdpmvi` on 2026-12-08, the MD5 of whitespace-stripped `prosrc` matches this repo for both validators, and live calls accept the v2 setup config and all 11 filters while rejecting the malformed cases. Still unverified: no two-device pick sync, no 375/768/1440 visual check, no live composition GET/PUT, no sticker/caption save proven against the route, and no disposable replay of `009`–`011`, which `MASTER_ROADMAP.md` lists as an M2 risk — `011` went straight to production. Also: the setup flow still reads per-device `sessionStorage` and shares nothing until someone saves a draft; get-ready toolbar is reduced versus the spec (`1 by 1`, `Guide`, `Flash`, `Flip` absent); neither the style nor the decorate step has had a browser run; ngrok tunnel origin path untested |
+| Working tree | Clean at `ae26fe5`; `359b233` is the M3.1 docs checkpoint and `a1a56fd` the migration-status sync. `supabase/.temp/` is untracked and ignored since `fac6335`, so CLI cache churn cannot dirty the tree |
 
 ### What changed on 2026-12-03 (docs + tooling committed)
 
@@ -59,7 +59,7 @@ Updated `UI_CLONE_SPEC.md` (§1, §4–§6, screen/code and acceptance maps),
 | --- | --- | --- |
 | M1 — brand + wizard shell | **In progress** | `9162e37` (2026-12-06): booth/invite/size/frame steps, join-from-invite link, `?step=` restore and sessionStorage setup state. Earlier `0526cf4` (2026-12-05): light/pink tokens + Nunito, `ui/button`, wizard shell/step rail/timer/back pills, restyled home and room entry/ended states. Verification for `9162e37` unrecorded; UI kit beyond `ui/button` and shared setup persistence still missing |
 | M2 — ready/shoot/pick + config v2 | **In progress** | `3118e2b` (2026-12-07): M2.1 get ready screen — new `ready-step.tsx` + `.module.css` with paired local/partner stage, Background/Face filter tabs (6 backgrounds + none, 4 CSS filters + none), six-slot order row, 3s countdown and disabled Song, "I'm ready" gated on an active room; setup flow is now frame → ready → camera and `?step=ready` restores. `68083f0` (2026-12-08): M2.2 shoot screen restyled — its own `?step=shoot` and "Say cheese" heading outside the setup shell, paired light stage with in-stage countdown/flash, six progress dots, latest-pair thumbnails, retry and readiness actions, classic experience kept behind the legacy styling; capture logic untouched. Deliverables 4 and 6 now exist and 5 is partial. `3761ab7` (2026-12-08): M2.3 pick your 4 + config v2 — new `wizard/steps/pick-step.tsx` + module (12-photo grid, numbered badges, replace-oldest, slot moves, live four-slot strip), `composition-strip-preview` resolves exactly four saved picks, `schemaVersion: 2` + `selectedPhotos` validated on client and server against the authorized gallery snapshot, the composition route derives the session from the gallery instead of the client, and migration `010` extends the validator while keeping v1 drafts valid. Still open: `010` unapplied, no live composition GET/PUT or save, ready-step presets still preview-only and per device, no two-device or visual run. `d94607b` (2026-12-08): config v2 setup — v2 now requires `boothId`/`sizeId`/`frameId` in `src/lib/capture-composition.ts` and, with the canonical frame colour, in `supabase/migrations/010_composition_config_v2.sql`; `src/lib/capture-composition-client.ts` resolves and saves the room's setup and honours the old background presets, and the pick preview uses the saved frame and per-size width (`src/lib/capture-strip-preview.ts`). Started before M1 close-out. `0f2ef0d` (2026-12-08): M2 config-v2 repair — migration `010` is repaired (the `CASE` parentheses plus an explicit 11-id filter allowlist) and `011` re-applies both validator bodies; the same commit adds the M3.1 filter screen and the shared filter list (recorded under M3). `009`/`010`/`011` are applied on `faiwhrqwpakfrnrdpmvi` and the live bodies match the repo, but no two-device pick sync, no 375/768/1440 visual pass, no live composition GET/PUT and no disposable replay are recorded |
-| M3 — style/decorate/render/lock/done | **In progress** | `0f2ef0d` (2026-12-08): deliverable 1 only — `src/components/wizard/steps/style-step.tsx` + `.module.css` render "Pick a filter" at `?step=style` with eight preset cards (`original`, `mono`, `retro`, `film`, `cool`, `peach`, `automat`, `tower`), a filtered sample card per filter, a live strip preview and a save that keeps `Saved` / `Not saved` / `Partner changed the strip` states; the pick step gains "Continue to filters" once four picks are saved. No decorate, renderer, lock or done screen. No browser or two-device run |
+| M3 — style/decorate/render/lock/done | **In progress** | `0f2ef0d` (2026-12-08): deliverable 1 only — `src/components/wizard/steps/style-step.tsx` + `.module.css` render "Pick a filter" at `?step=style` with eight preset cards (`original`, `mono`, `retro`, `film`, `cool`, `peach`, `automat`, `tower`), a filtered sample card per filter, a live strip preview and a save that keeps `Saved` / `Not saved` / `Partner changed the strip` states; the pick step gains "Continue to filters" once four picks are saved. `ae26fe5` (2026-12-09): deliverable 2 partly — `wizard/steps/decorate-step.tsx` + `.module.css` mount `?step=decorate` with five sticker emoji on the eight fixed anchors of `STRIP_STICKER_ANCHORS`, an 80-char caption, Draw `Soon`, and a `decorating` preview; stickers become editable draft state (`capture-composition-client.ts`, `use-capture-composition.ts`) and the style step's CTA saves then opens decorate. Delivered short of `MASTER_ROADMAP` deliverable 2: five curated emoji instead of 20, no caption colour, no `1/4` pagination. No renderer, lock or done screen; no browser or two-device run |
 | M4 — polish/cleanup/ship | **Not started** | — |
 
 ### Existing backend capabilities (reuse, do not rebuild)
@@ -96,7 +96,7 @@ Updated `UI_CLONE_SPEC.md` (§1, §4–§6, screen/code and acceptance maps),
 
 ### M3 — style and output
 - [x] Eight filters with live preview — `0f2ef0d` ships eight presets (`original`, `mono`, `retro`, `film`, `cool`, `peach`, `automat`, `tower`) in `src/lib/photo-filters.ts` with a filtered sample card, keyboard-navigable grid, a live strip preview and a persisted `photoFilter` save; the three legacy ids stay accepted. Source and contract tests only — no browser, two-device or 375/768/1440 visual check recorded
-- [ ] Stickers (fixed anchors) + caption; draw optional
+- [x] Stickers (fixed anchors) + caption; draw optional — `ae26fe5` ships "Decorate" at `?step=decorate`: five emoji (`❤️`, `⭐`, `✨`, `🌸`, `😊`) fill the next free slot of `STRIP_STICKER_ANCHORS` (eight anchors, max `MAX_FINALIZED_STICKERS`), a placed list removes stickers, and the caption tab writes up to `FINALIZED_CAPTION_MAX_LENGTH` (80) characters with the route's Unicode error; Draw is disabled and marked `Soon`, which the milestone allows. Stickers now travel in the draft (`capture-composition-client.ts`) instead of the old read-only passthrough. Short of `MASTER_ROADMAP` deliverable 2: 5 curated emoji, not 20; no caption colour; no `1/4` pagination. Source and contract tests only — no browser, two-device or 375/768/1440 check recorded
 - [ ] Shared canvas renderer for preview and PNG
 - [ ] Host lock + read-only final
 - [ ] Done screen with save/share; premium/print/video marked `Soon`
@@ -164,11 +164,69 @@ No application code was changed by the docs overhaul; these runs prove the worki
 
 **Docs sync (`a1a56fd`, 2026-12-08):** docs only (+6/−4 across `docs/UI_CLONE_SPEC.md`, `DEVELOPMENT_WORKFLOW.md`, `MASTER_ROADMAP.md`, `MVP_SCOPE.md`); it records `009`–`011` as applied on `faiwhrqwpakfrnrdpmvi` and notes the MD5 comparison method. No code or database change.
 
+**M3.2 decorate screen (`ae26fe5`, 2026-12-09):** the commit body records no test output, so these were run here on a clean tree at this commit, not supplied by the commit. `npm run test:capture` → **97 groups pass** (13 synchronized-capture, 30 capture-gallery, 19 capture-composition, 22 capture-composition-client, 13 capture-strip-preview). `npx --no-install tsc --noEmit --incremental false` → exit 0. `npm run lint` → **0 errors, 154 warnings**; `npx eslint` over the six touched `.ts`/`.tsx` files → no output, exit 0. `node scripts/test-webrtc.mjs` → 10 groups pass. `node scripts/test-webrtc-origin.mjs` → 15 groups pass. `git diff --check HEAD~1 HEAD` → clean. Everything is Node/contract level: compiled modules, mocked route calls, static markup and SQL text patterns. Not run: `npm run build` (reserved for M4), any browser render of the decorate or style step, a 375/768/1440 visual pass, a two-device sticker/caption sync, and any live composition GET/PUT against `/api/rooms/[code]/capture-session/composition`. The `ae26fe5` diff changes no migration text, so the live-validator evidence from `0f2ef0d` still stands unchanged.
+
 ---
 
 ## 6. Session log (newest first, append-only)
 
 ```
+2026-12-09  ae26fe5  feat(gallery): add the decorate step with stickers and caption
+  M3.2 decorate checkpoint (12 files, +779/-117). New
+  wizard/steps/decorate-step.tsx (205 lines) + decorate-step.module.css (198)
+  mount ?step=decorate as "Decorate" inside WizardShell, with Frame/Shoot/Pick
+  marked complete and a back link to ?step=style that confirms when the strip
+  is unsaved. Stickers tab: five emoji from FINALIZED_STICKER_EMOJIS (heart,
+  star, sparkle, flower, smiley) fill the next free slot of the eight
+  STRIP_STICKER_ANCHORS; a placed list shows "n of 8" and removes each
+  sticker with focus recovery; the grid is arrow-navigable and its add buttons
+  report aria-disabled once all eight slots are filled. Text tab: an 80-char
+  caption textarea (FINALIZED_CAPTION_MAX_LENGTH) with a live counter,
+  aria-invalid and the route's Unicode error. Tabs are Stickers / Draw / Text
+  with Draw disabled and marked Soon; there is no caption colour control and
+  no 1/4 pagination. "Save decorations" is revision-checked; Saved, Not saved,
+  Partner changed the strip, Load latest, Retry draft, locked and retryable
+  notices reuse the draft hook, and the controls stay disabled until four
+  picks are saved.
+  composition-strip-preview.tsx exports STRIP_STICKER_ANCHORS (four corners,
+  then four mid-edges) and adds a decorating mode: stickers render as
+  absolutely positioned spans inside a new photoStack wrapper, the caption
+  stays visible while decorating, and the wizard styling now keys off
+  data-wizard so the picker and decorate share it while the picker still
+  hides stickers.
+  capture-composition-client.ts makes stickers first-class draft state:
+  EditableCompositionConfig no longer omits them, createCaptureCompositionDraft
+  carries config.stickers instead of a separate pass-through field,
+  isCaptureCompositionDirty compares slot, id and emoji, and the PUT body maps
+  only id/emoji/slot. use-capture-composition exposes savedConfig (revision >
+  0 only) and returns !locked from load. style-step.tsx drops its local
+  filter baseline for savedConfig and its CTA becomes "Continue to
+  decorations": it saves a pending filter, waits for the result, then pushes
+  ?step=decorate. gallery/page.tsx titles step=decorate "Decorate" and passes
+  it through; capture-gallery-client mounts DecorateStep for it.
+  Suites grew: test-capture-composition-client.mjs +166 (sticker dirty checks,
+  a two-client sticker/caption save and conflict round trip, and a DecorateStep
+  render that fills and frees slots and validates the caption),
+  test-capture-strip-preview.mjs +99 (anchor positions, picker hides stickers,
+  style step save-then-continue).
+  Tests not recorded in this commit: the message lists none and no group
+  counts were supplied. Run here on a clean tree at ae26fe5 instead: npm run
+  test:capture -> 97 groups pass (13 synchronized-capture, 30 capture-gallery,
+  19 capture-composition, 22 capture-composition-client, 13
+  capture-strip-preview); npx --no-install tsc --noEmit --incremental false ->
+  exit 0; npm run lint -> 0 errors, 154 warnings, none in the touched files;
+  node scripts/test-webrtc.mjs -> 10 groups pass; node
+  scripts/test-webrtc-origin.mjs -> 15 groups pass; git diff --check over the
+  commit -> clean.
+  Unverified: no npm run build (M4 only), no browser render of decorate or
+  style, no 375/768/1440 visual pass, no two-device sticker/caption sync, no
+  live composition GET/PUT or saved v2 draft on faiwhrqwpakfrnrdpmvi.
+  Gaps vs MASTER_ROADMAP deliverable 2: five curated emoji instead of 20, no
+  caption colour, no 1/4 pagination; Draw is honestly Soon. No migration,
+  tooling or docs bundled. Tree clean after commit.
+  Next: strip-renderer.ts shared by preview and PNG, then host lock and the
+  done screen; the M2 two-device close-out is still open.
+
 2026-12-08  0f2ef0d  feat(gallery): add the style step with shared photo filters
   M3.1 filter screen checkpoint (19 files, +942/-103) that also carries the
   M2 config-v2 validator repair and the Supabase MCP config; the user treats
