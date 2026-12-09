@@ -1,8 +1,8 @@
 # Photobooth progress ledger
 
-**Snapshot:** 2026-12-09 · code `d2f0279` · **This file records reality, not intent.**
+**Snapshot:** 2026-12-09 · reviewed code `168f726` · **This file records reality, not intent.**
 
-[Roadmap](MASTER_ROADMAP.md) · [MVP scope](MVP_SCOPE.md) · [Design system](../DESIGN.md) · [UI spec](../UI_CLONE_SPEC.md) · [Workflow](DEVELOPMENT_WORKFLOW.md)
+[Roadmap](MASTER_ROADMAP.md) · [Working timeline](MASTER_ROADMAP.md#5-working-timeline) · [MVP scope](MVP_SCOPE.md) · [Design system](../DESIGN.md) · [UI spec](../UI_CLONE_SPEC.md) · [Workflow](DEVELOPMENT_WORKFLOW.md)
 
 This file answers the only question a new session needs: **where are we, what is the next milestone, and what proved the last one.**
 
@@ -25,12 +25,12 @@ Status vocabulary: **A** verified · **B** implemented, not fully verified · **
 | Field | Value |
 | --- | --- |
 | Launch definition | [MVP_SCOPE.md](MVP_SCOPE.md) — active |
-| Last shipped capability | M3.4/M3.5 lock + done: new `src/app/api/rooms/[code]/capture-session/composition/finalize/route.ts` (86 lines) accepts only an acknowledged revision, resolves the session and host server-side and maps refusals to typed errors; new `supabase/migrations/012_finalize_capture_composition.sql` (116 lines) adds `finalize_capture_composition`, which reuses the save lock order, requires an `active` room, a `completed` session and the host capability, stamps `locked_at` once without changing config or revision, and is revoked from PUBLIC/anon/authenticated; `src/hooks/use-capture-composition.ts` gains `finalize()`, `canFinalize`, `lockedAt` and a 10-second/focus lock watch for the guest that keeps unsaved edits, and `isHost` now travels in the gallery snapshot (`src/lib/capture-gallery.ts`, `capture-gallery-server.ts`); new `src/components/wizard/steps/done-step.tsx` (231 lines) + `.module.css` (52) mount `?step=done` with a read-only date-stamped preview, host `Lock strip`, guest "Waiting for the host", and `Save strip`/`Share` that pre-render `renderStripPng` into a Blob named `photobooth-{code}-{date}.png`, share natively with a download fallback and surface retryable render errors; `src/lib/strip-renderer.ts` now draws the locked UTC date in the footer (`showDate`, `getStripDate`, optional `lockedDate`), and style/decorate swap their CTA for "View final strip" once locked (`d2f0279`, 2026-12-09). Source and Node/contract tests only — `012` is unapplied and no browser has produced a PNG. Previous checkpoint: M3.3 shared strip layout + Canvas renderer: new `src/lib/strip-renderer.ts` (344 lines) is now the only strip geometry — per-style metrics for `plain`/`polaroid`/`retro`, per-size metrics for `4cut` (220/208) plus reserved `2x2`/`2cut` and `polaroid` (260/220), eight sticker anchors, 4:3 cover crop, caption normalize/wrap/colour, `getStripFilename`, and `renderStripPng`, a Canvas 2D export capped at 1200px wide / 4096px tall that clips photos, applies `PHOTO_FILTER_CSS`, draws stickers at the shared anchors and returns typed retryable errors; `src/lib/capture-strip-preview.ts` deletes its duplicate copies and re-exports the renderer, and `src/components/gallery/composition-strip-preview.tsx` + `.module.css` project `getStripLayout()` into CSS custom properties, so wizard and gallery previews use export metrics; `scripts/test-strip-renderer.mjs` (374 lines, 13 groups) joins `npm run test:capture` (`c93cae3`, 2026-12-09) |
-| Active milestone | **M3 — style/decorate/render/lock/done** (in progress: all five deliverables now exist in source — filter, decorate, a shared renderer with a real caller, finalize/lock, and the done screen with Save/Share — but no browser has produced a PNG, `012` is unapplied and no two-device lock run exists); **M2 — camera setup, shoot, pick + config v2** (close-out); **M1 — brand and wizard shell** stays open until its verification and remaining UI kit land |
-| Active task | M3.4/M3.5 close-out — apply `012` to `faiwhrqwpakfrnrdpmvi` and prove the journey end to end: a host lock, a guest turning read-only within one poll or focus event, and a real `Save strip` PNG in a browser. Deliverable 5's `Print` and `HD` cards are omitted entirely rather than marked `Soon`; the Done screen ships only Save strip and Share. M2 close-out — two-device pick sync at 375/768/1440, a visual pass on the pick/style/decorate previews, a live composition GET/PUT, and a disposable replay of `009`–`011` — stays open. M1 close-out (verify `9162e37`, `3118e2b`, `68083f0`, `3761ab7`, `d94607b`, `0f2ef0d`, `ae26fe5`, remaining UI kit) still outstanding |
-| Next task | M3 verification — push `012`, run a two-device lock (host finalize, guest read-only without losing unsaved edits), then produce a real PNG on desktop Chrome and iOS Safari, where canvas-filter and emoji parity are the listed risks; fix whatever the browser exposes and run a 375/768/1440 pass. M2 two-device run stays open in parallel; M4 starts only after M3 is feature-complete |
-| Blocked / waiting on you | **Migration `012` is not applied.** `npx supabase migration list --linked` run here on 2026-12-09 lists `012` as local with a blank remote for `faiwhrqwpakfrnrdpmvi`, so `POST /api/rooms/[code]/capture-session/composition/finalize` will call a missing RPC and answer 503 `composition_unavailable` on production until it is pushed. The earlier blocker stays closed: `011` was pushed on 2026-12-08, the MD5 of whitespace-stripped `prosrc` matches this repo for both validators, and live calls accept the v2 setup config and all 11 filters while rejecting the malformed cases. Still unverified: no two-device pick sync, no 375/768/1440 visual check, no live composition GET/PUT, no sticker/caption save proven against the route, and no disposable replay of `009`–`011`, which `MASTER_ROADMAP.md` lists as an M2 risk — `011` went straight to production. Also: no browser has produced a PNG yet (the renderer is Node-tested against a mocked canvas only), so iOS Safari canvas-filter parity is unproven; the done screen's Save/Share, share cancellation and render-failure fallbacks have never run in a browser; the setup flow still reads per-device `sessionStorage` and shares nothing until someone saves a draft; get-ready toolbar is reduced versus the spec (`1 by 1`, `Guide`, `Flash`, `Flip` absent); ngrok tunnel origin path untested |
-| Working tree | Clean at `d2f0279`; `a7d4166` is the M3.3 docs checkpoint, `4318c22` the M3.2 docs checkpoint, `359b233` the M3.1 docs checkpoint and `a1a56fd` the migration-status sync. `supabase/.temp/` is untracked and ignored since `fac6335`, so CLI cache churn cannot dirty the tree |
+| Latest accepted capability | **M3 — style, decorate, render, lock, Done** (`168f726`, 2026-12-09). Two headed desktop Chrome profiles saved a shared composition, observed host lock, and opened matching PNGs. The user's manual native share-sheet cancellation passed. [Acceptance evidence](#m3-acceptance) |
+| Milestone status | M3 accepted. M1 and M2 still have [close-out checks](#4-capability-checklist-and-release-gaps). M4 has not started. |
+| Database | `012_finalize_capture_composition.sql` applied after approval on 2026-12-09. The linked list for `faiwhrqwpakfrnrdpmvi` matched `001`–`012` locally and remotely. The app was exercised on the local review server against live Supabase. |
+| Next task | Once M4 is approved, start the real-device journey with two participants and check the remaining setup, capture and export gaps. See the [working timeline](MASTER_ROADMAP.md#5-working-timeline) and [launch gates](MVP_SCOPE.md#6-the-only-launch-gates). |
+| Still open for release | Shared setup before the first save; fresh-device, refresh, live save-conflict and capture retry checks; disposable replay of `009`–`011`; iOS Safari/Android Chrome PNG and physical-camera/TURN checks; third-browser and expiry/privacy checks; final suites and production build. |
+| Git checkpoint | Accepted code is local on `m3-style-lock-done` at `168f726`, based on `main` at `d749392`. No merge, push or app deployment as part of M3 acceptance. |
 
 ### What changed on 2026-12-03 (docs + tooling committed)
 
@@ -57,9 +57,9 @@ Updated `UI_CLONE_SPEC.md` (§1, §4–§6, screen/code and acceptance maps),
 
 | Milestone | State | Evidence |
 | --- | --- | --- |
-| M1 — brand + wizard shell | **In progress** | `9162e37` (2026-12-06): booth/invite/size/frame steps, join-from-invite link, `?step=` restore and sessionStorage setup state. Earlier `0526cf4` (2026-12-05): light/pink tokens + Nunito, `ui/button`, wizard shell/step rail/timer/back pills, restyled home and room entry/ended states. Verification for `9162e37` unrecorded; UI kit beyond `ui/button` and shared setup persistence still missing |
-| M2 — ready/shoot/pick + config v2 | **In progress** | `3118e2b` (2026-12-07): M2.1 get ready screen — new `ready-step.tsx` + `.module.css` with paired local/partner stage, Background/Face filter tabs (6 backgrounds + none, 4 CSS filters + none), six-slot order row, 3s countdown and disabled Song, "I'm ready" gated on an active room; setup flow is now frame → ready → camera and `?step=ready` restores. `68083f0` (2026-12-08): M2.2 shoot screen restyled — its own `?step=shoot` and "Say cheese" heading outside the setup shell, paired light stage with in-stage countdown/flash, six progress dots, latest-pair thumbnails, retry and readiness actions, classic experience kept behind the legacy styling; capture logic untouched. Deliverables 4 and 6 now exist and 5 is partial. `3761ab7` (2026-12-08): M2.3 pick your 4 + config v2 — new `wizard/steps/pick-step.tsx` + module (12-photo grid, numbered badges, replace-oldest, slot moves, live four-slot strip), `composition-strip-preview` resolves exactly four saved picks, `schemaVersion: 2` + `selectedPhotos` validated on client and server against the authorized gallery snapshot, the composition route derives the session from the gallery instead of the client, and migration `010` extends the validator while keeping v1 drafts valid. Still open: `010` unapplied, no live composition GET/PUT or save, ready-step presets still preview-only and per device, no two-device or visual run. `d94607b` (2026-12-08): config v2 setup — v2 now requires `boothId`/`sizeId`/`frameId` in `src/lib/capture-composition.ts` and, with the canonical frame colour, in `supabase/migrations/010_composition_config_v2.sql`; `src/lib/capture-composition-client.ts` resolves and saves the room's setup and honours the old background presets, and the pick preview uses the saved frame and per-size width (`src/lib/capture-strip-preview.ts`). Started before M1 close-out. `0f2ef0d` (2026-12-08): M2 config-v2 repair — migration `010` is repaired (the `CASE` parentheses plus an explicit 11-id filter allowlist) and `011` re-applies both validator bodies; the same commit adds the M3.1 filter screen and the shared filter list (recorded under M3). `009`/`010`/`011` are applied on `faiwhrqwpakfrnrdpmvi` and the live bodies match the repo, but no two-device pick sync, no 375/768/1440 visual pass, no live composition GET/PUT and no disposable replay are recorded |
-| M3 — style/decorate/render/lock/done | **In progress** | `0f2ef0d` (2026-12-08): deliverable 1 only — `src/components/wizard/steps/style-step.tsx` + `.module.css` render "Pick a filter" at `?step=style` with eight preset cards (`original`, `mono`, `retro`, `film`, `cool`, `peach`, `automat`, `tower`), a filtered sample card per filter, a live strip preview and a save that keeps `Saved` / `Not saved` / `Partner changed the strip` states; the pick step gains "Continue to filters" once four picks are saved. `ae26fe5` (2026-12-09): deliverable 2 partly — `wizard/steps/decorate-step.tsx` + `.module.css` mount `?step=decorate` with five sticker emoji on the eight fixed anchors of `STRIP_STICKER_ANCHORS`, an 80-char caption, Draw `Soon`, and a `decorating` preview; stickers become editable draft state (`capture-composition-client.ts`, `use-capture-composition.ts`) and the style step's CTA saves then opens decorate. Delivered short of `MASTER_ROADMAP` deliverable 2: five curated emoji instead of 20, no caption colour, no `1/4` pagination. No renderer, lock or done screen; no browser or two-device run. `c93cae3` (2026-12-09): deliverable 3's module — new `src/lib/strip-renderer.ts` (344 lines) holds the single geometry (`getStripLayout`), cover crop, caption helpers, filename and a Canvas 2D `renderStripPng`; `capture-strip-preview.ts` re-exports it instead of duplicating metrics, `composition-strip-preview.tsx`/`.module.css` drive the preview from that layout, and `scripts/test-strip-renderer.mjs` adds 13 groups to `npm run test:capture` (110 groups pass). Still no caller for `renderStripPng`, no footer date text, no lock and no done screen; no browser or two-device run. `d2f0279` (2026-12-09): deliverables 4 and 5 in source — `finalize/route.ts` plus `012`'s `finalize_capture_composition` (host-only, acknowledged-revision-only, stamps `locked_at` once, never changes config or revision, revoked from PUBLIC/anon/authenticated), `isHost` in the gallery snapshot, `finalize()`/`canFinalize`/`lockedAt` and a 10-second/focus guest lock watch in `use-capture-composition.ts`, a `?step=done` screen with read-only preview, host `Lock strip`, `Save strip`/`Share` over `renderStripPng` and retryable render errors, the locked UTC date in the renderer footer, and `View final strip` CTAs in style and decorate. Short of `MASTER_ROADMAP` deliverable 5: no `Print` or `HD` cards, not even `Soon`. `012` is unapplied (local 012, blank remote), so no lock exists on production; no browser PNG and no two-device run; 119 Node/contract groups pass |
+| M1 — brand + wizard shell | **Close-out open** | `0526cf4` (2026-12-05) added the light tokens, home and shell; `9162e37` (2026-12-06) added the setup steps and URL state. The 2026-12-09 `gallery-pass` ran create, join and setup in two Chrome profiles. Pre-shoot choices remain per device until a draft is saved; the full entry/refresh and responsive checks remain open. |
+| M2 — ready/shoot/pick + config v2 | **Close-out open** | `3118e2b` (2026-12-07) added Ready; `68083f0`, `3761ab7` and `d94607b` (2026-12-08) added the Shoot restyle, Pick and v2 setup config. `0f2ef0d` supplied migration `011`, the applied validator repair. `gallery-pass` verified six moments, the 12-photo gallery and shared Pick at 375/768/1440px using live composition GET/PUT. Physical devices, a same-profile refresh, concurrent saves and the disposable migration replay remain open. |
+| M3 — style/decorate/render/lock/Done | **Accepted 2026-12-09** | `0f2ef0d` (2026-12-08) added filters. `ae26fe5`, `c93cae3`, `d2f0279` and `168f726` (2026-12-09) added Decorate, shared geometry, finalize/export and the WebRTC startup and Done polish. [Acceptance](#m3-acceptance): both live browser passes exited 0, 119 capture contract groups passed, and the user confirmed native Share cancellation. Cross-browser and device checks remain release work. |
 | M4 — polish/cleanup/ship | **Not started** | — |
 
 ### Existing backend capabilities (reuse, do not rebuild)
@@ -69,51 +69,56 @@ Updated `UI_CLONE_SPEC.md` (§1, §4–§6, screen/code and acceptance maps),
 | Room create/join, capability auth, 30-min expiry | B | `c17e9ea`, admission/request suites |
 | Six-moment synchronized capture | B | `a84f1cb`, capture suite |
 | Twelve-photo read-only gallery | B | `a25138c`, gallery suite |
-| Shared composition draft (config/revision/lock column) | B | `1e9e497`, `69eb1bd`; `009` objects confirmed present on `faiwhrqwpakfrnrdpmvi` (2026-12-07); `010`+`011` applied there (2026-12-08) so the validator now accepts the v2 shape the client sends; live GET/PUT still unexercised |
-| Live strip preview over 12 photos | B | `16be8e1` |
-| Host lock + PNG export for synchronized flow | B | `d2f0279`: server-side finalize (`finalize/route.ts` + `finalize_capture_composition` in `012`) and a client exporter with a real caller (`done-step.tsx` → `renderStripPng`). Source, SQL text and mocked-canvas tests only — `012` is local with a blank remote, and no browser has produced a PNG |
-| Photo selection / setup / filter v2 | B | `3761ab7`: `selectedPhotos` (4 of 12) with server-side resolution against the gallery snapshot; `d94607b`: `boothId`/`sizeId`/`frameId` in the v2 shape on client and in `010`, frame colour canonicalised; `0f2ef0d`: one filter list of eight presets + three legacy ids across pick/editor/draft/preview, and `011` re-applies both validators. `009`–`011` are applied on `faiwhrqwpakfrnrdpmvi` and the live bodies match the repo; a live GET/PUT and a saved v2 draft are still unexercised |
+| Shared composition draft (config/revision/lock column) | B | `1e9e497`, `69eb1bd`; `009`–`011` applied; `gallery-pass` confirmed 9 live PUT saves and matching partner reads. A concurrent live save conflict and disposable migration replay are open. |
+| Wizard strip preview from the gallery | A | `16be8e1`, `3761ab7`, `c93cae3`; `gallery-pass` and `m3-acceptance` checked the four saved picks and shared preview geometry over the live two-profile gallery. |
+| Host lock + PNG export for synchronized flow | B | `d2f0279`, `168f726`; `012` applied. `m3-acceptance` verified revision-checked lock, guest read-only and byte-identical 4-cut PNGs on desktop Chrome. Physical-device export remains open. |
+| Photo selection / setup / filter v2 | B | `3761ab7`, `d94607b`, `0f2ef0d`; `gallery-pass` verified saved selections, mint frame and filter sync. Pre-shoot setup remains local until a draft is saved. |
 
 ---
 
-## 4. Launch-blocking gaps
+## 4. Capability checklist and release gaps
 
 ### M1 — entry and shell
 - [x] Light tokens, Nunito Sans, dark theme gone from the surfaces that exist (home, room entry/ended); camera/gallery kept behind `.legacy-room` until M2
-- [x] Wizard shell + five-step rail + timer/back pills; UI kit has only `ui/button` — pill, option-card, segmented, dialog, toast, icons, strip-preview still missing
+- [x] Wizard shell + five-step rail + timer/back pills; the generic UI kit beyond `ui/button` remains incomplete. Reuse existing controls when addressing a release gap.
 - [x] Home hero with working Start/Join; "other ways" tiles omitted rather than faked
-- [x] Booth picker; choice persists per device in `sessionStorage` — a saved draft now carries it (`d94607b`); live sharing unverified
+- [x] Booth picker; pre-shoot choice persists per device in `sessionStorage` and the saved draft carries it (`d94607b`).
 - [x] Invite screen with code tiles, copy/share, waiting auto-advance to size
-- [x] Size and frame pickers; choices persist per device in `sessionStorage` — a saved draft now carries both (`d94607b`); live sharing unverified
-- [x] URL-driven step restore on refresh
+- [x] Size and frame pickers; choices persist per device and the saved draft carries both. The desktop browser pass verified the saved mint frame.
+- [x] URL-driven step restore exists; a full setup refresh pass is open.
+- [ ] Verify fresh-device entry, invite copy/share, responsive setup screens and the launch gate for shared booth/size/frame.
 
 ### M2 — shoot and pick
 - [ ] Get ready screen with split camera, backgrounds/filters, toolbar — partial in `3118e2b`: split stage, six-slot order row, 6+none backgrounds and 4+none filters ship; toolbar has only the 3s countdown and a disabled Song; filter/background are preview-only and per device
-- [x] Restyled synchronized capture (logic unchanged) — `68083f0` adds the shoot screen's own step/heading, paired light stage, countdown/flash, six progress dots, latest pair and retry controls; no test or visual check recorded
-- [x] Pick 4 of 12 with live strip and numbered slots — `3761ab7` adds `?step=pick`, numbered selection badges, replace-oldest, slot moves and the four-slot strip preview; no two-device or visual run recorded
-- [x] Composition config v2 + migration 010 — `3761ab7` shipped `schemaVersion: 2` + `selectedPhotos`; `d94607b` adds `boothId`/`sizeId`/`frameId` and the canonical frame colour on client and in `010`; `0f2ef0d` parenthesizes the `CASE`, allowlists all 11 filter ids and adds `011_repair_composition_validators.sql`. `009`–`011` are applied on `faiwhrqwpakfrnrdpmvi`: `migration list` shows local + remote for all three, whitespace-stripped `prosrc` MD5 matches this repo for both validators, and live calls return true for the v2 config and false for an extra key, unknown booth, wrong frame colour, missing setup, duplicate slot, three photos, a `sepia` filter, an 81-char caption and a bad emoji. Still unverified: live GET/PUT, save, conflict, and a disposable replay
-- [x] Shared selection conflict state — `3761ab7` surfaces "Partner changed the strip" with a Load latest action in the picker; mocked in `test-capture-composition-client.mjs` only
+- [x] Restyled synchronized capture — `68083f0` adds the paired light stage, countdown/flash, six progress dots, latest pair and retry controls. With `168f726` both Chrome profiles captured all six moments with virtual cameras.
+- [x] Pick 4 of 12 with numbered slots and live strip — `3761ab7`; `gallery-pass` verified saved selection order on both profiles after navigation at 375/768/1440px.
+- [x] Config v2 and live GET/PUT — `3761ab7`, `d94607b` and `011`'s validator repair (`0f2ef0d`). `gallery-pass` exercised the route against real Supabase for host and guest.
+- [ ] Verify same-profile Pick refresh, simultaneous saves and **Load latest**, denied camera/offline partner, and a missing-side retry on physical devices. The conflict state is covered by `test-capture-composition-client.mjs`.
+- [ ] Replay `009`–`011` on a disposable database.
 
 ### M3 — style and output
-- [x] Eight filters with live preview — `0f2ef0d` ships eight presets (`original`, `mono`, `retro`, `film`, `cool`, `peach`, `automat`, `tower`) in `src/lib/photo-filters.ts` with a filtered sample card, keyboard-navigable grid, a live strip preview and a persisted `photoFilter` save; the three legacy ids stay accepted. Source and contract tests only — no browser, two-device or 375/768/1440 visual check recorded
-- [x] Stickers (fixed anchors) + caption; draw optional — `ae26fe5` ships "Decorate" at `?step=decorate`: five emoji (`❤️`, `⭐`, `✨`, `🌸`, `😊`) fill the next free slot of `STRIP_STICKER_ANCHORS` (eight anchors, max `MAX_FINALIZED_STICKERS`), a placed list removes stickers, and the caption tab writes up to `FINALIZED_CAPTION_MAX_LENGTH` (80) characters with the route's Unicode error; Draw is disabled and marked `Soon`, which the milestone allows. Stickers now travel in the draft (`capture-composition-client.ts`) instead of the old read-only passthrough. Short of `MASTER_ROADMAP` deliverable 2: 5 curated emoji, not 20; no caption colour; no `1/4` pagination. Source and contract tests only — no browser, two-device or 375/768/1440 check recorded
-- [ ] Shared canvas renderer for preview and PNG — partial in `c93cae3`: `src/lib/strip-renderer.ts` ships one `getStripLayout()` geometry for `4cut` and `polaroid` (reserved `2x2`/`2cut` reuse four-cut), eight sticker anchors, 4:3 cover crop, caption normalize/wrap/contrast and `getStripFilename`, and the preview plus `src/lib/capture-strip-preview.ts` consume it instead of a second copy of the metrics. `renderStripPng` draws frame/preset borders, clipped filtered photos, stickers, caption and — since `d2f0279` — the locked UTC date into a PNG capped at 1200×4096. It now has a real caller: `done-step.tsx` pre-renders the file for `Save strip`/`Share`. Node/contract tests only (`scripts/test-strip-renderer.mjs`, now 14 groups, mocked canvas): no browser render, no iOS Safari/Android parity check
-- [ ] Host lock + read-only final — partial in `d2f0279`: `POST .../composition/finalize` + `finalize_capture_composition` enforce host, `active` room, `completed` session and the acknowledged revision server-side, and the guest's style/decorate/done screens go read-only on a 10-second/focus watch that keeps unsaved edits. `012` is unapplied, so nothing is enforced on production yet, and no two-device lock has run
-- [ ] Done screen with save/share; premium/print/video marked `Soon` — partial in `d2f0279`: `?step=done` ships "Your strip is ready", a read-only date-stamped preview, host `Lock strip`, `Save strip` (download) and `Share` (native files with download fallback), plus retrying render-failure notices. `Print` and `HD` cards are omitted rather than marked `Soon`; no browser has exercised Save, Share or a cancellation
+- [x] Eight filters with live preview (`0f2ef0d`); `gallery-pass` verified live Mono, Peach and Retro saves and partner sync at 375/768/1440px.
+- [x] Stickers and caption (`ae26fe5`); `gallery-pass` verified live saves and partner sync. Accepted scope: five emoji, eight fixed anchors, 80-character caption with automatic contrast, and Draw `Soon`. The larger pack, pagination and manual caption colour are deferred.
+- [x] Shared layout and Canvas export (`c93cae3`, `d2f0279`); `m3-acceptance` verified desktop 4-cut PNG parity including the UTC lock date. Mobile filter/emoji and memory checks remain in M4.
+- [x] Host lock and guest read-only (`d2f0279`, `012`); `m3-acceptance` verified the guest polled into read-only within 10 seconds and retained unsaved edits.
+- [x] Done (`168f726`): ≤520px action panel, 768px breakpoint, Save strip, Share, disabled Copy link, and non-interactive Print and HD cards. `m3-acceptance` verified responsive layout, keyboard and reduced motion, saving, fallback and retry. The user confirmed native cancellation.
 
 ### M4 — polish and ship
 - [ ] Responsive 320–1440, sticky CTA safe areas
 - [ ] Keyboard/focus/labels/reduced motion/contrast
 - [ ] Loading/empty/error/offline/expired/conflict states
 - [ ] Remove dead CSS/assets/docs; keep the archive
-- [ ] Full tests + build + two-device run + iOS/Android/desktop
-- [ ] Docs match reality
+- [ ] Full tests and production build; real two-device run and iOS Safari/Android Chrome/desktop PNG checks
+- [ ] Third browser and expired room fail closed; no public preview access
+- [ ] Record M4 evidence and release status in the docs
 
 ---
 
 ## 5. Verification record
 
-Last recorded full-ish checks (2026-11-28, before `0711dc8`):
+Checkpoint notes reflect what was known on their run date. See [M3 acceptance](#m3-acceptance) for the latest browser and migration evidence.
+
+Earlier baseline checks (2026-11-28, before `0711dc8`):
 
 | Check | Result |
 | --- | --- |
@@ -148,7 +153,7 @@ No application code was changed by the docs overhaul; these runs prove the worki
 
 **M2.1 get ready checkpoint (`3118e2b`, 2026-12-07):** no verification output recorded for this commit. It changed 6 files (new `ready-step.tsx` and `ready-step.module.css`, plus `src/lib/room-setup.ts`, `room-client.tsx`, `room/[code]/page.tsx`, `setup-steps.module.css`). `tsc`, `lint`, `npm run test:capture`, `node scripts/test-webrtc.mjs`, `node scripts/test-webrtc-origin.mjs` and `build` were not reported as run, and no test script for the ready step exists in `scripts/`. No 375/768/1440 or two-device check was reported. Evidence for this checkpoint is source existence only.
 
-**Supabase migration dry run (2026-12-07, user-supplied output, no commit):** `npx supabase db push --linked --dry-run` printed `Warning: --linked is deprecated ... Use --remote instead`, `Target: project photobooth (faiwhrqwpakfrnrdpmvi) · production`, `DRY RUN: migrations will *not* be pushed to the database.` and `Remote database is up to date.` No DDL was executed. Read precisely: `db push` compares version numbers in `supabase_migrations.schema_migrations`, so this shows `004`–`009` are recorded as applied on that remote; on its own it does not prove the objects exist, and it does not know about `001`–`003`, which are not in this repo.
+**Supabase migration dry run (2026-12-07, user-supplied output, no commit):** `npx supabase db push --linked --dry-run` printed `Warning: --linked is deprecated ... Use --remote instead`, `Target: project photobooth (faiwhrqwpakfrnrdpmvi) · production`, `DRY RUN: migrations will *not* be pushed to the database.` and `Remote database is up to date.` No DDL was executed. This checks recorded migration history; it does not prove the objects exist. The original note treated `001`–`003` as absent locally. `git ls-tree -r --name-only 3118e2b -- supabase/migrations` confirms they were present; the 2026-12-09 linked list explicitly matches all 12 versions.
 
 **Migration 009 object check (2026-12-07, user-supplied SQL editor output, no commit):** ran `select to_regclass('public.capture_compositions'), to_regprocedure('public.load_capture_composition(text,text)'), to_regprocedure('public.save_capture_composition(text,text,jsonb,integer)')` against `faiwhrqwpakfrnrdpmvi`. All three resolve: `capture_compositions`, `load_capture_composition(text,text)`, `save_capture_composition(text,text,jsonb,integer)`. So `009` was genuinely applied, not merely marked applied, and the "009 unapplied" blocker is closed. Still unrecorded: column-level shape (does the table carry the `config`/`revision`/`locked_at` columns the RPCs read), a `migration list --remote` run, and any live GET/PUT against `/api/rooms/[code]/capture-session/composition`. Earlier log entries are left as written; the `3118e2b` note that says objects are unverified is superseded by this paragraph.
 
@@ -170,11 +175,57 @@ No application code was changed by the docs overhaul; these runs prove the worki
 
 **M3.4/M3.5 lock + done (`d2f0279`, 2026-12-09):** the commit body is empty and records no test output, so nothing below was supplied by the commit. Run here on a clean tree at this commit: `npm run test:capture` → **119 groups pass** (13 synchronized-capture, 31 capture-gallery, 22 capture-composition, 26 capture-composition-client, 13 capture-strip-preview, 14 strip-renderer). `npx --no-install tsc --noEmit --incremental false` → exit 0. `npm run lint` → **0 errors, 154 warnings**; `npx eslint` over the 14 touched `.ts`/`.tsx` files → no output, exit 0. `node scripts/test-webrtc.mjs` → 10 groups pass; `node scripts/test-webrtc-origin.mjs` → 15 groups pass. `git diff --check HEAD~1 HEAD` → clean, and the tree was clean at `d2f0279`. Everything is Node/contract level: compiled modules, mocked route calls and RPC clients, mocked React state/timers, static markup, SQL text patterns and a mocked Canvas 2D context. Not run here: `npm run build` (reserved for M4), any browser render or real PNG, any click on Save strip or Share, a 375/768/1440 visual pass, a two-device lock, and any Postgres execution of `012`. Live read: `npx supabase migration list --linked` → `012` present locally with a blank remote for `faiwhrqwpakfrnrdpmvi`, so `finalize_capture_composition` does not exist there and the finalize route cannot succeed until it is pushed.
 
+### M3 acceptance
+
+**2026-12-09 · `168f726` · accepted by the user.** The app ran on the local review server with live Supabase Postgres and private Storage. Automated browser runs used Chrome `158.0.8127.108` on Windows, two isolated profiles and virtual cameras.
+
+| Command | Result |
+| --- | --- |
+| `node browser-pass.cjs gallery-pass --review --trace-signaling` | Exit 0; six moments per profile, 9 live saves and 18 screenshots. 0 HTTP errors, 0 console warnings/errors, 0 uncaught page errors and 2 aborted requests. |
+| `npx supabase db push --linked --yes` | Exit 0; applied only `012_finalize_capture_composition.sql`, after approval and the pre-lock pass. The earlier invocation without `--yes` applied nothing. |
+| `npx supabase migration list --linked` | Exit 0; local and remote `001`–`012` match (exact output below). |
+| `node browser-pass.cjs m3-acceptance --review --trace-signaling --lock --polished` | Exit 0; 2 PNGs opened and 16 screenshots. 0 HTTP errors, 0 console warnings/errors, 0 uncaught page errors and 4 aborted requests. |
+| `npm run test:capture` | Exit 0; 119 groups (13 synchronized capture, 31 gallery, 22 composition, 26 composition client, 13 strip preview, 14 strip renderer). |
+| `node scripts/test-webrtc.mjs` | Exit 0; 10 groups. |
+| `node scripts/test-webrtc-origin.mjs` | Exit 0; 15 groups. |
+| `npx --no-install tsc --noEmit --incremental false` | Exit 0; no output. |
+| `npm run lint` | Exit 0; 0 errors, 154 warnings, matching clean `main`. |
+| `git diff --check` | Exit 0; Windows line-ending notices only. |
+| `git apply --check m3-review.patch` | Exit 0 against `main` at `d749392`. The source commit diff matches the tested patch. |
+| `npm run build`, `node scripts/test-room-admission.mjs`, `node scripts/test-room-request-security.mjs` | Not run for this checkpoint; part of the full M4 pass. |
+
+Exact linked migration list output:
+
+```text
+Warning: --linked is deprecated and will be removed in v4. Use --remote instead
+Target: project photobooth (faiwhrqwpakfrnrdpmvi) · production
+Initialising login role...
+{"migrations":[{"local":"001","remote":"001","time":"001"},{"local":"002","remote":"002","time":"002"},{"local":"003","remote":"003","time":"003"},{"local":"004","remote":"004","time":"004"},{"local":"005","remote":"005","time":"005"},{"local":"006","remote":"006","time":"006"},{"local":"007","remote":"007","time":"007"},{"local":"008","remote":"008","time":"008"},{"local":"009","remote":"009","time":"009"},{"local":"010","remote":"010","time":"010"},{"local":"011","remote":"011","time":"011"},{"local":"012","remote":"012","time":"012"}],"message":"Migrations listed","target":{"kind":"linked","project_ref":"faiwhrqwpakfrnrdpmvi","project_name":"photobooth","environment":"production"}}
+```
+
+- **Before lock:** Host saved Pick, Mono and decorations at 375px (revisions 1–3); guest saved Pick, Peach and decorations at 768px (4–6); host saved Pick, Retro and decorations at 1440px (7–9). The other profile loaded each saved choice.
+- **Lock:** Finalize sent only `{ "expectedRevision": 3 }`. It kept the saved config, revision and expiry. The guest polled into read-only in **7,485 ms**, below the 10-second interval, preserving its unsaved caption and star sticker in the open editor. Done used the locked revision.
+- **PNG:** Both profiles saved and opened byte-identical **1200 × 3687** files (364,725 bytes each). They matched the preview's B3/A6/A2/A5 order (capture position and moment), centred 4:3 cover crop, mint frame (`#a9e2c8`), Retro filter, flower sticker and caption. `photobooth-{code}-2026-12-09.png` and the footer used the UTC lock date while the host's local date was December 8.
+- **Done and Share:** Checked the 375/767/768/1440px layout, the 520px panel cap, focus and reduced motion, live preparing/saved/failed feedback and `Retry PNG` after an injected null Canvas export. Share fallback downloaded identical bytes. Simulated `AbortError` restored actions without a download; automated native Share returned `AbortError` with no visible picker. The user separately confirmed dismissal of the actual share sheet, then accepted M3.
+- **Earlier attempts:** The runner needed corrections for hyphenated room codes, a stale Pick control, Done navigation and scaled screenshot geometry. Startup traces reproduced Chrome's `InvalidAccessError` when a replacement offer changed the media section order. The approved fix replays the pending host offer under the same negotiation ID; the guest resends its answer. A separate run verified readiness after the guest stopped and reopened its camera. One guest reload in `m3-final` received a gallery-preview HTTP 503 during fault injection; the final run completed using same-document navigation. Reload stability remains a release check.
+- **Not run:** iOS Safari/Android Chrome parity, physical cameras/TURN, full 30-minute expiry, delivery to a share target, and missing-photo/low-memory checks on actual devices.
+
+Local evidence: `%LOCALAPPDATA%\Temp\opencode\photobooth-m3-20261209\` contains `m3-review.patch`, `gallery-pass-observations.json`, `m3-acceptance-observations.json`, `m3-final-observations.json`, the PNGs and screenshots. The runner and captures are local review artifacts.
+
 ---
 
 ## 6. Session log (newest first, append-only)
 
 ```
+2026-12-09  168f726  fix(wizard): complete M3 capture and Done polish
+  M3 accepted after two-profile desktop Chrome lock and PNG parity plus
+  the user's manual share-sheet cancellation. Approved migration 012 applied;
+  linked list matched 001–012. 119 capture, 10 WebRTC and 15 origin groups
+  passed; TypeScript, lint (154 baseline warnings) and whitespace checks
+  passed. See the M3 acceptance record for the exact commands and failures.
+  Local branch m3-style-lock-done; main remains at d749392. Next: M4
+  real-device and release checks once approved. Production build not run.
+
 2026-12-09  d2f0279  feat(gallery): add the done step that locks and exports the strip
   M3.4/M3.5 lock + done checkpoint (23 files, +1021/-71). New
   src/app/api/rooms/[code]/capture-session/composition/finalize/route.ts

@@ -1,9 +1,18 @@
 # Photobooth Database Schema (V1)
 
-> **Status:** backend reference. Schema/RLS/storage content is current; UI sections predate the visual rebuild.
+> **Status:** the migration state below is current as of M3. The numbered sections describe the initial room schema design. Use `supabase/migrations/` for the implemented schema, RLS and Storage policies.
 
-**Version**: 1.0  
-**Last Updated**: 2026-08-27
+**Initial design:** v1.0 · 2026-08-27
+
+---
+
+## Current migration state
+
+- `005` defines capture sessions, membership, photo metadata and object paths. `007` and `008` extend synchronized capture. Photos are in private Storage; preview grants are time-limited and bound to the room deadline.
+- `009_capture_compositions.sql` adds the per-session `capture_compositions` draft with `config`, `revision` and `locked_at`. `010_composition_config_v2.sql` extends config validation and `011_repair_composition_validators.sql` reapplies both validator bodies.
+- `012_finalize_capture_composition.sql` adds `finalize_capture_composition(text, text, integer)`, a `SECURITY DEFINER` RPC executable only by `service_role`. The RPC verifies membership, host, the current completed session in an active room and the exact saved revision. It stamps `locked_at` once, preserves the config and revision, and respects the existing room expiry.
+
+The linked list matched `001`–`012` for `faiwhrqwpakfrnrdpmvi` on 2026-12-09. See the [exact migration output](project-roadmap/PROGRESS.md#m3-acceptance) and [workflow](project-roadmap/DEVELOPMENT_WORKFLOW.md#4-database-and-deployment-discipline) before considering further migrations.
 
 ---
 

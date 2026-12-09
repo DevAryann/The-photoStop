@@ -289,7 +289,7 @@ transform: rotate(-1.5deg) on home hero only; straight in the wizard
 - **Frame colours:** 7 cards, 4 across mobile / 7 across desktop.
 - **Filter grid:** 3 columns desktop / 2 mobile; each card shows a cropped sample of the first selected photo with the filter applied, plus the name.
 - **Background grid:** circular 64–72px thumbnails, 5–6 per row, grouped by category label.
-- **Sticker grid:** 5 columns desktop / 4 mobile; 56–64px tiles; pagination `‹ 1/4 ›` below.
+- **Sticker grid:** five 56px tiles in a wrapping grid. The placed list shows the count and remove controls.
 
 ### 6.6 Dialogs
 
@@ -327,10 +327,10 @@ Detailed content, copy and states live in [UI_CLONE_SPEC.md](UI_CLONE_SPEC.md). 
 | 4 | Pick a frame | Category chips + 7 colour strip cards |
 | 5 | Get ready | Split camera preview + background/filter grid + toolbar |
 | 6 | Shoot | Full camera stage, big countdown, 6 progress dots |
-| 7 | Pick your 4 | 6 thumbnails with numbered badges + live strip |
+| 7 | Pick your 4 | 12 photos with numbered selection badges + live strip |
 | 8 | Pick a filter | 8 filtered samples + live strip |
 | 9 | Decorate | Stickers / Draw / Text tabs + sticker grid |
-| 10 | Done | Final strip + save/share/print + premium card |
+| 10 | Done | Final strip + Save/Share; disabled Copy link and informational Print/HD cards |
 
 ---
 
@@ -357,6 +357,7 @@ Detailed content, copy and states live in [UI_CLONE_SPEC.md](UI_CLONE_SPEC.md). 
 | `> 1440px` | Same max width; increase outer breathing room only |
 
 - No horizontal page scroll. Deliberate carousels only (booth cards on mobile, sticker categories).
+- Done stacks below 768px. At 768px and above, the strip sits left of the action panel, which is capped at 520px at every width.
 - Touch targets ≥ 44px. Space between tap targets ≥ 8px.
 - Safe-area padding for sticky CTAs: `padding-bottom: max(16px, env(safe-area-inset-bottom))`.
 - Camera stage: 4:3 on desktop, full-width portrait-friendly on mobile; never crop the participant labels.
@@ -403,9 +404,9 @@ Detailed content, copy and states live in [UI_CLONE_SPEC.md](UI_CLONE_SPEC.md). 
 | Invite screen | `src/components/wizard/invite-step.tsx` (new) |
 | Get ready | restyle `src/components/camera/synchronized-capture-view.tsx` + new setup panel |
 | Pick 4 | `src/components/wizard/pick-step.tsx` (new) + gallery data |
-| Filter/decorate | `src/components/editor/photo-strip-editor.tsx` + new step wrappers |
-| Final strip render | `src/lib/strip-renderer.ts` (new) + canvas |
-| Done screen | `src/components/wizard/done-step.tsx` (new) |
+| Filter/decorate | `src/components/wizard/steps/style-step.tsx`, `src/components/wizard/steps/decorate-step.tsx` |
+| Final strip render | `src/lib/strip-renderer.ts` + Canvas |
+| Done screen | `src/components/wizard/steps/done-step.tsx` and `done-step.module.css` |
 
 Keep Tailwind v4 and CSS Modules. Do not add a component library for this.
 

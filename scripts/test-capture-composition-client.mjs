@@ -945,6 +945,12 @@ await check('Done renders host-only Lock and the same read-only print and export
   assert.match(locked, /This strip is read-only\./)
   assert.match(locked, /<button[^>]+disabled="">Save strip<\/button>/)
   assert.match(locked, /<button[^>]+data-variant="secondary"[^>]*>Share<\/button>/)
+  assert.match(locked, /<button[^>]+disabled="">Copy link\s*<span[^>]*>Soon<\/span><\/button>/)
+  const upcoming = locked.match(/<ul[^>]+aria-label="Coming soon"[^>]*>(.*?)<\/ul>/)?.[1]
+  assert.ok(upcoming)
+  assert.match(upcoming, /Print this strip.*Soon/)
+  assert.match(upcoming, /HD download.*Premium coming soon/)
+  assert.doesNotMatch(upcoming, /<(?:a|button)\b|\btabindex=/i)
   assert.match(locked, /Preparing your strip…/)
   assert.doesNotMatch(locked, /Lock strip|<textarea|Save decorations/)
 

@@ -41,9 +41,9 @@ Start at [`docs/README.md`](docs/README.md).
 
 - [`docs/DESIGN.md`](docs/DESIGN.md) — visual system.
 - [`docs/UI_CLONE_SPEC.md`](docs/UI_CLONE_SPEC.md) — screen-by-screen build spec.
-- [`docs/project-roadmap/MASTER_ROADMAP.md`](docs/project-roadmap/MASTER_ROADMAP.md) — four milestones.
+- [`docs/project-roadmap/MASTER_ROADMAP.md`](docs/project-roadmap/MASTER_ROADMAP.md) — four milestones and the [working timeline](docs/project-roadmap/MASTER_ROADMAP.md#5-working-timeline).
 - [`docs/project-roadmap/PROGRESS.md`](docs/project-roadmap/PROGRESS.md) — current state and next task.
 
 ## Current status
 
-The backend journey (rooms, synchronized capture, twelve-photo gallery, shared composition draft) exists in source. The UI is mid-rebuild: the light design system and wizard shell are the next milestone. See `PROGRESS.md` for evidence and known gaps.
+M3 was accepted on 2026-12-09 on local branch `m3-style-lock-done`. Two desktop Chrome profiles completed capture, styled the shared strip, and opened matching PNGs after the host locked it. The remaining work is real-device verification and release preparation. See the [progress ledger](docs/project-roadmap/PROGRESS.md) for evidence, migration status and open checks.
