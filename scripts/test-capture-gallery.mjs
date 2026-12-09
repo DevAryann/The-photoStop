@@ -239,6 +239,25 @@ await check('Metadata reads query each existing source table once without signin
     fixture.attempts[0].id, fixture.images[0].storage_path, 'signedUrl', 'storage_path']) assert.equal(metadata.includes(privateValue), false)
 })
 
+await check('Ready gallery exposes the authorized host flag independently of capture position', async () => {
+  const hostInB = captureGalleryFixture()
+  hostInB.members[0].position = 'B'
+  hostInB.members[1].position = 'A'
+  const host = await loadServer(database(hostInB).db).loadCaptureGallery({ ...options, access: hostInB.access })
+  const guestAccess = { ...hostInB.access, participantId: hostInB.partnerId, isHost: false }
+  const guestServer = loadServer(database(hostInB, { rpcCapability: otherCapability }).db)
+  const guest = await guestServer.loadCaptureGallery({ ...options, capability: otherCapability, access: guestAccess })
+  for (const [result, position, isHost] of [[host, 'B', true], [guest, 'A', false]]) {
+    const snapshot = result.response
+    assert.equal(gallery.isCaptureGalleryResponse(snapshot), true)
+    assert.equal(snapshot.gallery.isHost, isHost)
+    assert.equal(snapshot.gallery.participantPosition, position)
+    for (const badFlag of [undefined, 'true', 1, null]) {
+      assert.equal(gallery.isCaptureGalleryResponse({ ...snapshot, gallery: { ...snapshot.gallery, isHost: badFlag } }), false)
+    }
+  }
+})
+
 await check('Absent/incomplete sessions are safe states; ended valid captures remain read-only', async () => {
   const absent = database(fixture, { noSession: true })
   assert.equal((await loadServer(absent.db).loadCaptureGallery(options)).response.status, 'empty')

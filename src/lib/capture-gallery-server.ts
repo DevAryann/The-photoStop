@@ -220,6 +220,7 @@ export async function loadCaptureGallery(options: LoadGalleryOptions): Promise<{
         sessionId: session.opaque_id,
         captureRevision: session.revision,
         participantPosition: resolved.participantPosition,
+        isHost: access.isHost,
         participants: [
           { position: 'A', label: 'Participant A' },
           { position: 'B', label: 'Participant B' },

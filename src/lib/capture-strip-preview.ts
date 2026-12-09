@@ -5,6 +5,7 @@ import { FINALIZED_BACKGROUND_COLORS } from '@/lib/photo-strip-finalization'
 import { ROOM_FRAME_COLORS } from '@/lib/room-setup'
 
 export {
+  getStripDate,
   getStripLayout,
   getStripCaptionColor as getStripPreviewCaptionColor,
   normalizeStripCaption as normalizeStripPreviewCaption,

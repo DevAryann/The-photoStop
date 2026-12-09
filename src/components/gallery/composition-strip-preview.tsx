@@ -4,6 +4,7 @@ import type { GalleryPreviewEntries } from '@/lib/capture-gallery-preview-cache'
 import type { EditableCompositionConfig } from '@/lib/capture-composition-client'
 import type { SelectedPhoto } from '@/lib/capture-composition'
 import {
+  getStripDate,
   getStripLayout,
   getStripPreviewBackgroundColor,
   getStripPreviewCaptionColor,
@@ -19,6 +20,8 @@ export interface CompositionStripPreviewProps extends Pick<CaptureGallerySnapsho
   participantPosition?: CaptureGallerySnapshot['participantPosition']
   picker?: boolean
   decorating?: boolean
+  /** Pass null on Done while waiting for the lock. */
+  lockedAt?: string | null
   entries: GalleryPreviewEntries
   nowMs: number
   onVisible: (refs: GalleryPhotoRef[], visible: boolean) => void
@@ -31,12 +34,13 @@ const EMPTY_SELECTION: readonly SelectedPhoto[] = []
 export const STRIP_STICKER_ANCHORS = STRIP_PREVIEW_ANCHORS
 
 export function CompositionStripPreview({
-  config, photos, participants, participantPosition, picker = false, decorating = false, entries, nowMs,
+  config, photos, participants, participantPosition, picker = false, decorating = false, lockedAt, entries, nowMs,
   onVisible, onRetryPhoto, onImageFailed,
 }: CompositionStripPreviewProps) {
   const titleId = useId()
   const stripRef = useRef<HTMLElement>(null)
   const [visiblePhotos, setVisiblePhotos] = useState<CaptureGallerySnapshot['photos'] | null>(null)
+  const onDoneStep = lockedAt !== undefined
   const selection = config?.selectedPhotos ?? EMPTY_SELECTION
   const slots = useMemo(() => getStripPreviewSlots({ photos, participants }, selection, participantPosition),
     [photos, participants, selection, participantPosition])
@@ -46,10 +50,12 @@ export function CompositionStripPreview({
     const refs = slots.flatMap((slot) => slot ? [slot.photo.ref] : [])
     if (!element || !refs.length) return
     let active = true
+    // Done's export actions also need the four photos when the strip is offscreen.
+    if (onDoneStep) onVisible(refs, true)
     const reportVisibility = (visible: boolean) => {
       if (!active) return
       setVisiblePhotos(visible ? photos : null)
-      onVisible(refs, visible)
+      if (!onDoneStep) onVisible(refs, visible)
     }
 
     if (typeof IntersectionObserver !== 'undefined') {
@@ -78,23 +84,27 @@ export function CompositionStripPreview({
       window.removeEventListener('resize', check)
       onVisible(refs, false)
     }
-  }, [onVisible, photos, slots])
+  }, [onDoneStep, onVisible, photos, slots])
 
   const caption = picker || !config ? '' : normalizeStripPreviewCaption(config.caption)
-  const inWizard = picker || decorating
-  const layout = getStripLayout(config?.sizeId ?? '4cut', config?.stripStyle ?? 'plain', { gallery: !inWizard })
+  const date = lockedAt ? getStripDate(new Date(lockedAt)) : null
+  const inWizard = picker || decorating || onDoneStep
+  const layout = getStripLayout(config?.sizeId ?? '4cut', config?.stripStyle ?? 'plain', { gallery: !inWizard, showDate: Boolean(date) })
   const { sticker, caption: captionMetrics } = layout
-  const backgroundColor = getStripPreviewBackgroundColor(config?.frameId, config?.backgroundColor, inWizard)
+  const backgroundColor = onDoneStep && config ? config.backgroundColor
+    : getStripPreviewBackgroundColor(config?.frameId, config?.backgroundColor, inWizard)
   const stripStyle = {
     backgroundColor,
     color: getStripPreviewCaptionColor(backgroundColor),
     '--strip-filter': STRIP_PREVIEW_FILTERS[config?.photoFilter ?? 'original'],
     '--strip-gap': `${layout.gap}px`,
     '--strip-inset': `${layout.inset}px`,
-    '--strip-footer': `${layout.footer.height}px`,
+    '--strip-footer': `${layout.footer.height - layout.date.height}px`,
     '--strip-border': `${layout.border}px`,
     '--photo-border': `${layout.photoBorder}px`,
-    ...((inWizard || config?.sizeId) && { '--strip-width': `${layout.width}px`, '--strip-mobile-width': `${layout.mobileWidth}px` }),
+    ...((inWizard || config?.sizeId) && {
+      '--strip-width': `${layout.width}px`, '--strip-mobile-width': `${onDoneStep ? layout.width : layout.mobileWidth}px`,
+    }),
     '--strip-border-color': layout.borderColor,
     '--strip-radius': `${layout.radius}px`,
     '--photo-radius': `${layout.photoRadius}px`,
@@ -107,6 +117,12 @@ export function CompositionStripPreview({
     '--strip-sticker-font': sticker.fontFamily,
     '--strip-sticker-size': `clamp(${sticker.minFontSize / 16}rem, ${sticker.fontSizePercent}cqi, ${sticker.maxFontSize / 16}rem)`,
     '--strip-sticker-shadow': `0 ${sticker.shadowOffsetY}px ${sticker.shadowBlur}px ${sticker.shadowColor}`,
+    ...(date && {
+      '--strip-date-top': `${layout.date.paddingTop}px`,
+      '--strip-date-size': `${layout.date.fontSize}px`,
+      '--strip-date-height': layout.date.lineHeight,
+      '--strip-date-weight': layout.date.fontWeight,
+    }),
   } as CSSProperties
 
   return <div className={styles.preview} data-picker={picker ? '' : undefined} data-wizard={inWizard ? '' : undefined}>
@@ -155,7 +171,10 @@ export function CompositionStripPreview({
           return <span className={styles.sticker} key={slot} data-sticker-slot={slot} style={{ left, top }} aria-hidden="true">{emoji}</span>
         })}
       </div>
-      {(caption || decorating) && <figcaption className={styles.caption} dir="auto">{caption}</figcaption>}
+      {date ? <figcaption>
+        <span className={styles.caption} dir="auto">{caption}</span>
+        <time className={styles.date} dateTime={date}>{date}</time>
+      </figcaption> : (caption || decorating || onDoneStep) && <figcaption className={styles.caption} dir="auto">{caption}</figcaption>}
     </figure>
   </div>
 }

@@ -45,6 +45,7 @@ export function captureGalleryMetadata(fixture = captureGalleryFixture(), positi
     gallery: {
       sessionId: fixture.session.opaque_id, captureRevision: fixture.session.revision,
       participantPosition: position,
+      isHost: fixture.members.find((member) => member.position === position)?.participant_id === fixture.participantId,
       participants: [{ position: 'A', label: 'Participant A' }, { position: 'B', label: 'Participant B' }],
       roomState: fixture.access.roomState, expiresAt: fixture.access.expiresAt,
       serverTimeMs: FIXTURE_TIME_MS,

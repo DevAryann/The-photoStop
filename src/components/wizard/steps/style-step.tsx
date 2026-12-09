@@ -1,3 +1,4 @@
+import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { useEffect, useRef, useTransition, type KeyboardEvent } from 'react'
 import { CompositionStripPreview, type CompositionStripPreviewProps } from '@/components/gallery/composition-strip-preview'
@@ -42,7 +43,8 @@ export function StyleStep({
   roomCode, gallery, nowMs, getServerNow, onAccessLost, entries, onSampleVisible, onStripVisible, onRetryPhoto, onImageFailed,
 }: StyleStepProps) {
   const { photos, participants, participantPosition, sessionId, roomState, expiresAt } = gallery
-  const draft = useCaptureComposition({ roomCode, sessionId, roomState, expiresAt, nowMs, getServerNow, onAccessLost })
+  const draft = useCaptureComposition({ roomCode, sessionId, roomState, expiresAt, nowMs, getServerNow, onAccessLost,
+    watchForLock: !gallery.isHost })
   const { config, savedConfig, status, saved } = draft
   const router = useRouter()
   const [isContinuing, startContinuing] = useTransition()
@@ -60,6 +62,7 @@ export function StyleStep({
   const filterChanged = currentFilter !== undefined && currentFilter !== savedFilter
   const canSave = draft.canSave && filterChanged
   const canContinue = saved && previewConfig !== null
+  const locked = status === 'composition_locked'
 
   const firstPick = previewConfig?.selectedPhotos.find(({ slot }) => slot === 0)
   const sample = firstPick && findCaptureCompositionPhoto(photos, firstPick)
@@ -107,7 +110,7 @@ export function StyleStep({
       </header>
       <form className={styles.layout} onSubmit={async (event) => {
         event.preventDefault()
-        if (isContinuing) return
+        if (isContinuing || locked) return
         if (!canContinue) {
           if (!canSave) return
           feedbackRef.current?.focus({ preventScroll: true })
@@ -166,6 +169,7 @@ export function StyleStep({
             <div aria-live="polite" aria-atomic="true" tabIndex={-1} ref={feedbackRef}>
               {status === 'conflict' ? <strong>Partner changed the strip —</strong> : saveLabel && <strong>{saveLabel}</strong>}
               {notice && <p>{notice}</p>}
+              {locked && filterChanged && <p>Your unsaved filter is still here.</p>}
             </div>
             {draft.loadLatest && <button className={`booth-button ${styles.secondary}`} data-variant="secondary" type="button" onClick={() => {
               feedbackRef.current?.focus({ preventScroll: true })
@@ -176,9 +180,15 @@ export function StyleStep({
               void draft.retryLoad?.()
             }}>Retry draft</button>}
           </div>
-          <button className="booth-button w-full" type="submit" disabled={isContinuing || !(canContinue || canSave)}>
-            {isContinuing ? 'Opening decorations…' : 'Continue to decorations'}
-          </button>
+          {locked ? (
+            <Link href={`/room/${encodeURIComponent(roomCode)}/gallery?step=done`} prefetch={false} className="booth-button w-full">
+              View final strip
+            </Link>
+          ) : (
+            <button className="booth-button w-full" type="submit" disabled={isContinuing || !(canContinue || canSave)}>
+              {isContinuing ? 'Opening decorations…' : 'Continue to decorations'}
+            </button>
+          )}
         </div>
       </form>
     </section>

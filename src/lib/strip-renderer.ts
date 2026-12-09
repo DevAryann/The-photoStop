@@ -52,7 +52,7 @@ interface StripRect { x: number; y: number; width: number; height: number }
 export function getStripLayout(
   sizeId: CaptureCompositionSetup['sizeId'],
   stripStyle: PhotoStripStyle,
-  { gallery = false, captionLineCount = 0 } = {},
+  { gallery = false, captionLineCount = 0, showDate = false } = {},
 ) {
   const { width, mobileWidth, footer: sizeFooter } = STRIP_SIZE_METRICS[sizeId]
   const preset = STRIP_STYLE_METRICS[stripStyle]
@@ -81,7 +81,11 @@ export function getStripLayout(
   const captionHeight = captionLineCount > 0
     ? captionPaddingTop + captionFontSize * captionLineHeight * captionLineCount
     : 0
-  const footerHeight = Math.max(minFooterHeight, footerPadding + captionHeight)
+  const captionFooterHeight = Math.max(minFooterHeight, footerPadding + captionHeight)
+  const date = { paddingTop: 4, fontSize: 10, lineHeight: 1.2, fontWeight: 700 }
+  const dateLineHeight = date.fontSize * date.lineHeight
+  const dateHeight = showDate ? date.paddingTop + dateLineHeight : 0
+  const footerHeight = captionFooterHeight + dateHeight
 
   return {
     width, mobileWidth, height: footerY + footerHeight + border,
@@ -96,10 +100,14 @@ export function getStripLayout(
       box: {
         x: edge + captionPaddingInline, y: footerY + captionPaddingTop,
         width: columnWidth - 2 * captionPaddingInline,
-        height: Math.max(0, footerHeight - footerPadding - captionPaddingTop),
+        height: Math.max(0, captionFooterHeight - footerPadding - captionPaddingTop),
       },
       paddingTop: captionPaddingTop, paddingInline: captionPaddingInline,
       fontSize: captionFontSize, lineHeight: captionLineHeight, fontWeight: gallery ? 500 : 700,
+    },
+    date: {
+      ...date, height: dateHeight,
+      y: footerY + captionFooterHeight - footerPadding + date.paddingTop + dateLineHeight / 2,
     },
     sticker: {
       ...STICKER,
@@ -128,9 +136,12 @@ export function getStripCaptionColor(backgroundColor: string) {
   return color === '#000000' || color === ROOM_FRAME_COLORS.black || color === ROOM_FRAME_COLORS.slate ? '#ffffff' : STRIP_INK
 }
 
-// The caller supplies the date (for example, from the final snapshot) in UTC.
+export function getStripDate(date: Date) {
+  return date.toISOString().slice(0, 10)
+}
+
 export function getStripFilename(code: string, date: Date) {
-  return `photobooth-${code}-${date.toISOString().slice(0, 10)}.png`
+  return `photobooth-${code}-${getStripDate(date)}.png`
 }
 
 function wrapCaption(text: string, maxWidth: number, measure: (text: string) => number) {
@@ -224,6 +235,7 @@ type StripRenderError =
   | { code: 'canvas_unavailable' | 'filter_unavailable'; retryable: false }
 
 export type StripRenderResult = { ok: true; blob: Blob; scale: number } | ({ ok: false } & StripRenderError)
+type StripPngConfig = Pick<CaptureCompositionConfigV2, 'sizeId' | 'stripStyle' | 'caption' | 'backgroundColor' | 'photoFilter' | 'stickers'>
 
 function isSecurityError(error: unknown) {
   return error !== null && typeof error === 'object' && 'name' in error && error.name === 'SecurityError'
@@ -231,9 +243,10 @@ function isSecurityError(error: unknown) {
 
 /** Sources are indexed by print slot. Use `image: null` for a failed decode and the gallery's clock for expiry. */
 export async function renderStripPng(
-  config: CaptureCompositionConfigV2,
+  config: StripPngConfig,
   photos: readonly (StripPhotoSource | null | undefined)[],
   getServerNow: () => number,
+  lockedDate?: Date,
 ): Promise<StripRenderResult> {
   const sources: { image: NonNullable<StripPhotoSource['image']>; crop: StripRect; expiresAtMs: number }[] = []
   const now = getServerNow()
@@ -258,14 +271,16 @@ export async function renderStripPng(
     // Older browsers can accept an expando property silently and export unfiltered pixels.
     if (filter !== 'none' && typeof ctx.filter !== 'string') return { ok: false, code: 'filter_unavailable', retryable: false }
 
-    const baseLayout = getStripLayout(config.sizeId, config.stripStyle)
+    const baseLayout = getStripLayout(config.sizeId, config.stripStyle, { showDate: Boolean(lockedDate) })
     const caption = normalizeStripCaption(config.caption.slice(0, FINALIZED_CAPTION_MAX_LENGTH).replace(/[\uD800-\uDBFF]$/u, ''))
-    const fontFamily = document.body && document.defaultView?.getComputedStyle(document.body).fontFamily
-    const captionFont = `${baseLayout.caption.fontWeight} ${baseLayout.caption.fontSize}px ${fontFamily || 'system-ui, sans-serif'}`
+    const fontFamily = (document.body && document.defaultView?.getComputedStyle(document.body).fontFamily) || 'system-ui, sans-serif'
+    const captionFont = `${baseLayout.caption.fontWeight} ${baseLayout.caption.fontSize}px ${fontFamily}`
     canvas.dir = 'auto'
     canvas.textContent = caption
     const lines = getCaptionLines(caption, baseLayout.caption, captionFont, ctx)
-    const layout = lines.length ? getStripLayout(config.sizeId, config.stripStyle, { captionLineCount: lines.length }) : baseLayout
+    const layout = lines.length ? getStripLayout(config.sizeId, config.stripStyle, {
+      captionLineCount: lines.length, showDate: Boolean(lockedDate),
+    }) : baseLayout
     const scale = Math.min(STRIP_EXPORT_WIDTH / layout.width, STRIP_EXPORT_MAX_HEIGHT / layout.height)
     canvas.width = Math.min(STRIP_EXPORT_WIDTH, Math.round(layout.width * scale))
     canvas.height = Math.min(STRIP_EXPORT_MAX_HEIGHT, Math.round(layout.height * scale))
@@ -329,6 +344,15 @@ export async function renderStripPng(
       ctx.textAlign = 'center'
       ctx.textBaseline = 'middle'
       lines.forEach((line, index) => ctx.fillText(line, box.x + box.width / 2, firstLineY + index * lineStep, box.width))
+    }
+
+    if (lockedDate) {
+      const { fontSize, fontWeight, y } = layout.date
+      ctx.font = `${fontWeight} ${fontSize}px ${fontFamily}`
+      ctx.fillStyle = getStripCaptionColor(config.backgroundColor)
+      ctx.textAlign = 'center'
+      ctx.textBaseline = 'middle'
+      ctx.fillText(getStripDate(lockedDate), layout.width / 2, y)
     }
 
     if (ctx.isContextLost?.()) return { ok: false, code: 'render_failed', retryable: true }

@@ -328,6 +328,7 @@ await check('Gallery and strip can share an entry; only the combined visibility 
     '@/components/wizard/steps/pick-step': { PickStep: () => null },
     '@/components/wizard/steps/style-step': { StyleStep: () => null },
     '@/components/wizard/steps/decorate-step': { DecorateStep: () => null },
+    '@/components/wizard/steps/done-step': { DoneStep: () => null },
     '@/hooks/use-capture-gallery': { useCaptureGallery: () => ({ gallery }) },
     '@/hooks/use-capture-gallery-previews': {
       useCaptureGalleryPreviews: () => ({ entries, setVisible: (refs, visible) => calls.push({ refs: [...refs], visible }) }),
@@ -487,6 +488,7 @@ await check('Style previews filters and only opens Decorate with a saved filter 
       useEffect() {}, useRef: () => ({ current: null }),
       useTransition: () => [navigating, (action) => { navigating = true; action() }],
     },
+    'next/link': ({ href, children }) => react.createElement('a', { href }, children),
     'next/navigation': { useRouter: () => ({ push: (href) => routes.push(href) }) },
     'react/jsx-runtime': jsxRuntime,
     '@/components/gallery/composition-strip-preview': previewModule,
@@ -592,6 +594,12 @@ await check('Style previews filters and only opens Decorate with a saved filter 
   assert.deepEqual(routes, ['/room/MOON-47/gallery?step=decorate'])
   assert.equal(cta().disabled, true)
   assert.ok(cards().every((card) => card.disabled))
+
+  Object.assign(draft, { status: 'composition_locked', canEdit: false, canSave: false })
+  const locked = render()
+  assert.match(locked, /This strip is read-only\./)
+  assert.match(locked, /href="\/room\/MOON-47\/gallery\?step=done">View final strip<\/a>/)
+  assert.equal(cta(), undefined)
 })
 
 console.log(`\n${passed} capture-strip-preview test groups passed. Node helpers, static markup and mocked visibility/callbacks only; no browser, Postgres or Storage execution.`)

@@ -49,6 +49,7 @@ const loadSecurity = compileSource('src/lib/room-request-security.ts')
 const loadServer = compileSource('src/lib/capture-composition-server.ts')
 const loadGalleryApi = compileSource('src/lib/capture-gallery-api.ts')
 const loadRoute = compileSource('src/app/api/rooms/[code]/capture-session/composition/route.ts')
+const loadFinalizeRoute = compileSource('src/app/api/rooms/[code]/capture-session/composition/finalize/route.ts')
 
 const code = 'MOON-47'
 const origin = 'https://photobooth.example'
@@ -88,7 +89,7 @@ function rpcRow(overrides = {}) {
 const rows = (...data) => ({ data, error: null })
 const rpcError = (message) => ({ data: null, error: { code: 'P0001', message } })
 
-function routes({ cookie = capability, result = rows(rpcRow()), thrown = null, authorized = true, galleryResult = snapshot, galleryError } = {}) {
+function routes({ cookie = capability, result = rows(rpcRow()), thrown = null, authorized = true, isHost = true, galleryResult = snapshot, galleryError } = {}) {
   const calls = []
   const logs = []
   const galleryCalls = []
@@ -118,10 +119,10 @@ function routes({ cookie = capability, result = rows(rpcRow()), thrown = null, a
     '@/lib/capture-gallery': gallery, '@/lib/room-request-security': requestSecurity,
     '@/lib/room-validation': { authorizeRoomCapability: async (code, token) => {
       galleryCalls.push({ code, token })
-      return authorized ? { expiresAt, roomState: 'active' } : null
+      return authorized && capabilities.isValidCapabilityFormat(token) ? { expiresAt, roomState: 'active', isHost } : null
     } },
   })
-  const handlers = loadRoute({
+  const mocks = {
     'next/headers': headers,
     '@/lib/capability': capabilities,
     '@/lib/capture-composition': composition,
@@ -136,8 +137,8 @@ function routes({ cookie = capability, result = rows(rpcRow()), thrown = null, a
     '@/lib/room-code': roomCodes,
     '@/lib/room-request-security': requestSecurity,
     '@/lib/webrtc-signaling': signaling,
-  })
-  return { ...handlers, calls, logs, galleryCalls }
+  }
+  return { ...loadRoute(mocks), ...loadFinalizeRoute(mocks), calls, logs, galleryCalls }
 }
 
 function putRequest(body = putBody, overrides = {}) {
@@ -147,6 +148,13 @@ function putRequest(body = putBody, overrides = {}) {
     else headers.set(name, value)
   }
   return new Request(endpoint, { method: 'PUT', headers, body: typeof body === 'string' ? body : JSON.stringify(body) })
+}
+
+function finalizeRequest(body = { expectedRevision: 3 }, headers = {}, query = '') {
+  return new Request(`${endpoint}/finalize${query}`, {
+    method: 'POST', headers: { Origin: origin, 'Content-Type': 'application/json', ...headers },
+    body: typeof body === 'string' ? body : JSON.stringify(body),
+  })
 }
 
 async function expectResponse(response, status, failureCode) {
@@ -440,7 +448,8 @@ await check('PUT resolves picks from the authorized snapshot and sends one revis
     const request = putRequest({ config, expectedRevision }, { 'X-Capture-Session-ID': otherSessionId })
     const data = await expectResponse(await route.PUT(request, context), 200)
     assert.deepEqual(data, { status: 'ready', sessionId, revision, config, lockedAt: null, expiresAt })
-    assert.deepEqual(structuredClone(route.galleryCalls), [{ code, token }, { roomCode: code, capability: token, access: { expiresAt, roomState: 'active' } }])
+    assert.deepEqual(structuredClone(route.galleryCalls), [{ code, token }, { roomCode: code, capability: token,
+      access: { expiresAt, roomState: 'active', isHost: true } }])
     assert.deepEqual(route.calls, [{ name: 'save_capture_composition', args: {
       p_room_code: code, p_capability_hash: capabilities.hashCapability(token), p_config: config, p_expected_revision: expectedRevision,
     }, headers: { 'x-capture-session-id': sessionId } }])
@@ -503,6 +512,74 @@ await check('Unexpected RPC failures and malformed results fail closed without e
     assert.equal(JSON.stringify(failure).includes(privateDetails), false)
     assert.deepEqual(structuredClone(route.logs), [['[Room Security]', { endpoint: 'composition', category }]])
     assert.equal(route.calls.length, 1)
+  }
+})
+
+await check('Migration 012 uses the save lock order, server authority and one immutable timestamp', () => {
+  const sql = sourceText('supabase/migrations/012_finalize_capture_composition.sql')
+  const signature = 'public.finalize_capture_composition(text, text, integer)'
+  assert.match(sql, /public\.finalize_capture_composition\(\s*p_room_code text,\s*p_capability_hash text,\s*p_expected_revision integer\s*\)/)
+  assert.match(sql, /SECURITY DEFINER\s+SET search_path = public, pg_temp/)
+  assert.ok(sql.includes(`REVOKE ALL ON FUNCTION ${signature} FROM PUBLIC, anon, authenticated;`))
+  assert.ok(sql.includes(`GRANT EXECUTE ON FUNCTION ${signature} TO service_role;`))
+  assert.match(sql, /FROM rooms AS room\s+WHERE room.code = p_room_code\s+FOR UPDATE;[\s\S]*?FROM room_capture_sessions AS capture_session[\s\S]*?capture_session.is_current\s+FOR UPDATE;[\s\S]*?FROM capture_compositions AS composition[\s\S]*?FOR UPDATE;/)
+  assert.match(sql, /participant.room_id = v_room.id\s+AND participant.capability_hash = p_capability_hash/)
+  assert.match(sql, /member.session_id = v_session.id\s+AND member.room_id = v_room.id\s+AND member.participant_id = v_participant_id[\s\S]*?RAISE EXCEPTION 'room_access_denied'/)
+  assert.match(sql, /v_participant_id IS DISTINCT FROM v_room.host_participant_id THEN\s+RAISE EXCEPTION 'host_required'/)
+  assert.match(sql, /v_room.state <> 'active' OR v_session.phase IS DISTINCT FROM 'completed' THEN\s+RAISE EXCEPTION 'composition_not_ready'/)
+  assert.match(sql, /v_session.opaque_id::text IS DISTINCT FROM \(v_request_headers->>'x-capture-session-id'\)[\s\S]*?RAISE EXCEPTION 'session_changed'/)
+  assert.match(sql, /v_composition.session_id IS NULL THEN\s+RAISE EXCEPTION 'composition_not_ready'/)
+  assert.match(sql, /v_composition.revision <> p_expected_revision THEN\s+RAISE EXCEPTION 'revision_conflict'/)
+  assert.match(sql, /is_valid_capture_composition_config\(v_composition.config\) IS NOT TRUE THEN\s+RAISE EXCEPTION 'invalid_render_config'/)
+  assert.match(sql, /v_room.expires_at <= clock_timestamp\(\)[\s\S]*?RAISE EXCEPTION 'room_access_denied'[\s\S]*?IF v_composition.locked_at IS NULL THEN\s+UPDATE capture_compositions AS composition\s+SET locked_at = clock_timestamp\(\)\s+WHERE composition.session_id = v_session.id AND composition.room_id = v_room.id\s+AND composition.revision = p_expected_revision\s+AND composition.locked_at IS NULL[\s\S]*?END IF;[\s\S]*?v_room.expires_at <= clock_timestamp\(\) THEN\s+RAISE EXCEPTION 'room_access_denied'[\s\S]*?v_composition.config, v_composition.locked_at, v_room.expires_at/)
+  assert.equal([...sql.matchAll(/\bUPDATE capture_compositions\b/g)].length, 1)
+  assert.doesNotMatch(sql, /CREATE (?:TABLE|POLICY)|ALTER TABLE|\bstorage\.|(?:SET|,)\s*(?:revision|config|expires_at)\s*=/i)
+})
+
+await check('Finalize accepts only an acknowledged revision and resolves the host and current session server-side', async () => {
+  const row = rpcRow({ revision: 3, config: v2Config, locked_at: lockedAt, room_id: 'private' })
+  const host = routes({ result: rows(row) })
+  const request = () => finalizeRequest(undefined, { 'X-Capture-Session-ID': otherSessionId })
+  const expected = { status: 'ready', sessionId, revision: 3, config: v2Config, lockedAt, expiresAt }
+  assert.deepEqual(await expectResponse(await host.POST(request(), context), 200), expected)
+  assert.deepEqual(await expectResponse(await host.POST(request(), context), 200), expected)
+  assert.deepEqual(host.calls, Array.from({ length: 2 }, () => ({ name: 'finalize_capture_composition', args: {
+    p_room_code: code, p_capability_hash: capabilities.hashCapability(capability), p_expected_revision: 3,
+  }, headers: { 'x-capture-session-id': sessionId } })))
+  for (const [options, status, error] of [
+    [{ cookie: null }, 401, 'room_access_denied'], [{ cookie: 'invalid' }, 401, 'room_access_denied'],
+    [{ authorized: false }, 401, 'room_access_denied'], [{ isHost: false }, 403, 'host_required'],
+    [{ galleryError: new gallery.CaptureGalleryRequestError('private', 401, 'room_access_denied') }, 401, 'room_access_denied'],
+    [{ galleryResult: { status: 'not_ready', sessionId } }, 409, 'composition_not_ready'],
+    [{ galleryResult: { ...snapshot, gallery: { ...snapshot.gallery, roomState: 'ended' } } }, 409, 'composition_not_ready'],
+  ]) {
+    const route = routes(options)
+    await expectResponse(await route.POST(finalizeRequest(undefined, { Authorization: `Bearer ${capability}` }), context), status, error)
+    assert.deepEqual(route.calls, [])
+  }
+  const invalid = routes()
+  for (const body of [{}, { expectedRevision: 0 }, { expectedRevision: 1.5 }, { expectedRevision: 2_147_483_648 },
+    { expectedRevision: 3, sessionId }, { expectedRevision: 3, config }, { expectedRevision: 3, isHost: true }]) {
+    await expectResponse(await invalid.POST(finalizeRequest(body), context), 400, 'invalid_request')
+  }
+  await expectResponse(await invalid.POST(finalizeRequest(undefined, {}, `?sessionId=${sessionId}`), context), 400, 'invalid_request')
+  await expectResponse(await invalid.POST(finalizeRequest(undefined, { Origin: 'https://untrusted.example' }), context), 403, 'origin_not_allowed')
+  await expectResponse(await invalid.POST(finalizeRequest(' '.repeat(16 * 1024 + 1)), context), 413, 'payload_too_large')
+  assert.deepEqual(invalid.galleryCalls, [])
+})
+
+await check('Finalize maps SQL refusals and rejects malformed or unavailable locks with no-store', async () => {
+  for (const [code, status] of [['room_access_denied', 401], ['host_required', 403], ['composition_not_ready', 409],
+    ['revision_conflict', 409], ['session_changed', 409], ['invalid_request', 400], ['invalid_render_config', 400]]) {
+    const route = routes({ result: rpcError(code) })
+    const body = await expectResponse(await route.POST(finalizeRequest(), context), status, code)
+    assert.deepEqual(Object.keys(body).sort(), ['code', 'error'])
+  }
+  for (const result of [rpcError('private provider detail'), rows(), rows(rpcRow({ revision: 3, config: v2Config })),
+    rows(rpcRow({ revision: 4, config: v2Config, locked_at: lockedAt })), rows(rpcRow({ revision: 3, config, locked_at: expiresAt }))]) {
+    const route = routes({ result })
+    const body = await expectResponse(await route.POST(finalizeRequest(), context), 503, 'composition_unavailable')
+    assert.doesNotMatch(JSON.stringify(body), /private provider detail/)
   }
 })
 

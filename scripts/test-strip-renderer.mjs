@@ -294,7 +294,7 @@ await check('Canvas follows native caption line breaks, including within unspace
   assert.equal(canvas.ofKind('encode')[0].height, Math.round(layout.height * STRIP_EXPORT_SCALE))
 })
 
-await check('Export dimensions are capped with a uniform scale and an empty caption draws no date text', async () => {
+await check('Export dimensions are capped uniformly and an unlocked strip draws no date', async () => {
   const blank = fakeCanvas()
   assert.equal((await blank.renderStripPng(config, photos, now)).ok, true)
   assert.deepEqual(blank.ofKind('encode'), [{ kind: 'encode', width: 1200, height: 3513, type: 'image/png' }])
@@ -309,6 +309,28 @@ await check('Export dimensions are capped with a uniform scale and an empty capt
   assert.equal(x, y)
   assert.equal(result.scale, x)
   assert.equal(Math.round(getStripLayout('4cut', 'plain', { captionLineCount: 80 }).height * x), height)
+})
+
+await check('Preview footer, Canvas text, and filename use the locked UTC date with or without a caption', async () => {
+  const lockedAt = '2026-11-14T23:55:00-05:00'
+  const date = new Date(lockedAt)
+  for (const caption of ['', 'Together']) {
+    const print = { ...config, caption, backgroundColor: roomSetup.ROOM_FRAME_COLORS.black, frameId: 'black' }
+    const layout = getStripLayout(print.sizeId, print.stripStyle, { showDate: true, captionLineCount: Number(Boolean(caption)) })
+    const markup = renderToStaticMarkup(react.createElement(CompositionStripPreview, {
+      config: { ...print, selectedPhotos: [] }, photos: [], participants: [], entries: {}, nowMs: NOW_MS, lockedAt,
+    }))
+    assert.match(markup, /<figcaption>.*<time[^>]*datetime="2026-11-15">2026-11-15<\/time><\/figcaption>/i)
+    assert.match(markup, /--strip-width:220px;--strip-mobile-width:220px/)
+    const canvas = fakeCanvas()
+    assert.equal((await canvas.renderStripPng(print, photos, now, date)).ok, true)
+    const lines = canvas.ofKind('fillText')
+    const last = lines.at(-1)
+    assert.equal(lines.length, caption ? 2 : 1)
+    assert.deepEqual([last.text, last.x, last.y, last.fillStyle], ['2026-11-15', layout.width / 2, layout.date.y, '#ffffff'])
+    assert.equal(canvas.ofKind('encode')[0].height, Math.round(layout.height * STRIP_EXPORT_SCALE))
+    assert.equal(getStripFilename('MOON-47', date), `photobooth-MOON-47-${last.text}.png`)
+  }
 })
 
 await check('Filename uses the provided room code and a zero-padded UTC date', () => {

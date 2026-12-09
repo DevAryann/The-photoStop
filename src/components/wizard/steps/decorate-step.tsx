@@ -1,3 +1,4 @@
+import Link from 'next/link'
 import { useRef, useState, type KeyboardEvent } from 'react'
 import { CompositionStripPreview, STRIP_STICKER_ANCHORS, type CompositionStripPreviewProps } from '@/components/gallery/composition-strip-preview'
 import { useCaptureComposition } from '@/hooks/use-capture-composition'
@@ -44,7 +45,8 @@ export function DecorateStep({
   roomCode, gallery, nowMs, getServerNow, onAccessLost, entries, onStripVisible, onRetryPhoto, onImageFailed,
 }: DecorateStepProps) {
   const { photos, participants, participantPosition, sessionId, roomState, expiresAt } = gallery
-  const draft = useCaptureComposition({ roomCode, sessionId, roomState, expiresAt, nowMs, getServerNow, onAccessLost })
+  const draft = useCaptureComposition({ roomCode, sessionId, roomState, expiresAt, nowMs, getServerNow, onAccessLost,
+    watchForLock: !gallery.isHost })
   const { config, savedConfig, status, saved, captionError } = draft
   const [tab, setTab] = useState<EditorTab>('Stickers')
   const stickerGridRef = useRef<HTMLUListElement>(null)
@@ -85,6 +87,8 @@ export function DecorateStep({
     : status === 'retryable' ? (config ? 'Couldn’t confirm the save. Your decorations are still here. Try saving again.'
       : 'Couldn’t load the shared strip.') : null)
   const needsPicks = status === 'ready' && !previewConfig
+  const locked = status === 'composition_locked'
+  const canFinish = status === 'ready' && previewConfig !== null && saved
 
   return <WizardShell currentStep="Style" completedSteps={COMPLETED_STEPS} expiresAt={expiresAt}
     back={{ href: `/room/${encodeURIComponent(roomCode)}/gallery?step=style`, label: 'Back to filters',
@@ -186,6 +190,7 @@ export function DecorateStep({
             <div aria-live="polite" aria-atomic="true" tabIndex={-1} ref={feedbackRef}>
               {status === 'conflict' ? <strong>Partner changed the strip —</strong> : saveLabel && <strong>{saveLabel}</strong>}
               {notice && <p>{notice}</p>}
+              {locked && previewConfig && !saved && <p>Your unsaved decorations are still here.</p>}
               {tab !== 'Text' && captionError && <p className={styles.error}>Check your caption in the Text tab.</p>}
             </div>
             {draft.loadLatest && <button type="button" className={`booth-button ${stepStyles.secondary}`} data-variant="secondary" onClick={() => {
@@ -197,7 +202,9 @@ export function DecorateStep({
               void draft.retryLoad?.()
             }}>Retry draft</button>}
           </div>
-          <button className="booth-button w-full" type="submit" disabled={!canSave}>Save decorations</button>
+          {locked || canFinish ? <Link href={`/room/${encodeURIComponent(roomCode)}/gallery?step=done`} prefetch={false}
+            className="booth-button w-full">{locked ? 'View final strip' : 'Finish'}</Link>
+            : <button className="booth-button w-full" type="submit" disabled={!canSave}>Save decorations</button>}
         </div>
       </form>
     </section>

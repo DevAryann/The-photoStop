@@ -38,6 +38,7 @@ export interface CaptureGallerySnapshot extends CaptureGalleryAccess {
   sessionId: string
   captureRevision: number
   participantPosition: CaptureSessionPosition
+  isHost: boolean
   participants: Array<{ position: CaptureSessionPosition; label: string }>
   photos: CaptureGalleryPhoto[]
 }
@@ -161,6 +162,7 @@ export function isCaptureGalleryResponse(value: unknown): value is CaptureGaller
     !isUuid(gallery.sessionId) ||
     !Number.isSafeInteger(gallery.captureRevision) || Number(gallery.captureRevision) < 1 ||
     !isCaptureSessionPosition(gallery.participantPosition) ||
+    typeof gallery.isHost !== 'boolean' ||
     !Array.isArray(gallery.participants) || gallery.participants.length !== 2 ||
     !gallery.participants.every((member, index) =>
       isRecord(member) && member.position === (index === 0 ? 'A' : 'B') &&

@@ -1,17 +1,22 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import type { CaptureGalleryAccess } from '@/lib/capture-gallery'
+import { GALLERY_POLL_INTERVAL_MS, type CaptureGalleryAccess } from '@/lib/capture-gallery'
 import {
   buildCaptureCompositionBody,
   createCaptureCompositionDraft,
   getCompositionCaptionError,
   isCaptureCompositionDirty,
   parseCaptureCompositionReply,
+  parseFinalizeCaptureCompositionReply,
   type CaptureCompositionDraft,
-  type CaptureCompositionReply,
   type EditableCompositionConfig,
+  type FinalizeCaptureCompositionReply,
 } from '@/lib/capture-composition-client'
 
-type DraftStatus = { status: 'loading' | 'ready' | 'saving' } | Exclude<CaptureCompositionReply, { status: 'ready' }>
+type DraftStatus = { status: 'loading' | 'ready' | 'saving' | 'finalizing' } |
+  { status: 'composition_locked'; lockedAt: string } | Exclude<FinalizeCaptureCompositionReply, { status: 'ready' }>
+
+type CompositionRequest = { kind: 'load' | 'watch' } | { kind: 'save'; draft: CaptureCompositionDraft } |
+  { kind: 'finalize'; revision: number }
 
 interface CaptureCompositionOptions {
   roomCode: string
@@ -21,15 +26,17 @@ interface CaptureCompositionOptions {
   nowMs: number
   getServerNow: () => number
   onAccessLost: () => void
+  isHost?: boolean
+  watchForLock?: boolean
 }
 
 /** The gallery owns room access and the server clock; the draft is saved only on request. */
 export function useCaptureComposition({
-  roomCode, sessionId, roomState, expiresAt, nowMs, getServerNow, onAccessLost,
+  roomCode, sessionId, roomState, expiresAt, nowMs, getServerNow, onAccessLost, isHost = false, watchForLock = false,
 }: CaptureCompositionOptions) {
   const [draft, setDraft] = useState<CaptureCompositionDraft | null>(null)
   const [state, setState] = useState<DraftStatus>({ status: 'loading' })
-  const requestRef = useRef<{ controller: AbortController; timeout: number } | null>(null)
+  const requestRef = useRef<{ controller: AbortController; timeout: number; background: boolean } | null>(null)
   const stoppedRef = useRef(false)
   const deadlineMs = Date.parse(expiresAt)
   const expired = !(nowMs < deadlineMs)
@@ -54,20 +61,28 @@ export function useCaptureComposition({
     onAccessLost()
   }, [cancelRequest, onAccessLost])
 
-  const request = useCallback(async (draftToSave?: CaptureCompositionDraft) => {
-    if (requestRef.current || !hasAccess()) return
+  const request = useCallback(async (action: CompositionRequest = { kind: 'load' }) => {
+    const { kind } = action
+    const background = kind === 'watch'
+    if (!hasAccess()) return
+    if (requestRef.current) {
+      if (background || !requestRef.current.background) return
+      cancelRequest()
+    }
     const controller = new AbortController()
     const timeout = window.setTimeout(() => controller.abort(), 12_000)
-    const pending = { controller, timeout }
+    const pending = { controller, timeout, background }
     requestRef.current = pending
-    const payload = draftToSave && buildCaptureCompositionBody(sessionId, draftToSave)
-    setState({ status: payload ? 'saving' : 'loading' })
+    const payload = kind === 'save' ? buildCaptureCompositionBody(sessionId, action.draft)
+      : kind === 'finalize' ? { expectedRevision: action.revision } : null
+    if (!background) setState({ status: kind === 'save' ? 'saving' : kind === 'finalize' ? 'finalizing' : 'loading' })
     try {
       const endpoint = `/api/rooms/${encodeURIComponent(roomCode)}/capture-session/composition`
-      const response = await fetch(payload ? endpoint : `${endpoint}?sessionId=${encodeURIComponent(sessionId)}`, {
+      const url = kind === 'finalize' ? `${endpoint}/finalize` : payload ? endpoint : `${endpoint}?sessionId=${encodeURIComponent(sessionId)}`
+      const response = await fetch(url, {
         cache: 'no-store', credentials: 'same-origin', redirect: 'error', signal: controller.signal,
         ...(payload && {
-          method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload),
+          method: kind === 'finalize' ? 'POST' : 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload),
         }),
       })
       const { status } = response
@@ -83,12 +98,17 @@ export function useCaptureComposition({
       if (requestRef.current !== pending || !hasAccess()) return
       const result = controller.signal.aborted && status !== 401
         ? { status: 'retryable' } as const
-        : parseCaptureCompositionReply(status, body, sessionId, deadlineMs, payload?.expectedRevision)
+        : kind === 'finalize' ? parseFinalizeCaptureCompositionReply(status, body, sessionId, deadlineMs, action.revision)
+          : parseCaptureCompositionReply(status, body, sessionId, deadlineMs, payload?.expectedRevision)
       if (result.status === 'ready') {
-        setDraft(createCaptureCompositionDraft(result.draft))
-        setState({ status: result.locked ? 'composition_locked' : 'ready' })
+        if (background && !result.locked) return
+        // Disable writes on lock, but keep any unsaved local edits in the editor.
+        setDraft((current) => background && current && isCaptureCompositionDirty(current)
+          ? current : createCaptureCompositionDraft(result.draft))
+        setState(result.locked ? { status: 'composition_locked', lockedAt: result.lockedAt } : { status: 'ready' })
         return !result.locked
       } else {
+        if (background && (result.status === 'retryable' || result.status === 'unavailable')) return
         setState(result)
         if (result.status === 'room_access_denied') {
           setDraft(null)
@@ -96,12 +116,12 @@ export function useCaptureComposition({
         }
       }
     } catch {
-      if (requestRef.current === pending && hasAccess()) setState({ status: 'retryable' })
+      if (!background && requestRef.current === pending && hasAccess()) setState({ status: 'retryable' })
     } finally {
       window.clearTimeout(timeout)
       if (requestRef.current === pending) requestRef.current = null
     }
-  }, [deadlineMs, hasAccess, roomCode, sessionId, stop])
+  }, [cancelRequest, deadlineMs, hasAccess, roomCode, sessionId, stop])
 
   useEffect(() => {
     // The parent anchors its server clock during mount effects.
@@ -111,6 +131,24 @@ export function useCaptureComposition({
       cancelRequest()
     }
   }, [cancelRequest, request])
+
+  const { status } = state
+  const lockedAt = 'lockedAt' in state ? state.lockedAt : null
+  const shouldWatch = watchForLock && !expired && !lockedAt && status !== 'room_access_denied' && status !== 'session_changed'
+  useEffect(() => {
+    if (!shouldWatch) return
+    let timer = window.setTimeout(checkLock, GALLERY_POLL_INTERVAL_MS)
+    function checkLock() {
+      window.clearTimeout(timer)
+      if (document.visibilityState === 'visible') void request({ kind: 'watch' })
+      timer = window.setTimeout(checkLock, GALLERY_POLL_INTERVAL_MS)
+    }
+    window.addEventListener('focus', checkLock)
+    return () => {
+      window.clearTimeout(timer)
+      window.removeEventListener('focus', checkLock)
+    }
+  }, [request, shouldWatch])
 
   useEffect(() => {
     const remaining = () => deadlineMs - Math.max(nowMs, getServerNow())
@@ -126,12 +164,13 @@ export function useCaptureComposition({
     return () => window.clearTimeout(timer)
   }, [deadlineMs, getServerNow, nowMs, stop])
 
-  const { status } = state
   const canEdit = draft !== null && !expired && roomState === 'active' &&
     (status === 'ready' || status === 'retryable' || status === 'invalid_render_config')
   const dirty = draft !== null && isCaptureCompositionDirty(draft)
   const captionError = draft ? getCompositionCaptionError(draft.config.caption) : null
   const canSave = canEdit && dirty && !captionError
+  const saved = draft?.confirmed === true && !dirty
+  const canFinalize = isHost && saved && !expired && roomState === 'active' && (status === 'ready' || status === 'retryable')
 
   function edit<Field extends keyof EditableCompositionConfig>(field: Field, value: EditableCompositionConfig[Field]) {
     if (!canEdit || !hasAccess()) return
@@ -140,11 +179,20 @@ export function useCaptureComposition({
   }
 
   function save() {
-    if (canSave && draft) return request(draft)
+    if (canSave && draft) return request({ kind: 'save', draft })
+  }
+
+  function finalize() {
+    if (canFinalize && draft && draft.revision > 0) return request({ kind: 'finalize', revision: draft.revision })
   }
 
   function loadLatest() {
-    if (state.status !== 'conflict' || !hasAccess()) return
+    if (!hasAccess()) return
+    if (state.status === 'revision_conflict') {
+      setDraft(null)
+      return request()
+    }
+    if (state.status !== 'conflict') return
     // Adopt the exact revision/config pair returned by the conflict in one step.
     setDraft(createCaptureCompositionDraft(state.draft, true))
     setState({ status: 'ready' })
@@ -154,9 +202,10 @@ export function useCaptureComposition({
     config: expired ? null : draft?.config ?? null,
     savedConfig: !expired && draft && draft.revision > 0 ? draft.savedConfig : null,
     status: expired ? 'expired' as const : status,
-    saved: draft?.confirmed === true && !dirty,
+    lockedAt: expired ? null : lockedAt,
+    saved, canFinalize, finalize,
     canEdit, canSave, captionError, edit, save,
     retryLoad: !expired && !draft && status === 'retryable' ? () => request() : undefined,
-    loadLatest: !expired && status === 'conflict' ? loadLatest : undefined,
+    loadLatest: !expired && (status === 'conflict' || status === 'revision_conflict') ? loadLatest : undefined,
   }
 }

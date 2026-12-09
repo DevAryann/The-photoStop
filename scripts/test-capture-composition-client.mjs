@@ -6,6 +6,7 @@ import * as react from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import * as jsxRuntime from 'react/jsx-runtime'
 import ts from 'typescript'
+import { captureGalleryMetadata } from './lib/capture-gallery-fixtures.mjs'
 
 const { createElement, Fragment, useCallback, useId, useRef } = react
 
@@ -48,6 +49,7 @@ const loadHook = compileSource('src/hooks/use-capture-composition.ts')
 const loadPanel = compileSource('src/components/gallery/composition-draft.tsx')
 const loadGalleryClient = compileSource('src/components/gallery/capture-gallery-client.tsx')
 const loadDecorateStep = compileSource('src/components/wizard/steps/decorate-step.tsx')
+const loadDoneStep = compileSource('src/components/wizard/steps/done-step.tsx')
 
 const roomCode = 'MOON-47'
 const sessionId = 'aabbccdd-1234-4234-8234-aabbccddeeff'
@@ -81,10 +83,12 @@ function localHelpers(getItem, pathname = `/room/${roomCode}/gallery`) {
 
 // Follow the existing VM hook tests: drive React state/effect slots, a fake
 // timer and an injected fetch. This never launches a browser or HTTP server.
-function mountDraft(handleRequest, { now = deadline - 60_000, roomState = 'active', compositionHelpers = helpers } = {}) {
+function mountDraft(handleRequest, { now = deadline - 60_000, roomState = 'active', compositionHelpers = helpers,
+  isHost = false, watchForLock = false } = {}) {
   const slots = []
   const effects = []
   const timers = new Map()
+  const listeners = new Map()
   const calls = []
   let cursor = 0
   let timerId = 0
@@ -115,11 +119,16 @@ function mountDraft(handleRequest, { now = deadline - 60_000, roomState = 'activ
       effects.push(() => { previous?.cleanup?.(); slot.cleanup = effect() })
     },
   }
-  const { useCaptureComposition: renderMockedHook } = loadHook({ react, '@/lib/capture-composition-client': compositionHelpers }, {
+  const { useCaptureComposition: renderMockedHook } = loadHook({
+    react, '@/lib/capture-composition-client': compositionHelpers, '@/lib/capture-gallery': { GALLERY_POLL_INTERVAL_MS: 10_000 },
+  }, {
     Date: class extends Date { static now() { assert.fail('Do not read the device wall clock') } },
+    document: { visibilityState: 'visible' },
     window: {
       setTimeout(callback, delay) { timers.set(++timerId, { callback, at: timerNow + delay }); return timerId },
       clearTimeout(id) { timers.delete(id) },
+      addEventListener(type, callback) { listeners.set(type, callback) },
+      removeEventListener(type) { listeners.delete(type) },
     },
     fetch: async (url, init) => {
       const call = { url, init, method: init.method ?? 'GET', body: init.body && JSON.parse(init.body) }
@@ -127,7 +136,8 @@ function mountDraft(handleRequest, { now = deadline - 60_000, roomState = 'activ
       return handleRequest(call)
     },
   })
-  const props = { roomCode, sessionId, expiresAt, nowMs: now, roomState, getServerNow: () => now, onAccessLost: () => { accessLosses++ } }
+  const props = { roomCode, sessionId, expiresAt, nowMs: now, roomState, isHost, watchForLock,
+    getServerNow: () => now, onAccessLost: () => { accessLosses++ } }
   function render(overrides) {
     Object.assign(props, overrides)
     cursor = 0
@@ -144,7 +154,7 @@ function mountDraft(handleRequest, { now = deadline - 60_000, roomState = 'activ
   }
   render()
   return {
-    calls, timers, render, advance,
+    calls, timers, render, advance, focus() { listeners.get('focus')?.() },
     setServerNow(next) { now = next },
     get accessLosses() { return accessLosses },
     async load() { advance(0); await setImmediate(); return render() },
@@ -290,6 +300,25 @@ await check('Conflicts require a different, coherent revision and config and are
     [409, { ...conflict, config: { ...savedConfig, photoFilter: 'other' } }, 1],
     [409, { ...conflict, config: { ...v2Config, frameId: 'mint' } }, 1],
   ]) assert.equal(parse(status, body, expectedRevision).status, 'unavailable')
+})
+
+await check('Finalize parses a locked acknowledgement at the same revision and deadline', () => {
+  const lockedAt = '2026-11-15T10:29:00Z'
+  const body = saved(5, v2Config, lockedAt)
+  const parseFinalize = (status, reply) => helpers.parseFinalizeCaptureCompositionReply(status, reply, sessionId, deadline, 5)
+  assert.deepEqual(structuredClone(parseFinalize(200, body)), {
+    status: 'ready', draft: { revision: 5, config: v2Config }, locked: true, lockedAt,
+  })
+  assert.equal(parseFinalize(200, saved(5, savedConfig, lockedAt)).status, 'ready')
+  for (const changes of [{ revision: 6 }, { lockedAt: null }, { lockedAt: expiresAt }, { config: null },
+    { sessionId: otherSessionId }, { expiresAt: '2026-11-16T00:00:00Z' }, { status: 'revision_conflict' }, { url: 'private' }]) {
+    assert.equal(parseFinalize(200, { ...body, ...changes }).status, 'unavailable')
+  }
+  for (const [status, code, expected] of [[403, 'host_required', 'host_required'], [409, 'revision_conflict', 'revision_conflict'],
+    [409, 'session_changed', 'session_changed'], [400, 'invalid_render_config', 'invalid_render_config'],
+    [401, '', 'room_access_denied'], [503, '', 'retryable'], [400, 'host_required', 'unavailable']]) {
+    assert.equal(parseFinalize(status, { code, error: 'Failure' }).status, expected)
+  }
 })
 
 await check('Caption validation matches the route’s UTF-16 limit and handles invalid Unicode', () => {
@@ -559,6 +588,94 @@ await check('Lock and lifecycle failures make the panel read-only; ended rooms c
   }
 })
 
+await check('Host lock uses the saved revision, requires a fresh review after conflict, and safely retries a lost reply', async () => {
+  let serverRevision = 4
+  let wrote = 0
+  const lockedAt = '2026-11-15T10:29:00Z'
+  const updated = { ...v2Config, caption: 'Reviewed again' }
+  const host = mountDraft(({ method, body }) => {
+    if (method === 'GET') return Response.json(saved(serverRevision, serverRevision === 4 ? v2Config : updated))
+    assert.equal(method, 'POST')
+    if (body.expectedRevision !== serverRevision) return failure(409, 'revision_conflict')
+    if (++wrote === 1) return failure(503, 'composition_unavailable')
+    return Response.json(saved(serverRevision, updated, lockedAt))
+  }, { isHost: true })
+
+  const initial = await host.load()
+  assert.equal(initial.canFinalize, true)
+  initial.edit('caption', 'Unacknowledged')
+  const dirty = host.render()
+  assert.equal(dirty.canFinalize, false)
+  await dirty.finalize()
+  assert.equal(host.calls.length, 1)
+  dirty.edit('caption', v2Config.caption)
+  serverRevision = 5
+  const request = host.render().finalize()
+  assert.equal(host.render().status, 'finalizing')
+  await request
+  const stale = host.render()
+  assert.equal(stale.status, 'revision_conflict')
+  assert.equal(stale.canFinalize, false)
+  assert.equal(stale.config.caption, v2Config.caption)
+  await stale.loadLatest()
+  const latest = host.render()
+  assert.equal(latest.config.caption, updated.caption)
+  await latest.finalize()
+  assert.equal(host.render().status, 'retryable')
+  await host.render().finalize()
+  const locked = host.render()
+  assert.equal(locked.status, 'composition_locked')
+  assert.equal(locked.canEdit, false)
+  assert.equal(locked.canFinalize, false)
+  assert.equal(locked.lockedAt, lockedAt)
+  assert.deepEqual(host.calls.map(({ method, body }) => [method, body]), [
+    ['GET', undefined], ['POST', { expectedRevision: 4 }], ['GET', undefined],
+    ['POST', { expectedRevision: 5 }], ['POST', { expectedRevision: 5 }],
+  ])
+  for (const call of host.calls.filter(({ method }) => method === 'POST')) {
+    assert.equal(call.url, `${endpoint}/finalize`)
+    assert.equal(call.init.cache, 'no-store')
+    assert.equal(call.init.credentials, 'same-origin')
+  }
+  host.unmount()
+})
+
+await check('Guest observes locking on the ten-second cadence or focus without replacing unsaved edits', async () => {
+  const lockedAt = '2026-11-15T10:29:00Z'
+  const finalConfig = { ...v2Config, caption: 'Host’s final version' }
+  let record = saved(4, v2Config)
+  const guest = mountDraft(() => Response.json(record), { watchForLock: true })
+  const draft = await guest.load()
+  assert.equal(draft.canFinalize, false)
+  await draft.finalize()
+  draft.edit('caption', 'Guest working copy')
+  record = saved(5, finalConfig)
+  guest.advance(9_999)
+  assert.equal(guest.calls.length, 1)
+  guest.advance(1)
+  await setImmediate()
+  assert.equal(guest.calls.length, 2)
+  assert.equal(guest.render().config.caption, 'Guest working copy')
+  assert.equal(guest.render().savedConfig.caption, v2Config.caption)
+  record = saved(5, finalConfig, lockedAt)
+  guest.focus()
+  await setImmediate()
+  const readonly = guest.render()
+  assert.equal(readonly.status, 'composition_locked')
+  assert.equal(readonly.lockedAt, lockedAt)
+  assert.equal(readonly.config.caption, 'Guest working copy')
+  assert.equal(readonly.canEdit, false)
+  assert.equal(readonly.canSave, false)
+  guest.advance(10_000)
+  guest.focus()
+  assert.deepEqual(guest.calls.map(({ method }) => method), ['GET', 'GET', 'GET'])
+  guest.unmount()
+
+  const done = mountDraft(() => Response.json(record), { watchForLock: true })
+  assert.equal((await done.load()).savedConfig.caption, finalConfig.caption)
+  done.unmount()
+})
+
 await check('A 401 clears the draft and stops composition and gallery access on load or save', async () => {
   const denied = mountDraft(() => failure(401, 'room_access_denied'))
   assert.equal((await denied.load()).status, 'room_access_denied')
@@ -666,6 +783,7 @@ await check('Decorate offers five stickers, fills and frees fixed slots, and val
   let uuidCalls = 0
   const { DecorateStep } = loadDecorateStep({
     react: { useState: () => [tab, (value) => { tab = value }], useRef: () => ({ current: null }) },
+    'next/link': ({ href, children }) => createElement('a', { href }, children),
     'react/jsx-runtime': jsxRuntime, '@/components/gallery/composition-strip-preview': preview,
     '@/hooks/use-capture-composition': { useCaptureComposition: () => client.render() },
     '@/lib/capture-composition': composition, '@/lib/capture-composition-client': helpers,
@@ -691,8 +809,7 @@ await check('Decorate offers five stickers, fills and frees fixed slots, and val
   assert.match(markup(), /<h1 id="decorate-title">Decorate<\/h1>/)
   assert.match(markup(), /disabled="">Draw<span>Soon<\/span>/)
   assert.equal(elements('button', (props) => props['aria-label']?.startsWith('Add ')).length, 5)
-  assert.equal(cta().children, 'Save decorations')
-  assert.equal(cta().disabled, true)
+  assert.match(markup(), /href="\/room\/MOON-47\/gallery\?step=done">Finish<\/a>/)
 
   for (let slot = 1; slot < 7; slot++) button('Add Heart sticker').onClick()
   assert.equal(button('Add Heart sticker')['aria-disabled'], true)
@@ -724,20 +841,21 @@ await check('Decorate offers five stickers, fills and frees fixed slots, and val
   assert.equal(client.calls[1].body.config.caption, 'Our best take ❤️')
   assert.equal(client.calls[1].body.config.stickers.length, 8)
   assert.match(markup(), /<strong>Saved<\/strong>/)
-  assert.equal(cta().disabled, true)
+  assert.match(markup(), /href="\/room\/MOON-47\/gallery\?step=done">Finish<\/a>/)
   client.unmount()
 })
 
-await check('Only a ready gallery mounts Pick, Style, Decorate or the panel with the snapshot and server clock', () => {
+await check('Only a ready gallery mounts Pick, Style, Decorate, Done or the panel with the snapshot and server clock', () => {
   const nowMs = deadline - 60_000
   const getServerNow = () => nowMs
   const loseAccess = () => {}
-  const gallery = { sessionId, expiresAt, roomState: 'active', participantPosition: 'B', photos: [], participants: [] }
+  const gallery = { sessionId, expiresAt, roomState: 'active', participantPosition: 'B', isHost: false, photos: [], participants: [] }
   const state = { gallery, nowMs, getServerNow, loseAccess, status: 'ready' }
   const draftProps = []
   const pickProps = []
   const styleProps = []
   const decorateProps = []
+  const doneProps = []
   const { CaptureGalleryClient } = loadGalleryClient({
     react: { Fragment, useCallback, useRef, useEffect() {} }, 'react/jsx-runtime': jsxRuntime,
     'next/link': () => null,
@@ -751,6 +869,7 @@ await check('Only a ready gallery mounts Pick, Style, Decorate or the panel with
     '@/components/wizard/steps/pick-step': { PickStep: (props) => { pickProps.push(props); return null } },
     '@/components/wizard/steps/style-step': { StyleStep: (props) => { styleProps.push(props); return null } },
     '@/components/wizard/steps/decorate-step': { DecorateStep: (props) => { decorateProps.push(props); return null } },
+    '@/components/wizard/steps/done-step': { DoneStep: (props) => { doneProps.push(props); return null } },
   })
   const render = (step) => renderToStaticMarkup(createElement(CaptureGalleryClient, { code: roomCode, step, initialResult: { status: 'ready', gallery } }))
   render('gallery')
@@ -763,10 +882,12 @@ await check('Only a ready gallery mounts Pick, Style, Decorate or the panel with
   for (const step of ['default', 'pick']) render(step)
   render('style')
   render('decorate')
+  render('done')
   assert.equal(pickProps.length, 2)
   assert.equal(styleProps.length, 1)
   assert.equal(decorateProps.length, 1)
-  for (const props of [...pickProps, ...styleProps, ...decorateProps]) {
+  assert.equal(doneProps.length, 1)
+  for (const props of [...pickProps, ...styleProps, ...decorateProps, ...doneProps]) {
     assert.equal(props.gallery, gallery)
     assert.equal(props.nowMs, nowMs)
     assert.equal(props.getServerNow, getServerNow)
@@ -776,10 +897,70 @@ await check('Only a ready gallery mounts Pick, Style, Decorate or the panel with
   render('pick')
   render('style')
   render('decorate')
+  render('done')
   assert.equal(draftProps.length, 1)
   assert.equal(pickProps.length, 2)
   assert.equal(styleProps.length, 1)
   assert.equal(decorateProps.length, 1)
+  assert.equal(doneProps.length, 1)
+})
+
+await check('Done renders host-only Lock and the same read-only print and export actions for both participants', () => {
+  const rendererMocks = { ...helperMocks, '@/lib/photo-filters': photoFilters, '@/lib/room-setup': roomSetup }
+  const renderer = compileSource('src/lib/strip-renderer.ts')(rendererMocks)
+  const stripPreview = compileSource('src/lib/capture-strip-preview.ts')({ ...rendererMocks, '@/lib/strip-renderer': renderer })
+  const galleryLib = { galleryPhotoKey: ({ attemptId, position }) => `${attemptId}:${position}` }
+  const preview = compileSource('src/components/gallery/composition-strip-preview.tsx')({
+    react, 'react/jsx-runtime': jsxRuntime, '@/lib/capture-gallery': galleryLib,
+    '@/lib/capture-strip-preview': stripPreview, './composition-strip-preview.module.css': {},
+  })
+  const draft = { status: 'ready', savedConfig: helpers.createCaptureCompositionDraft({ revision: 4, config: v2Config }).savedConfig,
+    canFinalize: true, lockedAt: null }
+  const { DoneStep } = loadDoneStep({
+    react, 'react/jsx-runtime': jsxRuntime, '@/components/gallery/composition-strip-preview': preview,
+    '@/hooks/use-capture-composition': { useCaptureComposition: ({ isHost, watchForLock }) => {
+      assert.equal(watchForLock, !isHost)
+      return draft
+    } },
+    '@/lib/capture-gallery': galleryLib, '@/lib/capture-strip-preview': stripPreview, '@/lib/strip-renderer': renderer,
+    '../wizard-shell': { WizardShell: ({ currentStep, children }) => createElement('main', { 'data-step': currentStep }, children) },
+    './done-step.module.css': {},
+  })
+  const render = (isHost, entries = {}) => renderToStaticMarkup(createElement(DoneStep, {
+    roomCode, gallery: { ...captureGalleryMetadata().gallery, isHost, sessionId, expiresAt },
+    nowMs: deadline - 3_000, getServerNow: () => deadline - 3_000, entries,
+  }))
+  assert.match(render(true), /data-step="Done".*<h1 id="done-title">Your strip is ready<\/h1>/)
+  assert.match(render(true), /<button[^>]+>Lock strip<\/button>/)
+  assert.doesNotMatch(render(true), /Save strip|Preparing your strip/)
+  const waiting = render(false)
+  assert.match(waiting, /Waiting for the host to lock the strip\./)
+  assert.match(waiting, /This strip is read-only\./)
+  assert.doesNotMatch(waiting, /Lock strip|Save strip/)
+  draft.status = 'composition_locked'
+  draft.lockedAt = '2026-11-14T23:50:00-05:00'
+  const locked = render(true)
+  assert.equal(locked, render(false))
+  assert.match(locked, /<time[^>]+datetime="2026-11-15">2026-11-15<\/time>/i)
+  assert.match(locked, /This strip is read-only\./)
+  assert.match(locked, /<button[^>]+disabled="">Save strip<\/button>/)
+  assert.match(locked, /<button[^>]+data-variant="secondary"[^>]*>Share<\/button>/)
+  assert.match(locked, /Preparing your strip…/)
+  assert.doesNotMatch(locked, /Lock strip|<textarea|Save decorations/)
+
+  const firstPhoto = captureGalleryMetadata().gallery.photos.find((photo) => photo.captureIndex === 2 && photo.ref.position === 'A')
+  const missing = render(true, { [galleryLib.galleryPhotoKey(firstPhoto.ref)]: { status: 'unavailable', generation: 1 } })
+  assert.match(missing, /A photo couldn’t be loaded for the PNG\./)
+  assert.match(missing, /Retry PNG/)
+
+  draft.savedConfig = helpers.createCaptureCompositionDraft({ revision: 4, config: savedConfig }).savedConfig
+  const unavailable = Object.fromEntries(captureGalleryMetadata().gallery.photos.map(({ ref }) =>
+    [galleryLib.galleryPhotoKey(ref), { status: 'unavailable', generation: 1 }]))
+  const legacy = render(true, unavailable)
+  assert.equal(legacy, render(false, unavailable))
+  assert.match(legacy, /--strip-width:220px;--strip-mobile-width:220px/)
+  assert.deepEqual([...legacy.matchAll(/aria-label="Retry preview: ([^"]+)"/g)].map(([, label]) => label),
+    [1, 2, 3, 4].map((moment) => `Moment ${moment}, Participant A`))
 })
 
 console.log(`\n${passed} capture-composition-client test groups passed. Node helpers, mocked hook requests/timers and static markup only; no Postgres or browser execution.`)

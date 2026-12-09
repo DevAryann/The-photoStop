@@ -123,10 +123,12 @@ export function getCompositionCaptionError(caption: string) {
 }
 
 export type CaptureCompositionReply =
-  | { status: 'ready'; draft: DraftSnapshot; locked: boolean }
+  | ({ status: 'ready'; draft: DraftSnapshot } & ({ locked: false } | { locked: true; lockedAt: string }))
   | { status: 'conflict'; draft: DraftSnapshot }
   | { status: 'room_access_denied' | 'composition_locked' | 'composition_not_ready' | 'session_changed' |
       'invalid_render_config' | 'retryable' | 'unavailable' }
+
+export type FinalizeCaptureCompositionReply = CaptureCompositionReply | { status: 'host_required' | 'revision_conflict' }
 
 export function parseCaptureCompositionReply(
   status: number, body: unknown, sessionId: string, deadlineMs: number, expectedRevision?: number
@@ -138,7 +140,9 @@ export function parseCaptureCompositionReply(
     body.status === 'ready' && body.sessionId === sessionId.toLowerCase() &&
     Date.parse(body.expiresAt) === deadlineMs &&
     (expectedRevision === undefined || (body.revision === expectedRevision + 1 && body.config && 'schemaVersion' in body.config))) {
-    return { status: 'ready', draft: { revision: body.revision, config: body.config }, locked: body.lockedAt !== null }
+    const draft = { revision: body.revision, config: body.config }
+    return body.lockedAt === null ? { status: 'ready', draft, locked: false }
+      : { status: 'ready', draft, locked: true, lockedAt: body.lockedAt }
   }
 
   if (body && typeof body === 'object' && !Array.isArray(body) && 'code' in body &&
@@ -161,4 +165,20 @@ export function parseCaptureCompositionReply(
   }
 
   return { status: 'unavailable' }
+}
+
+export function parseFinalizeCaptureCompositionReply(
+  status: number, body: unknown, sessionId: string, deadlineMs: number, expectedRevision: number
+): FinalizeCaptureCompositionReply {
+  const result = parseCaptureCompositionReply(status, body, sessionId, deadlineMs)
+  if (status === 200) {
+    return result.status === 'ready' && result.locked && result.draft.revision === expectedRevision && Date.parse(result.lockedAt) < deadlineMs
+      ? result : { status: 'unavailable' }
+  }
+  if (body && typeof body === 'object' && 'code' in body && 'error' in body && typeof body.error === 'string') {
+    if (status === 403 && body.code === 'host_required') return { status: 'host_required' }
+    if (status === 409 && body.code === 'revision_conflict') return { status: 'revision_conflict' }
+    if (status === 400 && body.code === 'invalid_render_config') return { status: 'invalid_render_config' }
+  }
+  return result
 }

@@ -105,6 +105,15 @@
   overflow-wrap: anywhere;
 }
 
+.date {
+  display: block;
+  padding-block-start: var(--strip-date-top);
+  font-size: var(--strip-date-size);
+  font-weight: var(--strip-date-weight);
+  line-height: var(--strip-date-height);
+  text-align: center;
+}
+
 .empty {
   place-items: center;
   border-color: transparent;

@@ -22,3 +22,15 @@ export async function saveCaptureComposition(
     p_expected_revision: expectedRevision,
   }).setHeader('x-capture-session-id', sessionId)
 }
+
+export async function finalizeCaptureComposition(
+  roomCode: string,
+  capabilityHash: string,
+  { sessionId, expectedRevision }: { sessionId: string; expectedRevision: number }
+) {
+  return createAdminClient().rpc('finalize_capture_composition', {
+    p_room_code: roomCode,
+    p_capability_hash: capabilityHash,
+    p_expected_revision: expectedRevision,
+  }).setHeader('x-capture-session-id', sessionId)
+}
