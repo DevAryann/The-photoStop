@@ -76,7 +76,7 @@ const entries = {
 }
 const config = {
   backgroundColor: '#000000', stripStyle: 'polaroid', photoFilter: 'warm', caption: '  After  the\n show 😊  ',
-  selectedPhotos: selection,
+  selectedPhotos: selection, stickers: [],
 }
 const props = { photos: gallery.photos, participants: gallery.participants, entries, nowMs: FIXTURE_TIME_MS, config }
 
@@ -107,8 +107,8 @@ function mountPreview(element, globals) {
 }
 
 let passed = 0
-function check(name, test) {
-  test()
+async function check(name, test) {
+  await test()
   passed += 1
   console.log(`PASS ${name}`)
 }
@@ -124,7 +124,7 @@ function findElements(tree, type, matches = () => true) {
   return found
 }
 
-check('Four slots resolve by moment and position and follow strip order, not pick order', () => {
+await check('Four slots resolve by moment and position and follow strip order, not pick order', () => {
   assert.ok(galleryLib.isCaptureGalleryResponse({ status: 'ready', gallery }))
   const slots = helpers.getStripPreviewSlots(gallery, selection)
   assert.deepEqual(Array.from(slots, ({ photo }) => photo.ref), stripRefs)
@@ -133,7 +133,7 @@ check('Four slots resolve by moment and position and follow strip order, not pic
   assert.deepEqual(Array.from(partial, (slot) => slot?.label ?? null), [null, null, null, 'Moment 4, you'])
 })
 
-check('The eight Style filters have the specified CSS and the classic aliases retain their values', () => {
+await check('The eight Style filters have the specified CSS and the classic aliases retain their values', () => {
   const presets = {
     original: 'none',
     mono: 'grayscale(100%)',
@@ -160,7 +160,7 @@ check('The eight Style filters have the specified CSS and the classic aliases re
   assert.match(classic, /LEGACY_PHOTO_FILTER_IDS\.map/)
 })
 
-check('Each strip style retains its preset spacing', () => {
+await check('Each strip style retains its preset spacing', () => {
   const { plain, polaroid, retro } = helpers.STRIP_PREVIEW_STYLES
   assert.deepEqual(Object.keys(helpers.STRIP_PREVIEW_STYLES), [...finalization.FINALIZED_STRIP_STYLES])
   assert.equal(plain.border + plain.photoBorder + plain.footer, 0)
@@ -169,7 +169,7 @@ check('Each strip style retains its preset spacing', () => {
   assert.ok(retro.inset > plain.inset && retro.border > 0 && retro.photoBorder > 0)
 })
 
-check('Caption whitespace is collapsed for display and dark frames use light caption text', () => {
+await check('Caption whitespace is collapsed for display and dark frames use light caption text', () => {
   assert.equal(helpers.normalizeStripPreviewCaption('\t Café\n\u00A0東京  😊 \r\n'), 'Café 東京 😊')
   assert.equal(helpers.normalizeStripPreviewCaption('  \n\u00A0\t '), '')
   for (const color of finalization.FINALIZED_BACKGROUND_COLORS) {
@@ -179,7 +179,7 @@ check('Caption whitespace is collapsed for display and dark frames use light cap
   assert.equal(helpers.getStripPreviewCaptionColor(roomSetup.ROOM_FRAME_COLORS.slate), '#ffffff')
 })
 
-check('Cold markup exposes a labeled figure, ordered slots, a text caption and an unavailable-photo retry', () => {
+await check('Cold markup exposes a labeled figure, ordered slots, a text caption and an unavailable-photo retry', () => {
   const markup = renderToStaticMarkup(react.createElement(previewModule.CompositionStripPreview, props))
   assert.match(markup, /<h3 id="([^"]+)">Strip preview<\/h3><figure aria-labelledby="\1"/)
   assert.match(markup, /<ol role="list">/)
@@ -194,7 +194,7 @@ check('Cold markup exposes a labeled figure, ordered slots, a text caption and a
   assert.doesNotMatch(blankCaption, /<figcaption/)
 })
 
-check('The picker preview applies saved frames, sizes, styles and filters to the same four slots', () => {
+await check('The picker preview applies saved frames, sizes, styles and filters to the same four slots', () => {
   const render = (config) => renderToStaticMarkup(react.createElement(previewModule.CompositionStripPreview, {
     ...props, picker: true, participantPosition: 'B', config,
   }))
@@ -225,7 +225,23 @@ check('The picker preview applies saved frames, sizes, styles and filters to the
   assert.match(empty, /--strip-footer:28px/)
 })
 
-check('Observer demand gates cached images, preserves failed slots and unregisters on exit and unmount', () => {
+await check('Decorations stay at their fixed anchors when another sticker is removed, and do not render in the picker', () => {
+  const stickers = Array.from({ length: 8 }, (_, slot) => ({ slot, emoji: '🌸', id: `test-${slot}` }))
+  const render = (stickers, options) => renderToStaticMarkup(react.createElement(previewModule.CompositionStripPreview, {
+    ...props, config: { ...config, stickers }, ...options,
+  }))
+  const anchors = (markup) => [...markup.matchAll(/data-sticker-slot="(\d)" style="([^"]+)"/g)]
+    .map(([, slot, position]) => [Number(slot), position])
+  const full = anchors(render(stickers, { decorating: true }))
+  assert.deepEqual(full, [
+    [0, 'left:11%;top:5%'], [1, 'left:89%;top:5%'], [2, 'left:11%;top:95%'], [3, 'left:89%;top:95%'],
+    [4, 'left:50%;top:5%'], [5, 'left:89%;top:50%'], [6, 'left:50%;top:95%'], [7, 'left:11%;top:50%'],
+  ])
+  assert.deepEqual(anchors(render(stickers.slice(1))), full.slice(1))
+  assert.deepEqual(anchors(render(stickers, { picker: true })), [])
+})
+
+await check('Observer demand gates cached images, preserves failed slots and unregisters on exit and unmount', () => {
   const element = {}
   let notify
   let disconnected = false
@@ -245,7 +261,8 @@ check('Observer demand gates cached images, preserves failed slots and unregiste
   notify(true)
   assert.deepEqual(preview.calls.visibility[0], { refs: stripRefs, visible: true })
   const [, figure] = preview.render().props.children
-  const [list] = figure.props.children
+  const [stack] = figure.props.children
+  const [list] = stack.props.children
   const [ready, unavailable] = list.props.children
   const image = ready.props.children
   assert.equal(image.props.src, readyUrl)
@@ -272,7 +289,7 @@ check('Observer demand gates cached images, preserves failed slots and unregiste
   assert.equal(preview.calls.visibility.length, 4)
 })
 
-check('Without IntersectionObserver, scroll and resize gate demand and listeners are removed', () => {
+await check('Without IntersectionObserver, scroll and resize gate demand and listeners are removed', () => {
   const listeners = new Map()
   const bounds = { top: 1_000, bottom: 3_000 }
   const preview = mountPreview({ getBoundingClientRect: () => bounds }, {
@@ -301,7 +318,7 @@ check('Without IntersectionObserver, scroll and resize gate demand and listeners
   assert.deepEqual(preview.calls.visibility[3], { refs: stripRefs, visible: false })
 })
 
-check('Gallery and strip can share an entry; only the combined visibility changes reach the cache', () => {
+await check('Gallery and strip can share an entry; only the combined visibility changes reach the cache', () => {
   const calls = []
   let galleryProps, draftProps
   const { CaptureGalleryClient } = compile('src/components/gallery/capture-gallery-client.tsx')({
@@ -309,6 +326,7 @@ check('Gallery and strip can share an entry; only the combined visibility change
     'next/link': () => null,
     '@/components/wizard/steps/pick-step': { PickStep: () => null },
     '@/components/wizard/steps/style-step': { StyleStep: () => null },
+    '@/components/wizard/steps/decorate-step': { DecorateStep: () => null },
     '@/hooks/use-capture-gallery': { useCaptureGallery: () => ({ gallery }) },
     '@/hooks/use-capture-gallery-previews': {
       useCaptureGalleryPreviews: () => ({ entries, setVisible: (refs, visible) => calls.push({ refs: [...refs], visible }) }),
@@ -334,7 +352,7 @@ check('Gallery and strip can share an entry; only the combined visibility change
   assert.deepEqual(calls.slice(2), [{ refs: stripRefs.slice(2), visible: false }, { refs: pair, visible: false }])
 })
 
-check('The editor previews current local settings through save and conflict, and hides the strip without a draft', () => {
+await check('The editor previews current local settings through save and conflict, and hides the strip without a draft', () => {
   let draft
   const { CompositionDraft } = compile('src/components/gallery/composition-draft.tsx')({
     react, 'react/jsx-runtime': jsxRuntime,
@@ -358,7 +376,7 @@ check('The editor previews current local settings through save and conflict, and
   assert.doesNotMatch(render(), /<figure/)
 })
 
-check('Pick keeps local choices on failed saves and can only open Style with four acknowledged picks', () => {
+await check('Pick keeps local choices on failed saves and can only open Style with four acknowledged picks', () => {
   const draft = {
     config: { ...config, selectedPhotos: Array.from({ length: 4 }, (_, slot) => ({ moment: slot + 1, position: 'A', slot })) },
     status: 'ready', saved: false, canEdit: true, canSave: true,
@@ -441,16 +459,17 @@ check('Pick keeps local choices on failed saves and can only open Style with fou
   assert.equal(saves, 1)
 })
 
-check('Style shows the saved strip and eight samples from slot zero with accessible selection and save feedback', () => {
+await check('Style previews filters and only opens Decorate with a saved filter and four acknowledged picks', async () => {
   const savedConfig = { ...config, photoFilter: 'original', boothId: 'classic', sizeId: '4cut', frameId: 'pink' }
-  const draft = { config: savedConfig, status: 'ready', canEdit: true, saved: true, canSave: false }
+  const draft = { config: savedConfig, savedConfig, status: 'ready', canEdit: true, saved: true, canSave: false }
   const edits = []
-  let baseline, columns = 2, focused, saves = 0
+  const routes = []
+  let finishSave, columns = 2, focused, saves = 0, navigating = false
   draft.edit = (field, value) => {
     edits.push({ field, value })
     Object.assign(draft, { config: { ...draft.config, [field]: value }, saved: false, canSave: true })
   }
-  draft.save = () => { saves++ }
+  draft.save = () => { saves++; return new Promise((resolve) => { finishSave = resolve }) }
   const { StepRail } = compile('src/components/wizard/step-rail.tsx')({ 'react/jsx-runtime': jsxRuntime, './wizard-shell.module.css': {} })
   const { WizardShell } = compile('src/components/wizard/wizard-shell.tsx')({
     'react/jsx-runtime': jsxRuntime, './step-rail': { StepRail }, './wizard-shell.module.css': {},
@@ -463,7 +482,11 @@ check('Style shows the saved strip and eight samples from slot zero with accessi
     focus() { focused = this.index }
   }
   const { StyleStep } = compile('src/components/wizard/steps/style-step.tsx')({
-    react: { useEffect() {}, useRef: () => ({ current: null }), useState: () => [baseline, (value) => { baseline = value }] },
+    react: {
+      useEffect() {}, useRef: () => ({ current: null }),
+      useTransition: () => [navigating, (action) => { navigating = true; action() }],
+    },
+    'next/navigation': { useRouter: () => ({ push: (href) => routes.push(href) }) },
     'react/jsx-runtime': jsxRuntime,
     '@/components/gallery/composition-strip-preview': previewModule,
     '@/hooks/use-capture-composition': { useCaptureComposition: () => draft },
@@ -493,9 +516,13 @@ check('Style shows the saved strip and eight samples from slot zero with accessi
   assert.match(ready, /data-photo-filter="original" aria-pressed="true"[^]*?class="filter-check"/)
   assert.match(ready, /data-photo-filter="tower" aria-pressed="false"[^]*?style="filter:sepia\(10%\) saturate\(120%\) hue-rotate\(8deg\) brightness\(108%\)"[^]*?Tower Glow/)
   assert.match(ready, /<strong>Saved<\/strong>/)
-  assert.equal(cta().disabled, true)
-  submit()
+  assert.equal(cta().children, 'Continue to decorations')
+  assert.equal(cta().disabled, false)
+  await submit()
+  assert.deepEqual(routes, ['/room/MOON-47/gallery?step=decorate'])
   assert.equal(saves, 0)
+  navigating = false
+  routes.length = 0
 
   const grid = findElements(view(), 'ul')[0]
   const focusable = Array.from({ length: 8 }, (_, index) => new FilterButton(index))
@@ -515,7 +542,8 @@ check('Style shows the saved strip and eight samples from slot zero with accessi
   assert.equal(focused, 4)
   assert.equal(keyDown(0, 'Tab'), false)
 
-  Object.assign(draft, { config: { ...savedConfig, photoFilter: 'warm' } })
+  const legacyConfig = { ...savedConfig, photoFilter: 'warm' }
+  Object.assign(draft, { config: legacyConfig, savedConfig: legacyConfig })
   assert.equal(cards().length, 9)
   assert.match(render(), /data-photo-filter="warm" aria-pressed="true"/)
   cards().find((card) => card['data-photo-filter'] === 'mono').onClick()
@@ -523,31 +551,46 @@ check('Style shows the saved strip and eight samples from slot zero with accessi
   assert.match(render(), /--strip-filter:grayscale\(100%\)/)
   assert.match(render(), /<strong>Not saved<\/strong>/)
   assert.equal(cta().disabled, false)
-  submit()
+  const rejected = submit()
   assert.equal(saves, 1)
+  assert.deepEqual(routes, [])
 
   Object.assign(draft, { status: 'saving', canEdit: false, canSave: false })
   assert.match(render(), /<strong>Saving…<\/strong>/)
   assert.equal(cta().disabled, true)
   Object.assign(draft, { status: 'conflict', loadLatest() {
-    Object.assign(draft, { status: 'ready', config: savedConfig, saved: true, canEdit: true, loadLatest: undefined })
+    Object.assign(draft, { status: 'ready', config: savedConfig, savedConfig, saved: true, canEdit: true, loadLatest: undefined })
   } })
+  finishSave(false)
+  await rejected
+  assert.deepEqual(routes, [])
   assert.match(render(), /Partner changed the strip —/)
   assert.match(render(), /<button[^>]+>Load latest<\/button>/)
   assert.match(render(), /--strip-filter:grayscale\(100%\)/)
   findElements(view(), 'button', (props) => props.children === 'Load latest')[0].onClick()
   assert.equal(cards().length, 8)
   assert.match(render(), /data-photo-filter="original" aria-pressed="true"/)
-  assert.equal(cta().disabled, true)
+  assert.equal(cta().disabled, false)
 
-  Object.assign(draft, { saved: false, canSave: true }) // Revision zero suggests four picks without saving them.
+  Object.assign(draft, { savedConfig: null, saved: false, canSave: true }) // Revision zero suggests four picks without saving them.
   const unsaved = render()
   assert.match(unsaved, /Go back to Pick and save four photos to try filters\./)
   assert.doesNotMatch(unsaved, /<img |aria-pressed="true"/)
   assert.ok(cards().every((card) => card.disabled))
   assert.equal(cta().disabled, true)
-  submit()
+  await submit()
   assert.equal(saves, 1)
+
+  draft.savedConfig = savedConfig
+  cards().find((card) => card['data-photo-filter'] === 'tower').onClick()
+  const accepted = submit()
+  assert.equal(saves, 2)
+  assert.deepEqual(routes, [])
+  finishSave(true)
+  await accepted
+  assert.deepEqual(routes, ['/room/MOON-47/gallery?step=decorate'])
+  assert.equal(cta().disabled, true)
+  assert.ok(cards().every((card) => card.disabled))
 })
 
 console.log(`\n${passed} capture-strip-preview test groups passed. Node helpers, static markup and mocked visibility/callbacks only; no browser, Postgres or Storage execution.`)

@@ -5,6 +5,7 @@ import { Fragment, useCallback, useEffect, useRef } from 'react'
 import { useCaptureGallery } from '@/hooks/use-capture-gallery'
 import { useCaptureGalleryPreviews } from '@/hooks/use-capture-gallery-previews'
 import { galleryPhotoKey, type CaptureGalleryFailure, type CaptureGalleryResponse, type GalleryPhotoRef } from '@/lib/capture-gallery'
+import { DecorateStep } from '@/components/wizard/steps/decorate-step'
 import { PickStep } from '@/components/wizard/steps/pick-step'
 import { StyleStep } from '@/components/wizard/steps/style-step'
 import { CaptureGallery, CaptureGalleryLoading, CaptureGalleryShell, CaptureGalleryState } from './capture-gallery'
@@ -15,7 +16,7 @@ interface CaptureGalleryClientProps {
   code: string
   initialResult: CaptureGalleryResponse | null
   initialFailure?: CaptureGalleryFailure | null
-  step?: 'pick' | 'style' | 'gallery' | 'default'
+  step?: 'pick' | 'style' | 'decorate' | 'gallery' | 'default'
 }
 
 export function CaptureGalleryClient(props: CaptureGalleryClientProps) {
@@ -63,12 +64,13 @@ function CaptureGallerySession({ code, initialResult, initialFailure = null, ste
   }, [ready, step])
 
   const { gallery } = state
-  if (gallery && (step === 'default' || step === 'pick' || step === 'style')) {
+  if (gallery && (step === 'default' || step === 'pick' || step === 'style' || step === 'decorate')) {
     const stepProps = {
       roomCode: code, gallery, nowMs: state.nowMs, getServerNow: state.getServerNow, onAccessLost: state.loseAccess,
       entries: previews.entries, onStripVisible: setStripVisible, onRetryPhoto: previews.retryPhoto, onImageFailed: previews.imageFailed,
     }
     if (step === 'style') return <StyleStep key={gallery.sessionId} {...stepProps} onSampleVisible={setGalleryVisible} />
+    if (step === 'decorate') return <DecorateStep key={gallery.sessionId} {...stepProps} />
     return <PickStep
       key={gallery.sessionId} {...stepProps} onPhotosVisible={setGalleryVisible}
       galleryError={state.error} isRefreshing={state.isRefreshing} onRetryGallery={state.retry}

@@ -18,7 +18,7 @@ import {
 import { readRoomSetup, restoreRoomSetup, ROOM_FRAME_COLORS } from '@/lib/room-setup'
 
 type DraftSnapshot = Pick<CaptureCompositionRecord, 'revision' | 'config'>
-export type EditableCompositionConfig = Omit<CaptureCompositionConfigV2, 'stickers' | 'schemaVersion' | keyof CaptureCompositionSetup>
+export type EditableCompositionConfig = Omit<CaptureCompositionConfigV2, 'schemaVersion' | keyof CaptureCompositionSetup>
   & Partial<CaptureCompositionSetup>
 
 const DEFAULT_CONFIG: PhotoStripRenderConfig = {
@@ -50,7 +50,7 @@ export function resolveCaptureCompositionSetup(config: Partial<CaptureCompositio
   const frameId = isCaptureCompositionSetupId('frameId', config.frameId) ? config.frameId : undefined
   if (boothId && sizeId && frameId) return { boothId, sizeId, frameId }
 
-  // Both draft editors save from the gallery. Its room code keys the pre-shoot snapshot.
+  // The gallery's room code keys the pre-shoot snapshot for unversioned drafts.
   const code = roomCode ?? getGalleryRoomCode()
   const setup = restoreRoomSetup(code ? readRoomSetup(code) : null, null, 'active')
   return { boothId: boothId ?? setup.boothId, sizeId: sizeId ?? setup.sizeId, frameId: frameId ?? setup.frameId }
@@ -63,12 +63,12 @@ export function createCaptureCompositionDraft(snapshot: DraftSnapshot, confirmed
   const selectedPhotos = versioned ? stored.selectedPhotos
     : Array.from({ length: CAPTURE_COMPOSITION_SLOT_COUNT }, (_, slot) => ({ moment: slot + 1, position: 'A' as const, slot }))
   const config: EditableCompositionConfig = {
-    backgroundColor, stripStyle, photoFilter, caption, selectedPhotos,
+    backgroundColor, stripStyle, photoFilter, caption, stickers, selectedPhotos,
     ...(versioned && { boothId: stored.boothId, sizeId: stored.sizeId, frameId: stored.frameId }),
   }
   // Revision zero suggests four photos, but those choices haven't been saved yet.
   const savedConfig = snapshot.config ? config : { ...config, selectedPhotos: [] }
-  return { revision: snapshot.revision, savedConfig, config, stickers, confirmed }
+  return { revision: snapshot.revision, savedConfig, config, confirmed }
 }
 
 export type CaptureCompositionDraft = ReturnType<typeof createCaptureCompositionDraft>
@@ -77,6 +77,11 @@ export function isCaptureCompositionDirty({ config, savedConfig }: CaptureCompos
   return config.boothId !== savedConfig.boothId || config.sizeId !== savedConfig.sizeId || config.frameId !== savedConfig.frameId ||
     config.backgroundColor !== savedConfig.backgroundColor || config.stripStyle !== savedConfig.stripStyle ||
     config.photoFilter !== savedConfig.photoFilter || config.caption !== savedConfig.caption ||
+    config.stickers.length !== savedConfig.stickers.length ||
+    config.stickers.some(({ id, emoji, slot }) => {
+      const saved = savedConfig.stickers.find((sticker) => sticker.slot === slot)
+      return !saved || id !== saved.id || emoji !== saved.emoji
+    }) ||
     config.selectedPhotos.length !== savedConfig.selectedPhotos.length ||
     config.selectedPhotos.some(({ moment, position, slot }, index) => {
       const saved = savedConfig.selectedPhotos[index]
@@ -87,7 +92,7 @@ export function isCaptureCompositionDirty({ config, savedConfig }: CaptureCompos
 // The hook uses the opaque session ID to check replies. Writes resolve the session on the server.
 export function buildCaptureCompositionBody(_sessionId: string, draft: CaptureCompositionDraft) {
   const { config, savedConfig } = draft
-  const { stripStyle, photoFilter, caption, selectedPhotos } = config
+  const { stripStyle, photoFilter, caption, selectedPhotos, stickers } = config
   const setup = resolveCaptureCompositionSetup(config)
   const legacyChoice = config.frameId === savedConfig.frameId && config.backgroundColor !== savedConfig.backgroundColor
     ? FINALIZED_BACKGROUND_COLORS.find((color) => color === config.backgroundColor)
@@ -102,7 +107,7 @@ export function buildCaptureCompositionBody(_sessionId: string, draft: CaptureCo
     stripStyle: FINALIZED_STRIP_STYLES.includes(stripStyle) ? stripStyle : DEFAULT_CONFIG.stripStyle,
     photoFilter: FINALIZED_PHOTO_FILTERS.includes(photoFilter) ? photoFilter : DEFAULT_CONFIG.photoFilter,
     selectedPhotos: selectedPhotos.map(({ moment, position, slot }) => ({ moment, position, slot })),
-    stickers: draft.stickers,
+    stickers: stickers.map(({ id, emoji, slot }) => ({ id, emoji, slot })),
     caption,
   }
   return {

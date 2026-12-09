@@ -1,0 +1,198 @@
+.print {
+  inline-size: 100%;
+  min-inline-size: 0;
+}
+
+.controls {
+  display: grid;
+  gap: 20px;
+  padding: 16px;
+  border: 1px solid var(--line);
+  border-radius: var(--booth-radius-lg);
+  background: var(--surface);
+  box-shadow: var(--booth-shadow-sm);
+}
+
+.tabs {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 4px;
+  padding: 4px;
+  border-radius: var(--radius-pill);
+  background: var(--surface-muted);
+}
+
+.tabs button {
+  display: flex;
+  min-block-size: 44px;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 2px 6px;
+  padding-inline: 4px;
+  border-radius: var(--radius-pill);
+  color: var(--ink-2);
+  font-size: 0.875rem;
+  font-weight: 700;
+  line-height: 1.25;
+  cursor: pointer;
+}
+
+.tabs button[aria-selected='true'] {
+  background: var(--surface);
+  box-shadow: var(--booth-shadow-xs);
+  color: var(--ink);
+  font-weight: 800;
+}
+
+.tabs button:disabled { cursor: not-allowed; }
+
+.tabs button span {
+  padding: 2px 6px;
+  border-radius: var(--radius-pill);
+  background: var(--surface);
+  font-size: 0.75rem;
+}
+
+.hint {
+  color: var(--ink-2);
+  font-size: 0.875rem;
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, 56px);
+  gap: 8px;
+  max-inline-size: 248px;
+  margin-block-start: 12px;
+}
+
+.sticker,
+.remove {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid var(--line);
+  border-radius: var(--booth-radius-md);
+  background: var(--surface);
+  box-shadow: var(--booth-shadow-xs);
+  cursor: pointer;
+}
+
+.sticker {
+  inline-size: 100%;
+  aspect-ratio: 1;
+  font-size: 1.625rem;
+}
+
+.sticker span,
+.remove span {
+  font-family: 'Apple Color Emoji', 'Segoe UI Emoji', 'Noto Color Emoji', sans-serif;
+  line-height: 1;
+}
+
+.sticker:is(:disabled, [aria-disabled='true']),
+.remove:disabled {
+  background: var(--surface-muted);
+  box-shadow: none;
+  cursor: not-allowed;
+}
+
+.sticker:is(:disabled, [aria-disabled='true']) span { opacity: 0.6; }
+
+.placed {
+  display: grid;
+  gap: 8px;
+  margin-block-start: 16px;
+  padding-block-start: 16px;
+  border-block-start: 1px solid var(--line);
+}
+
+.row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  font-weight: 800;
+}
+
+.count {
+  color: var(--ink-2);
+  font-size: 0.875rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.placedList {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.remove {
+  min-block-size: 44px;
+  min-inline-size: 44px;
+  gap: 4px;
+  padding-inline: 8px;
+  border-color: var(--pink-400);
+  background: var(--surface-pink);
+  color: var(--pink-700);
+  font-size: 1.25rem;
+}
+
+.caption {
+  display: block;
+  inline-size: 100%;
+  min-block-size: 88px;
+  margin-block: 8px;
+  padding: 10px 12px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--booth-radius-md);
+  background: var(--bg-soft);
+  caret-color: var(--pink-700);
+  resize: none;
+}
+
+.caption[aria-invalid='true'] { border-color: var(--pink-700); }
+.caption:disabled { background: var(--surface-muted); }
+.error { color: var(--pink-700); font-size: 0.875rem; }
+
+@media (max-width: 767px) {
+  .print {
+    --strip-caption-size: 0.625rem;
+    inline-size: 104px;
+  }
+
+  .controls :is(button, textarea) { scroll-margin-block-end: 110px; }
+}
+
+@media (max-width: 767px) and (min-height: 740px) {
+  .preview {
+    position: sticky;
+    z-index: 1;
+    inset-block-start: max(8px, env(safe-area-inset-top));
+  }
+
+  .controls :is(button, textarea) { scroll-margin-block-start: 350px; }
+}
+
+@media (min-width: 768px) {
+  .controls { padding: 20px; }
+
+  .grid {
+    grid-template-columns: repeat(auto-fill, 64px);
+    gap: 12px;
+    max-inline-size: 368px;
+  }
+}
+
+@media (hover: hover) {
+  .sticker:not(:disabled, [aria-disabled='true']):hover,
+  .remove:not(:disabled):hover { border-color: var(--pink-500); background: var(--surface-pink); }
+}
+
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .sticker { transition: translate 150ms ease, border-color 180ms ease, background-color 180ms ease; }
+  .sticker:not(:disabled, [aria-disabled='true']):hover { translate: 0 -2px; }
+}

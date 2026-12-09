@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState, type KeyboardEvent } from 'react'
+import { useRouter } from 'next/navigation'
+import { useEffect, useRef, useTransition, type KeyboardEvent } from 'react'
 import { CompositionStripPreview, type CompositionStripPreviewProps } from '@/components/gallery/composition-strip-preview'
 import { useCaptureComposition } from '@/hooks/use-capture-composition'
 import { CAPTURE_COMPOSITION_SLOT_COUNT, findCaptureCompositionPhoto } from '@/lib/capture-composition'
@@ -42,20 +43,23 @@ export function StyleStep({
 }: StyleStepProps) {
   const { photos, participants, participantPosition, sessionId, roomState, expiresAt } = gallery
   const draft = useCaptureComposition({ roomCode, sessionId, roomState, expiresAt, nowMs, getServerNow, onAccessLost })
-  const { config, status, saved } = draft
-  const [filterBeforeEdit, setFilterBeforeEdit] = useState<PhotoFilter>()
+  const { config, savedConfig, status, saved } = draft
+  const router = useRouter()
+  const [isContinuing, startContinuing] = useTransition()
   const gridRef = useRef<HTMLUListElement>(null)
   const feedbackRef = useRef<HTMLDivElement>(null)
 
-  // Revision zero only suggests picks. Keep the acknowledged filter as the baseline while editing.
-  const savedFilter = saved ? config?.photoFilter : filterBeforeEdit
+  // Revision zero only suggests picks. Use the acknowledged filter as the baseline while editing.
+  const savedFilter = savedConfig?.photoFilter
   const previewConfig = savedFilter && config?.selectedPhotos.length === CAPTURE_COMPOSITION_SLOT_COUNT
     ? { ...config, ...resolveCaptureCompositionSetup(config, roomCode) } : null
   const currentFilter = previewConfig?.photoFilter
   const filterIds = savedFilter && !PHOTO_FILTER_PRESET_IDS.some((id) => id === savedFilter)
     ? [...PHOTO_FILTER_PRESET_IDS, savedFilter] : PHOTO_FILTER_PRESET_IDS
-  const canChoose = draft.canEdit && currentFilter !== undefined
+  const canChoose = draft.canEdit && currentFilter !== undefined && !isContinuing
   const filterChanged = currentFilter !== undefined && currentFilter !== savedFilter
+  const canSave = draft.canSave && filterChanged
+  const canContinue = saved && previewConfig !== null
 
   const firstPick = previewConfig?.selectedPhotos.find(({ slot }) => slot === 0)
   const sample = firstPick && findCaptureCompositionPhoto(photos, firstPick)
@@ -84,7 +88,6 @@ export function StyleStep({
 
   function chooseFilter(filter: PhotoFilter) {
     if (!canChoose || filter === currentFilter) return
-    if (saved) setFilterBeforeEdit(currentFilter)
     draft.edit('photoFilter', filter)
   }
 
@@ -102,11 +105,15 @@ export function StyleStep({
         <h1 id="style-title">Pick a filter</h1>
         <p>It changes the whole strip, for both of you.</p>
       </header>
-      <form className={styles.layout} onSubmit={(event) => {
+      <form className={styles.layout} onSubmit={async (event) => {
         event.preventDefault()
-        if (!draft.canSave || !filterChanged) return
-        feedbackRef.current?.focus({ preventScroll: true })
-        void draft.save()
+        if (isContinuing) return
+        if (!canContinue) {
+          if (!canSave) return
+          feedbackRef.current?.focus({ preventScroll: true })
+          if (!await draft.save()) return
+        }
+        startContinuing(() => router.push(`/room/${encodeURIComponent(roomCode)}/gallery?step=decorate`))
       }}>
         <aside className={styles.preview} aria-labelledby="style-preview-title">
           <div>
@@ -120,7 +127,7 @@ export function StyleStep({
             onVisible={onStripVisible} onRetryPhoto={onRetryPhoto} onImageFailed={onImageFailed} />
         </aside>
 
-        <div className={styles.filters}>
+        <div className={styles.choices}>
           <ul className={styles.grid} ref={gridRef} role="list" aria-label="Photo filters" onKeyDown={onFilterGridKeyDown}>
             {filterIds.map((id) => {
               const { label, css } = PHOTO_FILTERS[id]
@@ -163,14 +170,15 @@ export function StyleStep({
             {draft.loadLatest && <button className={`booth-button ${styles.secondary}`} data-variant="secondary" type="button" onClick={() => {
               feedbackRef.current?.focus({ preventScroll: true })
               draft.loadLatest?.()
-              setFilterBeforeEdit(undefined)
             }}>Load latest</button>}
             {draft.retryLoad && <button className={`booth-button ${styles.secondary}`} data-variant="secondary" type="button" onClick={() => {
               feedbackRef.current?.focus({ preventScroll: true })
               void draft.retryLoad?.()
             }}>Retry draft</button>}
           </div>
-          <button className="booth-button w-full" type="submit" disabled={!draft.canSave || !filterChanged}>Save filter</button>
+          <button className="booth-button w-full" type="submit" disabled={isContinuing || !(canContinue || canSave)}>
+            {isContinuing ? 'Opening decorations…' : 'Continue to decorations'}
+          </button>
         </div>
       </form>
     </section>

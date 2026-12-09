@@ -2,10 +2,12 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { setImmediate } from 'node:timers/promises'
 import { runInNewContext } from 'node:vm'
-import { createElement, Fragment, useCallback, useId, useRef } from 'react'
+import * as react from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import * as jsxRuntime from 'react/jsx-runtime'
 import ts from 'typescript'
+
+const { createElement, Fragment, useCallback, useId, useRef } = react
 
 function compileSource(path) {
   const source = readFileSync(new URL(`../${path}`, import.meta.url), 'utf8')
@@ -45,6 +47,7 @@ const helpers = loadHelpers({ ...helperMocks, '@/lib/room-setup': roomSetup })
 const loadHook = compileSource('src/hooks/use-capture-composition.ts')
 const loadPanel = compileSource('src/components/gallery/composition-draft.tsx')
 const loadGalleryClient = compileSource('src/components/gallery/capture-gallery-client.tsx')
+const loadDecorateStep = compileSource('src/components/wizard/steps/decorate-step.tsx')
 
 const roomCode = 'MOON-47'
 const sessionId = 'aabbccdd-1234-4234-8234-aabbccddeeff'
@@ -63,6 +66,7 @@ const stickers = Object.freeze([
   Object.freeze({ id: '11111111-0000-4000-8000-000000000001', emoji: '🌸', slot: 7 }),
   Object.freeze({ id: '22222222-0000-4000-8000-000000000002', emoji: '⭐', slot: 0 }),
 ])
+const heartSticker = { id: '33333333-0000-4000-8000-000000000003', emoji: '❤️', slot: 1 }
 const savedConfig = { ...defaults, stripStyle: 'polaroid', caption: 'Together 😊\nNov 15', stickers }
 const firstSetup = { boothId: 'birthday', sizeId: 'polaroid', frameId: 'blue' }
 const v2Config = { ...savedConfig, ...firstSetup, backgroundColor: '#9cc4f5', schemaVersion: 2, selectedPhotos }
@@ -157,7 +161,7 @@ async function check(name, run) {
 
 await check('A new draft suggests four picks; v1 drafts normalize to those picks without changing stored settings', () => {
   const draft = helpers.createCaptureCompositionDraft({ revision: 0, config: null })
-  assert.deepEqual(structuredClone(draft.config), { ...defaults, selectedPhotos: defaultSelection })
+  assert.deepEqual(structuredClone(draft.config), { ...defaults, selectedPhotos: defaultSelection, stickers: [] })
   assert.equal(draft.confirmed, false)
   assert.equal(helpers.isCaptureCompositionDirty(draft), true)
   assert.deepEqual(structuredClone(helpers.buildCaptureCompositionBody(sessionId, draft)), {
@@ -165,6 +169,7 @@ await check('A new draft suggests four picks; v1 drafts normalize to those picks
   })
   const legacy = helpers.createCaptureCompositionDraft({ revision: 2, config: savedConfig })
   assert.deepEqual(structuredClone(legacy.config.selectedPhotos), defaultSelection)
+  assert.deepEqual(structuredClone(legacy.config.stickers), stickers)
   assert.equal(legacy.confirmed, true)
   assert.equal(helpers.isCaptureCompositionDirty(legacy), false)
   const acknowledged = helpers.createCaptureCompositionDraft({ revision: 1, config: v2Config })
@@ -231,15 +236,25 @@ await check('Selection detects toggles, reorder and replacement without dependin
   assert.equal(dirtyWith([{ ...selectedPhotos[0], position: 'A' }, ...selectedPhotos.slice(1)]), true)
 })
 
+await check('Sticker edits compare anchors and contents against the saved baseline', () => {
+  const draft = helpers.createCaptureCompositionDraft({ revision: 5, config: v2Config })
+  const dirtyWith = (next) => helpers.isCaptureCompositionDirty({ ...draft, config: { ...draft.config, stickers: next } })
+  assert.equal(dirtyWith(structuredClone(stickers).reverse()), false)
+  for (const edited of [[...stickers, heartSticker], stickers.slice(1), [],
+    [{ ...stickers[0], slot: 6 }, stickers[1]], [{ ...stickers[0], emoji: '😊' }, stickers[1]],
+    [{ ...stickers[0], id: heartSticker.id }, stickers[1]],
+  ]) assert.equal(dirtyWith(edited), true)
+})
+
 await check('Save projects only allowed fields, preserving the selected slot values and legacy settings', () => {
   const draft = helpers.createCaptureCompositionDraft({ revision: 5, config: v2Config })
   assert.equal(draft.confirmed, true)
-  const config = { ...draft.config, caption: 'Edit', stickers: [], unexpected: true,
+  const config = { ...draft.config, caption: 'Edit', stickers: [{ ...heartSticker, url: 'private' }], unexpected: true,
     backgroundColor: 'url(https://example.invalid/private)', backgroundId: 'blush', filterId: 'vivid',
-    selectedPhotos: [{ ...selectedPhotos[0], url: 'private', attemptId: 'private' }, ...selectedPhotos.slice(1)] }
+    selectedPhotos: [{ ...selectedPhotos[0], url: 'private', attemptId: 'private' }, ...selectedPhotos.slice(1)], textColor: 'pink' }
   const body = helpers.buildCaptureCompositionBody(sessionId, { ...draft, config, lockedAt: 'ignored' })
-  assert.strictEqual(body.config.stickers, stickers)
-  assert.deepEqual(structuredClone(body), { expectedRevision: 5, config: { ...v2Config, caption: 'Edit' } })
+  assert.deepEqual(structuredClone(body), { expectedRevision: 5, config: { ...v2Config, caption: 'Edit', stickers: [heartSticker] } })
+  assert.equal(composition.isCaptureCompositionConfig(body.config), true)
   const invalidEffects = { ...draft, config: { ...draft.config, stripStyle: {}, photoFilter: 'url(private)' } }
   assert.deepEqual(structuredClone(helpers.buildCaptureCompositionBody(sessionId, invalidEffects).config), {
     ...v2Config, stripStyle: 'plain', photoFilter: 'original',
@@ -308,7 +323,7 @@ await check('Mount reads with the opaque session; only explicit save writes and 
   assert.equal(saving.status, 'saving')
   assert.equal(saving.canEdit, false)
   assert.equal(saving.canSave, false)
-  await inFlight
+  assert.equal(await inFlight, true)
   assert.equal(client.calls.length, 2)
   const put = client.calls[1]
   assert.equal(put.url, endpoint)
@@ -420,6 +435,55 @@ await check('Filter-only saves preserve the four choices and the losing particip
   assert.equal(b.render().canSave, false)
   assert.equal(b.calls.length, 2)
   assert.equal((await mountDraft(server).load()).config.photoFilter, 'tower')
+})
+
+await check('Sticker-only changes enable save, and both participants can load the acknowledged stickers and caption', async () => {
+  let record = saved(4, v2Config)
+  const server = ({ method, body }) => {
+    if (method === 'GET') return Response.json(record)
+    if (body.expectedRevision !== record.revision) {
+      return failure(409, 'revision_conflict', { revision: record.revision, config: record.config })
+    }
+    assert.equal(composition.isCaptureCompositionConfig(body.config), true)
+    record = saved(record.revision + 1, body.config)
+    return Response.json(record)
+  }
+  const a = mountDraft(server)
+  const b = mountDraft(server)
+  const [first, second] = await Promise.all([a.load(), b.load()])
+  assert.equal(first.canSave, false)
+  first.edit('stickers', [...stickers, heartSticker])
+  assert.equal(a.render().canSave, true)
+  const caption = '😊'.repeat(40)
+  a.render().edit('caption', caption)
+  second.edit('stickers', stickers.slice(1))
+  assert.equal(b.render().canSave, true)
+
+  assert.equal(await a.render().save(), true)
+  const decorated = { ...v2Config, stickers: [...stickers, heartSticker], caption }
+  assert.deepEqual(a.calls[1].body, { expectedRevision: 4, config: decorated })
+  assert.equal(a.render().saved, true)
+  assert.equal(a.render().canSave, false)
+  assert.notEqual(await b.render().save(), true)
+  const conflict = b.render()
+  assert.equal(conflict.status, 'conflict')
+  assert.deepEqual(structuredClone(conflict.config.stickers), stickers.slice(1))
+  assert.equal(conflict.canSave, false)
+  conflict.loadLatest()
+  const latest = b.render()
+  assert.deepEqual(structuredClone(latest.config.stickers), decorated.stickers)
+  assert.equal(latest.config.caption, caption)
+  assert.equal(latest.saved, true)
+  assert.equal(b.calls.length, 2)
+
+  latest.edit('stickers', stickers)
+  assert.equal(await b.render().save(), true)
+  assert.deepEqual(b.calls[2].body, { expectedRevision: 5, config: { ...decorated, stickers } })
+  a.unmount()
+  const reopened = await mountDraft(server).load()
+  assert.deepEqual(structuredClone(reopened.config.stickers), stickers)
+  assert.equal(reopened.config.caption, caption)
+  assert.equal(reopened.saved, true)
 })
 
 await check('Lost connections and 503s retain unsaved edits and repeat the same expected revision only on retry', async () => {
@@ -584,7 +648,85 @@ await check('Static markup labels the editors, announces conflicts, and links re
   assert.match(invalid, /maxLength="80"/i)
 })
 
-await check('Only a ready gallery mounts Pick, Style or the panel with the snapshot and server clock', () => {
+await check('Decorate offers five stickers, fills and frees fixed slots, and validates the caption before save', async () => {
+  const client = mountDraft(({ method, body }) => method === 'GET'
+    ? Response.json(saved(4, v2Config)) : Response.json(saved(5, body.config)))
+  await client.load()
+  const preview = compileSource('src/components/gallery/composition-strip-preview.tsx')({
+    react, 'react/jsx-runtime': jsxRuntime,
+    '@/lib/capture-gallery': {},
+    '@/lib/capture-strip-preview': compileSource('src/lib/capture-strip-preview.ts')({
+      ...helperMocks, '@/lib/photo-filters': photoFilters, '@/lib/room-setup': roomSetup,
+    }),
+    './composition-strip-preview.module.css': {},
+  })
+  let tab = 'Stickers'
+  let uuidCalls = 0
+  const { DecorateStep } = loadDecorateStep({
+    react: { useState: () => [tab, (value) => { tab = value }], useRef: () => ({ current: null }) },
+    'react/jsx-runtime': jsxRuntime, '@/components/gallery/composition-strip-preview': preview,
+    '@/hooks/use-capture-composition': { useCaptureComposition: () => client.render() },
+    '@/lib/capture-composition': composition, '@/lib/capture-composition-client': helpers,
+    '@/lib/photo-strip-finalization': finalization,
+    '../wizard-shell': { WizardShell: ({ children }) => children },
+    './style-step.module.css': {}, './decorate-step.module.css': {},
+  }, { crypto: { randomUUID: () => `cccccccc-0000-4000-8000-${String(++uuidCalls).padStart(12, '0')}` } })
+  const view = () => DecorateStep({ roomCode, entries: {}, gallery: { sessionId, expiresAt, roomState: 'active', photos: [], participants: [] } })
+  function elements(type, matches = () => true) {
+    const found = []
+    function visit(node) {
+      if (!react.isValidElement(node)) return
+      if (node.type === type && matches(node.props)) found.push(node.props)
+      react.Children.forEach(node.props.children, visit)
+    }
+    visit(view())
+    return found
+  }
+  const button = (label) => elements('button', (props) => props['aria-label'] === label)[0]
+  const cta = () => elements('button', (props) => props.type === 'submit')[0]
+  const markup = () => renderToStaticMarkup(view())
+
+  assert.match(markup(), /<h1 id="decorate-title">Decorate<\/h1>/)
+  assert.match(markup(), /disabled="">Draw<span>Soon<\/span>/)
+  assert.equal(elements('button', (props) => props['aria-label']?.startsWith('Add ')).length, 5)
+  assert.equal(cta().children, 'Save decorations')
+  assert.equal(cta().disabled, true)
+
+  for (let slot = 1; slot < 7; slot++) button('Add Heart sticker').onClick()
+  assert.equal(button('Add Heart sticker')['aria-disabled'], true)
+  button('Add Heart sticker').onClick()
+  assert.equal(uuidCalls, 6)
+  const filled = client.render().config.stickers
+  assert.deepEqual(Array.from(filled, ({ slot }) => slot), [7, 0, 1, 2, 3, 4, 5, 6])
+  assert.equal(new Set(Array.from(filled, ({ id }) => id)).size, 8)
+  assert.equal(cta().disabled, false)
+  button('Remove Flower sticker, left center').onClick({ currentTarget: {} })
+  assert.equal(client.render().config.stickers.length, 7)
+  button('Add Smiley sticker').onClick()
+  assert.equal(client.render().config.stickers.at(-1).slot, 7)
+  assert.match(markup(), /data-sticker-slot="7"[^>]*>😊<\/span>/)
+
+  elements('button', ({ id }) => id === 'decorate-text-tab')[0].onClick()
+  assert.equal(elements('div', ({ id }) => id === 'decorate-text-panel')[0].hidden, false)
+  const input = () => elements('textarea')[0]
+  assert.equal(input().maxLength, 80)
+  input().onChange({ target: { value: '\uD800' } })
+  assert.equal(input()['aria-invalid'], true)
+  assert.match(markup(), /role="alert">Remove unsupported characters from the caption\./)
+  assert.equal(cta().disabled, true)
+
+  input().onChange({ target: { value: 'Our best take ❤️' } })
+  assert.match(markup(), /<figcaption[^>]*>Our best take ❤️<\/figcaption>/)
+  elements('form')[0].onSubmit({ preventDefault() {} })
+  await setImmediate()
+  assert.equal(client.calls[1].body.config.caption, 'Our best take ❤️')
+  assert.equal(client.calls[1].body.config.stickers.length, 8)
+  assert.match(markup(), /<strong>Saved<\/strong>/)
+  assert.equal(cta().disabled, true)
+  client.unmount()
+})
+
+await check('Only a ready gallery mounts Pick, Style, Decorate or the panel with the snapshot and server clock', () => {
   const nowMs = deadline - 60_000
   const getServerNow = () => nowMs
   const loseAccess = () => {}
@@ -593,6 +735,7 @@ await check('Only a ready gallery mounts Pick, Style or the panel with the snaps
   const draftProps = []
   const pickProps = []
   const styleProps = []
+  const decorateProps = []
   const { CaptureGalleryClient } = loadGalleryClient({
     react: { Fragment, useCallback, useRef, useEffect() {} }, 'react/jsx-runtime': jsxRuntime,
     'next/link': () => null,
@@ -605,6 +748,7 @@ await check('Only a ready gallery mounts Pick, Style or the panel with the snaps
     './composition-draft': { CompositionDraft: (props) => { draftProps.push(props); return null } },
     '@/components/wizard/steps/pick-step': { PickStep: (props) => { pickProps.push(props); return null } },
     '@/components/wizard/steps/style-step': { StyleStep: (props) => { styleProps.push(props); return null } },
+    '@/components/wizard/steps/decorate-step': { DecorateStep: (props) => { decorateProps.push(props); return null } },
   })
   const render = (step) => renderToStaticMarkup(createElement(CaptureGalleryClient, { code: roomCode, step, initialResult: { status: 'ready', gallery } }))
   render('gallery')
@@ -616,9 +760,11 @@ await check('Only a ready gallery mounts Pick, Style or the panel with the snaps
   assert.equal(draftProps[0].onAccessLost, loseAccess)
   for (const step of ['default', 'pick']) render(step)
   render('style')
+  render('decorate')
   assert.equal(pickProps.length, 2)
   assert.equal(styleProps.length, 1)
-  for (const props of [...pickProps, ...styleProps]) {
+  assert.equal(decorateProps.length, 1)
+  for (const props of [...pickProps, ...styleProps, ...decorateProps]) {
     assert.equal(props.gallery, gallery)
     assert.equal(props.nowMs, nowMs)
     assert.equal(props.getServerNow, getServerNow)
@@ -627,9 +773,11 @@ await check('Only a ready gallery mounts Pick, Style or the panel with the snaps
   Object.assign(state, { gallery: null, status: 'not_ready' })
   render('pick')
   render('style')
+  render('decorate')
   assert.equal(draftProps.length, 1)
   assert.equal(pickProps.length, 2)
   assert.equal(styleProps.length, 1)
+  assert.equal(decorateProps.length, 1)
 })
 
 console.log(`\n${passed} capture-composition-client test groups passed. Node helpers, mocked hook requests/timers and static markup only; no Postgres or browser execution.`)

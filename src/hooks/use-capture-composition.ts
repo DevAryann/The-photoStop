@@ -87,6 +87,7 @@ export function useCaptureComposition({
       if (result.status === 'ready') {
         setDraft(createCaptureCompositionDraft(result.draft))
         setState({ status: result.locked ? 'composition_locked' : 'ready' })
+        return !result.locked
       } else {
         setState(result)
         if (result.status === 'room_access_denied') {
@@ -151,6 +152,7 @@ export function useCaptureComposition({
 
   return {
     config: expired ? null : draft?.config ?? null,
+    savedConfig: !expired && draft && draft.revision > 0 ? draft.savedConfig : null,
     status: expired ? 'expired' as const : status,
     saved: draft?.confirmed === true && !dirty,
     canEdit, canSave, captionError, edit, save,

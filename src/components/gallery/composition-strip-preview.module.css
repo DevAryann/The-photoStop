@@ -22,6 +22,22 @@
   box-shadow: 0 3px 10px rgb(56 43 48 / 12%);
 }
 
+.photoStack {
+  position: relative;
+  container-type: inline-size;
+}
+
+.sticker {
+  position: absolute;
+  translate: -50% -50%;
+  pointer-events: none;
+  font-family: 'Apple Color Emoji', 'Segoe UI Emoji', 'Noto Color Emoji', sans-serif;
+  font-size: 1.25rem;
+  font-size: clamp(0.875rem, 14cqi, 2rem);
+  line-height: 1;
+  text-shadow: 0 1px 3px rgb(20 20 30 / 40%);
+}
+
 .photos {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
@@ -92,29 +108,42 @@
   color: var(--ink-2);
 }
 
-.preview[data-picker] .strip {
+.preview[data-wizard] .strip {
   padding-block-end: var(--strip-footer);
   border-radius: 2px;
   outline-color: var(--line-strong);
   box-shadow: var(--booth-shadow-md);
 }
 
-.preview[data-picker] .frame {
+.preview[data-wizard]:not([data-picker]) .strip { padding-block-end: var(--strip-inset); }
+
+.preview[data-wizard] .caption {
+  display: grid;
+  min-block-size: calc(var(--strip-footer) - var(--strip-inset));
+  align-content: center;
+  margin: 0;
+  padding-block-start: 4px;
+  font-size: var(--strip-caption-size, 0.75rem);
+  font-weight: 700;
+  line-height: 1.25;
+}
+
+.preview[data-wizard] .frame {
   min-inline-size: 0;
   border-radius: 3px;
   background: var(--surface-muted);
 }
 
-.preview[data-picker] .image { border-radius: inherit; }
+.preview[data-wizard] .image { border-radius: inherit; }
 
-.pickerPlaceholder {
+.wizardPlaceholder {
   position: absolute;
   inset: 0;
   display: grid;
   place-items: center;
 }
 
-.preview[data-picker] .retry {
+.preview[data-wizard] .retry {
   min-width: 44px;
   padding: 0 4px;
   border: 0;
@@ -125,9 +154,9 @@
   font-weight: 800;
 }
 
-.preview[data-picker] .retry:hover { background: var(--surface-pink); }
+.preview[data-wizard] .retry:hover { background: var(--surface-pink); }
 
-.preview[data-picker] .retry:focus-visible {
+.preview[data-wizard] .retry:focus-visible {
   outline: 2px solid var(--pink-700);
   outline-offset: -3px;
 }
@@ -161,7 +190,7 @@
 }
 
 @media (prefers-reduced-motion: no-preference) {
-  .preview[data-picker] .image { animation: appear 220ms ease-out; }
+  .preview[data-wizard] .image { animation: appear 220ms ease-out; }
   .spinner { animation: spin 750ms linear infinite; }
   @keyframes appear { from { opacity: 0; } }
   @keyframes spin { to { transform: rotate(1turn); } }

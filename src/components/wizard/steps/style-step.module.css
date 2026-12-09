@@ -29,7 +29,7 @@
 
 .layout {
   display: grid;
-  grid-template-areas: 'preview' 'filters' 'footer';
+  grid-template-areas: 'preview' 'choices' 'footer';
   align-items: start;
   gap: 20px;
   max-width: 920px;
@@ -59,7 +59,7 @@
 }
 
 .preview p { margin-block-start: 4px; }
-.filters { grid-area: filters; min-width: 0; }
+.choices { grid-area: choices; min-width: 0; }
 
 .grid {
   display: grid;
@@ -175,7 +175,7 @@
 }
 
 @media (max-width: 767px) and (min-height: 600px) {
-  .preview {
+  .preview:has([data-picker]) {
     position: sticky;
     z-index: 1;
     inset-block-start: max(8px, env(safe-area-inset-top));
@@ -186,7 +186,7 @@
 
 @media (min-width: 768px) {
   .layout {
-    grid-template: 'preview filters' auto 'preview footer' 1fr / minmax(236px, 37%) minmax(0, 1fr);
+    grid-template: 'preview choices' auto 'preview footer' 1fr / minmax(236px, 37%) minmax(0, 1fr);
     gap: 28px;
   }
 }
