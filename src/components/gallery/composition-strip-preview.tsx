@@ -4,13 +4,13 @@ import type { GalleryPreviewEntries } from '@/lib/capture-gallery-preview-cache'
 import type { EditableCompositionConfig } from '@/lib/capture-composition-client'
 import type { SelectedPhoto } from '@/lib/capture-composition'
 import {
+  getStripLayout,
   getStripPreviewBackgroundColor,
   getStripPreviewCaptionColor,
   getStripPreviewSlots,
   normalizeStripPreviewCaption,
+  STRIP_PREVIEW_ANCHORS,
   STRIP_PREVIEW_FILTERS,
-  STRIP_PREVIEW_SIZES,
-  STRIP_PREVIEW_STYLES,
 } from '@/lib/capture-strip-preview'
 import styles from './composition-strip-preview.module.css'
 
@@ -28,17 +28,7 @@ export interface CompositionStripPreviewProps extends Pick<CaptureGallerySnapsho
 
 const EMPTY_SELECTION: readonly SelectedPhoto[] = []
 
-// Slot order: four corners, then the four mid-edges. Insets keep the emoji on the print.
-export const STRIP_STICKER_ANCHORS = [
-  { label: 'top left', left: '11%', top: '5%' },
-  { label: 'top right', left: '89%', top: '5%' },
-  { label: 'bottom left', left: '11%', top: '95%' },
-  { label: 'bottom right', left: '89%', top: '95%' },
-  { label: 'top center', left: '50%', top: '5%' },
-  { label: 'right center', left: '89%', top: '50%' },
-  { label: 'bottom center', left: '50%', top: '95%' },
-  { label: 'left center', left: '11%', top: '50%' },
-] as const
+export const STRIP_STICKER_ANCHORS = STRIP_PREVIEW_ANCHORS
 
 export function CompositionStripPreview({
   config, photos, participants, participantPosition, picker = false, decorating = false, entries, nowMs,
@@ -92,21 +82,31 @@ export function CompositionStripPreview({
 
   const caption = picker || !config ? '' : normalizeStripPreviewCaption(config.caption)
   const inWizard = picker || decorating
-  const style = config?.stripStyle ?? 'plain'
-  const tokens = STRIP_PREVIEW_STYLES[style]
-  const sizeId = config?.sizeId ?? (inWizard ? '4cut' : undefined)
-  const size = sizeId && STRIP_PREVIEW_SIZES[sizeId]
+  const layout = getStripLayout(config?.sizeId ?? '4cut', config?.stripStyle ?? 'plain', { gallery: !inWizard })
+  const { sticker, caption: captionMetrics } = layout
   const backgroundColor = getStripPreviewBackgroundColor(config?.frameId, config?.backgroundColor, inWizard)
   const stripStyle = {
     backgroundColor,
     color: getStripPreviewCaptionColor(backgroundColor),
     '--strip-filter': STRIP_PREVIEW_FILTERS[config?.photoFilter ?? 'original'],
-    '--strip-gap': `${inWizard ? 2 : tokens.gap}px`,
-    '--strip-inset': `${tokens.inset + (inWizard ? 2 : 0)}px`,
-    '--strip-footer': `${inWizard && size ? size.footer + (style === 'polaroid' ? 4 : 0) : tokens.footer}px`,
-    '--strip-border': `${tokens.border}px`,
-    '--photo-border': `${tokens.photoBorder}px`,
-    ...(size && { '--strip-width': `${size.width}px`, '--strip-mobile-width': `${size.mobileWidth}px` }),
+    '--strip-gap': `${layout.gap}px`,
+    '--strip-inset': `${layout.inset}px`,
+    '--strip-footer': `${layout.footer.height}px`,
+    '--strip-border': `${layout.border}px`,
+    '--photo-border': `${layout.photoBorder}px`,
+    ...((inWizard || config?.sizeId) && { '--strip-width': `${layout.width}px`, '--strip-mobile-width': `${layout.mobileWidth}px` }),
+    '--strip-border-color': layout.borderColor,
+    '--strip-radius': `${layout.radius}px`,
+    '--photo-radius': `${layout.photoRadius}px`,
+    '--photo-aspect-ratio': layout.photoAspectRatio,
+    '--strip-caption-padding': `${captionMetrics.paddingInline}px`,
+    '--strip-caption-top': `${captionMetrics.paddingTop}px`,
+    '--strip-caption-font-size': `${captionMetrics.fontSize / 16}rem`,
+    '--strip-caption-line-height': captionMetrics.lineHeight,
+    '--strip-caption-weight': captionMetrics.fontWeight,
+    '--strip-sticker-font': sticker.fontFamily,
+    '--strip-sticker-size': `clamp(${sticker.minFontSize / 16}rem, ${sticker.fontSizePercent}cqi, ${sticker.maxFontSize / 16}rem)`,
+    '--strip-sticker-shadow': `0 ${sticker.shadowOffsetY}px ${sticker.shadowBlur}px ${sticker.shadowColor}`,
   } as CSSProperties
 
   return <div className={styles.preview} data-picker={picker ? '' : undefined} data-wizard={inWizard ? '' : undefined}>
@@ -151,7 +151,7 @@ export function CompositionStripPreview({
           })}
         </ol>
         {!picker && config?.stickers.map(({ emoji, slot }) => {
-          const { left, top } = STRIP_STICKER_ANCHORS[slot]
+          const { left, top } = layout.stickerAnchors[slot]
           return <span className={styles.sticker} key={slot} data-sticker-slot={slot} style={{ left, top }} aria-hidden="true">{emoji}</span>
         })}
       </div>

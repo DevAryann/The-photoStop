@@ -48,9 +48,10 @@ const loadCompositionClient = compile('src/lib/capture-composition-client.ts')
 const compositionClientMocks = {
   '@/lib/capture-composition': composition, '@/lib/photo-strip-finalization': finalization, '@/lib/room-setup': roomSetup,
 }
+const renderer = compile('src/lib/strip-renderer.ts')({ ...compositionClientMocks, '@/lib/photo-filters': photoFilters })
 const helpers = compile('src/lib/capture-strip-preview.ts')({
   '@/lib/capture-composition': composition, '@/lib/photo-strip-finalization': finalization, '@/lib/room-setup': roomSetup,
-  '@/lib/photo-filters': photoFilters,
+  '@/lib/photo-filters': photoFilters, '@/lib/strip-renderer': renderer,
 })
 const loadPreview = compile('src/components/gallery/composition-strip-preview.tsx')
 const previewMocks = {

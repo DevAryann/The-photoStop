@@ -652,11 +652,13 @@ await check('Decorate offers five stickers, fills and frees fixed slots, and val
   const client = mountDraft(({ method, body }) => method === 'GET'
     ? Response.json(saved(4, v2Config)) : Response.json(saved(5, body.config)))
   await client.load()
+  const rendererMocks = { ...helperMocks, '@/lib/photo-filters': photoFilters, '@/lib/room-setup': roomSetup }
+  const renderer = compileSource('src/lib/strip-renderer.ts')(rendererMocks)
   const preview = compileSource('src/components/gallery/composition-strip-preview.tsx')({
     react, 'react/jsx-runtime': jsxRuntime,
     '@/lib/capture-gallery': {},
     '@/lib/capture-strip-preview': compileSource('src/lib/capture-strip-preview.ts')({
-      ...helperMocks, '@/lib/photo-filters': photoFilters, '@/lib/room-setup': roomSetup,
+      ...rendererMocks, '@/lib/strip-renderer': renderer,
     }),
     './composition-strip-preview.module.css': {},
   })

@@ -16,8 +16,9 @@
   margin: 0;
   margin-inline: auto;
   padding: var(--strip-inset);
-  padding-block-end: calc(var(--strip-inset) + var(--strip-footer));
-  border: var(--strip-border) solid #1a1a1a;
+  padding-block-end: var(--strip-footer);
+  border: var(--strip-border) solid var(--strip-border-color);
+  border-radius: var(--strip-radius);
   outline: 1px solid var(--gallery-line);
   box-shadow: 0 3px 10px rgb(56 43 48 / 12%);
 }
@@ -31,11 +32,10 @@
   position: absolute;
   translate: -50% -50%;
   pointer-events: none;
-  font-family: 'Apple Color Emoji', 'Segoe UI Emoji', 'Noto Color Emoji', sans-serif;
-  font-size: 1.25rem;
-  font-size: clamp(0.875rem, 14cqi, 2rem);
+  font-family: var(--strip-sticker-font);
+  font-size: var(--strip-sticker-size);
   line-height: 1;
-  text-shadow: 0 1px 3px rgb(20 20 30 / 40%);
+  text-shadow: var(--strip-sticker-shadow);
 }
 
 .photos {
@@ -50,8 +50,10 @@
 .frame {
   position: relative;
   display: grid;
-  aspect-ratio: 4 / 3;
-  border: var(--photo-border) solid #1a1a1a;
+  box-sizing: content-box;
+  aspect-ratio: var(--photo-aspect-ratio);
+  border: var(--photo-border) solid var(--strip-border-color);
+  border-radius: var(--photo-radius);
   background: var(--gallery-ground);
   color: var(--gallery-ink);
 }
@@ -94,23 +96,24 @@
 .retry:hover { background: var(--gallery-rose); }
 
 .caption {
-  margin-block-start: calc(var(--strip-gap) + 4px);
-  padding-inline: 4px;
-  font-size: 0.875rem;
-  font-weight: 500;
+  margin-block-start: var(--strip-caption-top);
+  padding-inline: var(--strip-caption-padding);
+  font-size: var(--strip-caption-size, var(--strip-caption-font-size));
+  font-weight: var(--strip-caption-weight);
+  line-height: var(--strip-caption-line-height);
   text-align: center;
   overflow-wrap: anywhere;
 }
 
 .empty {
   place-items: center;
-  border: 1px dashed var(--line-strong);
+  border-color: transparent;
+  outline: 1px dashed var(--line-strong);
+  outline-offset: -1px;
   color: var(--ink-2);
 }
 
 .preview[data-wizard] .strip {
-  padding-block-end: var(--strip-footer);
-  border-radius: 2px;
   outline-color: var(--line-strong);
   box-shadow: var(--booth-shadow-md);
 }
@@ -122,15 +125,11 @@
   min-block-size: calc(var(--strip-footer) - var(--strip-inset));
   align-content: center;
   margin: 0;
-  padding-block-start: 4px;
-  font-size: var(--strip-caption-size, 0.75rem);
-  font-weight: 700;
-  line-height: 1.25;
+  padding-block-start: var(--strip-caption-top);
 }
 
 .preview[data-wizard] .frame {
   min-inline-size: 0;
-  border-radius: 3px;
   background: var(--surface-muted);
 }
 
