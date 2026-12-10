@@ -1,6 +1,6 @@
 # Photobooth progress ledger
 
-**Snapshot:** 2026-12-09 · reviewed code `168f726` · **This file records reality, not intent.**
+**Snapshot:** 2026-12-10 · reviewed code `57b2050` · **This file records reality, not intent.**
 
 [Roadmap](MASTER_ROADMAP.md) · [Working timeline](MASTER_ROADMAP.md#5-working-timeline) · [MVP scope](MVP_SCOPE.md) · [Design system](../DESIGN.md) · [UI spec](../UI_CLONE_SPEC.md) · [Workflow](DEVELOPMENT_WORKFLOW.md)
 
@@ -26,11 +26,12 @@ Status vocabulary: **A** verified · **B** implemented, not fully verified · **
 | --- | --- |
 | Launch definition | [MVP_SCOPE.md](MVP_SCOPE.md) — active |
 | Latest accepted capability | **M3 — style, decorate, render, lock, Done** (`168f726`, 2026-12-09). Two headed desktop Chrome profiles saved a shared composition, observed host lock, and opened matching PNGs. The user's manual native share-sheet cancellation passed. [Acceptance evidence](#m3-acceptance) |
-| Milestone status | M3 accepted. M1 and M2 still have [close-out checks](#4-capability-checklist-and-release-gaps). M4 has not started. |
-| Database | `012_finalize_capture_composition.sql` applied after approval on 2026-12-09. The linked list for `faiwhrqwpakfrnrdpmvi` matched `001`–`012` locally and remotely. The app was exercised on the local review server against live Supabase. |
-| Next task | Once M4 is approved, start the real-device journey with two participants and check the remaining setup, capture and export gaps. See the [working timeline](MASTER_ROADMAP.md#5-working-timeline) and [launch gates](MVP_SCOPE.md#6-the-only-launch-gates). |
-| Still open for release | Shared setup before the first save; fresh-device, refresh, live save-conflict and capture retry checks; disposable replay of `009`–`011`; iOS Safari/Android Chrome PNG and physical-camera/TURN checks; third-browser and expiry/privacy checks; final suites and production build. |
-| Git checkpoint | Accepted code is local on `m3-style-lock-done` at `168f726`, based on `main` at `d749392`. No merge, push or app deployment as part of M3 acceptance. |
+| Latest accepted checkpoint | **Shared room setup sync** (`57b2050`, 2026-12-10). `013_room_setup.sql` adds `rooms.setup`/`setup_updated_at` and service-role `load_room_setup`/`save_room_setup`; `/api/rooms/[code]/setup` plus `use-room-setup` share booth, size and frame before a draft is saved. Node tests only; no two-device browser run. |
+| Milestone status | M3 accepted. M1 and M2 still have [close-out checks](#4-capability-checklist-and-release-gaps); shared booth/size/frame now syncs before a draft (`57b2050`) but has not been checked with two devices. M4 has not started. |
+| Database | `012_finalize_capture_composition.sql` applied after approval on 2026-12-09. `013_room_setup.sql` is deployed to `faiwhrqwpakfrnrdpmvi`: read-only SQL on 2026-12-10 found both columns, both RPCs, service-role-only ACLs and matching function bodies. It is **not** in `supabase_migrations.schema_migrations`, which still lists `001`–`012`. |
+| Next task | Verify shared booth/size/frame with two participants and record `013` in migration history, then start the M4 real-device session. See the [working timeline](MASTER_ROADMAP.md#5-working-timeline) and [launch gates](MVP_SCOPE.md#6-the-only-launch-gates). |
+| Still open for release | Two-device shared-setup sync and the `013` history record; fresh-device, refresh, live save-conflict and capture retry checks; disposable replay of `009`–`011`; iOS Safari/Android Chrome PNG and physical-camera/TURN checks; third-browser and expiry/privacy checks; final suites and production build. |
+| Git checkpoint | `main` is at `57b2050`, one commit ahead of `origin/main`. M3 was merged from `m3-style-lock-done` in `1ca2398` (PR #1); the M3 close-out docs are `3603d60`. `57b2050` is local only. No app deployment. |
 
 ### What changed on 2026-12-03 (docs + tooling committed)
 
@@ -57,7 +58,7 @@ Updated `UI_CLONE_SPEC.md` (§1, §4–§6, screen/code and acceptance maps),
 
 | Milestone | State | Evidence |
 | --- | --- | --- |
-| M1 — brand + wizard shell | **Close-out open** | `0526cf4` (2026-12-05) added the light tokens, home and shell; `9162e37` (2026-12-06) added the setup steps and URL state. The 2026-12-09 `gallery-pass` ran create, join and setup in two Chrome profiles. Pre-shoot choices remain per device until a draft is saved; the full entry/refresh and responsive checks remain open. |
+| M1 — brand + wizard shell | **Close-out open** | `0526cf4` (2026-12-05) added the light tokens, home and shell; `9162e37` (2026-12-06) added the setup steps and URL state. The 2026-12-09 `gallery-pass` ran create, join and setup in two Chrome profiles. `57b2050` (2026-12-10) added shared booth/size/frame sync before a draft through `013` and `/api/rooms/[code]/setup`, tested at Node level only. The full entry/refresh and responsive checks remain open. |
 | M2 — ready/shoot/pick + config v2 | **Close-out open** | `3118e2b` (2026-12-07) added Ready; `68083f0`, `3761ab7` and `d94607b` (2026-12-08) added the Shoot restyle, Pick and v2 setup config. `0f2ef0d` supplied migration `011`, the applied validator repair. `gallery-pass` verified six moments, the 12-photo gallery and shared Pick at 375/768/1440px using live composition GET/PUT. Physical devices, a same-profile refresh, concurrent saves and the disposable migration replay remain open. |
 | M3 — style/decorate/render/lock/Done | **Accepted 2026-12-09** | `0f2ef0d` (2026-12-08) added filters. `ae26fe5`, `c93cae3`, `d2f0279` and `168f726` (2026-12-09) added Decorate, shared geometry, finalize/export and the WebRTC startup and Done polish. [Acceptance](#m3-acceptance): both live browser passes exited 0, 119 capture contract groups passed, and the user confirmed native Share cancellation. Cross-browser and device checks remain release work. |
 | M4 — polish/cleanup/ship | **Not started** | — |
@@ -72,7 +73,8 @@ Updated `UI_CLONE_SPEC.md` (§1, §4–§6, screen/code and acceptance maps),
 | Shared composition draft (config/revision/lock column) | B | `1e9e497`, `69eb1bd`; `009`–`011` applied; `gallery-pass` confirmed 9 live PUT saves and matching partner reads. A concurrent live save conflict and disposable migration replay are open. |
 | Wizard strip preview from the gallery | A | `16be8e1`, `3761ab7`, `c93cae3`; `gallery-pass` and `m3-acceptance` checked the four saved picks and shared preview geometry over the live two-profile gallery. |
 | Host lock + PNG export for synchronized flow | B | `d2f0279`, `168f726`; `012` applied. `m3-acceptance` verified revision-checked lock, guest read-only and byte-identical 4-cut PNGs on desktop Chrome. Physical-device export remains open. |
-| Photo selection / setup / filter v2 | B | `3761ab7`, `d94607b`, `0f2ef0d`; `gallery-pass` verified saved selections, mint frame and filter sync. Pre-shoot setup remains local until a draft is saved. |
+| Photo selection / setup / filter v2 | B | `3761ab7`, `d94607b`, `0f2ef0d`; `gallery-pass` verified saved selections, mint frame and filter sync. Booth/size/frame are shared before a draft since `57b2050`. |
+| Shared pre-shoot setup (booth/size/frame) | B | `57b2050`, `013`; 18 Node groups cover the route and hook, and the live RPCs exist on `faiwhrqwpakfrnrdpmvi` with service-role-only ACLs. No two-device browser run. |
 
 ---
 
@@ -86,6 +88,7 @@ Updated `UI_CLONE_SPEC.md` (§1, §4–§6, screen/code and acceptance maps),
 - [x] Invite screen with code tiles, copy/share, waiting auto-advance to size
 - [x] Size and frame pickers; choices persist per device and the saved draft carries both. The desktop browser pass verified the saved mint frame.
 - [x] URL-driven step restore exists; a full setup refresh pass is open.
+- [x] Shared booth/size/frame before a draft (`57b2050`, `013`): setup route, sync hook and the `rooms.setup`/`setup_updated_at` columns. Node tests and a live object check only; the two-device check is still open.
 - [ ] Verify fresh-device entry, invite copy/share, responsive setup screens and the launch gate for shared booth/size/frame.
 
 ### M2 — shoot and pick
@@ -212,11 +215,76 @@ Initialising login role...
 
 Local evidence: `%LOCALAPPDATA%\Temp\opencode\photobooth-m3-20261209\` contains `m3-review.patch`, `gallery-pass-observations.json`, `m3-acceptance-observations.json`, `m3-final-observations.json`, the PNGs and screenshots. The runner and captures are local review artifacts.
 
+**Shared room setup checkpoint (`57b2050`, 2026-12-10):** the commit body records no test output, so these were run here on a clean tree at this commit, not supplied by the commit. `npm run test:capture` → **137 groups pass** (13 synchronized-capture, 31 capture-gallery, 22 capture-composition, 26 capture-composition-client, 13 capture-strip-preview, 14 strip-renderer, 18 room-setup). `node scripts/test-room-setup.mjs` alone → 18 groups pass. `npx --no-install tsc --noEmit --incremental false` → exit 0. `npm run lint` → **0 errors, 154 warnings**. `node scripts/test-webrtc.mjs` → 10 groups pass; `node scripts/test-webrtc-origin.mjs` → 15 groups pass. `git diff --check HEAD~1 HEAD` → clean. Everything is Node/contract level: the real route and hook compiled against isolated adapters, plus SQL text patterns. Read-only SQL on `faiwhrqwpakfrnrdpmvi` on 2026-12-10: `rooms.setup` and `rooms.setup_updated_at` exist, `load_room_setup(text,text)` and `save_room_setup(text,text,text,text,text)` resolve, both ACLs are owner + `service_role` with `anon` and `authenticated` EXECUTE false, and the whitespace-stripped `prosrc` MD5 matches this repo (`4565b62f…`, `32e4c724…`). `supabase_migrations.schema_migrations` still lists only `001`–`012`, so `013` exists in the database but not in migration history and `supabase db push` would replay it and fail on `ADD COLUMN`. Not run: `npm run build` (reserved for M4), any browser render, a two-device setup sync, a 375/768/1440 visual pass, a live GET/PUT against `/api/rooms/[code]/setup`, and a Postgres replay of `013` on a disposable database.
+
 ---
 
 ## 6. Session log (newest first, append-only)
 
 ```
+2026-12-10  57b2050  feat(rooms): sync shared room setup across participants
+  Shared-setup checkpoint, M1 close-out work (9 files, +917/-46). New
+  supabase/migrations/013_room_setup.sql (86 lines) adds nullable rooms.setup
+  jsonb and rooms.setup_updated_at timestamptz, then two SECURITY DEFINER RPCs
+  pinned to search_path public/pg_temp. load_room_setup(text,text) joins
+  participants on the capability hash, allows only waiting/active rooms and
+  raises room_access_denied when the row is missing or past expires_at.
+  save_room_setup(text,text,text,text,text) takes FOR NO KEY UPDATE OF room,
+  re-checks the deadline before and after the update, allowlists six booth,
+  two size and seven frame ids (invalid_request otherwise) and writes only
+  boothId/sizeId/frameId via jsonb_build_object. Stage, background and filter
+  stay local. Both functions are revoked from PUBLIC/anon/authenticated and
+  granted to service_role only.
+  New api/rooms/[code]/setup/route.ts (71 lines): GET and PUT share one
+  handler that reads the session_capability cookie, requires a valid
+  capability and room code, caps PUT at 1024 bytes through
+  readRoomMutationJson, accepts only the exact three-key isSharedRoomSetup
+  body, maps P0001 room_access_denied to one 401 and invalid_request to 400,
+  treats PGRST202/204/42883/42703 as a pre-013 fallback for members of an
+  unexpired room (401 otherwise), returns 503 setup_unavailable for everything
+  else, and re-checks expires_at locally. New lib/room-setup-server.ts wraps
+  both RPCs with the admin client. room-setup.ts adds SharedRoomSetup,
+  RoomSetupRecord, isSharedRoomSetup, isRoomSetupRecord and
+  DEFAULT_SHARED_ROOM_SETUP (classic/4cut/white), reused by restoreRoomSetup.
+  New hooks/use-room-setup.ts (194 lines): 250ms pick debounce, 10s polling
+  plus window focus, 8s request timeout, one serialized read-then-write that
+  rebases only deliberate picks on the fresh server record, updatedAt ordering
+  so a stale reply cannot replace a newer one, a "Your partner picked ..."
+  notice, a sync-failure notice, 401 -> onAccessLost, AbortController cleanup,
+  and a sessionStorage cache kept for the gallery fallback. room-client.tsx
+  drops its local setup memo and save effect for the hook behind canUseSetup,
+  shows "Loading room setup..." instead of the camera during the first read,
+  sends booth/size/frame through pickSetup, reuses one access-lost callback
+  for WebRTC and stops treating a direct ?step=shoot link as a save.
+  setup-steps.module.css styles the inline notice. New
+  scripts/test-room-setup.mjs (491 lines, 18 groups) compiles the real route
+  and hook against isolated adapters and covers SQL text, grants, expiry, id
+  sets, 401/400/503 mapping, pre-013 fallback, hydration, late joiners,
+  polling, serialization and teardown; package.json appends it to
+  npm run test:capture.
+  Tests not recorded in this commit: the message has no body and no counts.
+  Run here on a clean tree at 57b2050 on 2026-12-10: npm run test:capture ->
+  137 groups pass (13 synchronized-capture, 31 capture-gallery, 22
+  capture-composition, 26 capture-composition-client, 13
+  capture-strip-preview, 14 strip-renderer, 18 room-setup); npx --no-install
+  tsc --noEmit --incremental false -> exit 0; npm run lint -> 0 errors, 154
+  warnings; node scripts/test-webrtc.mjs -> 10 groups pass; node
+  scripts/test-webrtc-origin.mjs -> 15 groups pass; git diff --check HEAD~1
+  HEAD -> clean.
+  The user states 013 is applied. Read-only SQL on faiwhrqwpakfrnrdpmvi
+  confirms both columns, both RPCs, owner+service_role ACLs with anon and
+  authenticated EXECUTE false, and whitespace-stripped prosrc MD5 matching the
+  repo (4565b62f..., 32e4c724...). However schema_migrations still holds only
+  001-012: 013 was applied outside the recorded history, so the next
+  supabase db push would replay it and fail on ADD COLUMN.
+  Unverified: no npm run build (M4 only), no browser render, no two-device
+  setup sync, no 375/768/1440 visual pass, no live GET/PUT against the setup
+  route, no refresh or expiry check, and no disposable replay of 013.
+  No unrelated tooling or docs bundled; the package.json change is the test
+  wiring. Tree clean; main is one commit ahead of origin/main.
+  Next: verify shared setup with two participants, record 013 in migration
+  history, then the M4 release pass; the M1/M2 close-out is still open.
+
 2026-12-09  168f726  fix(wizard): complete M3 capture and Done polish
   M3 accepted after two-profile desktop Chrome lock and PNG parity plus
   the user's manual share-sheet cancellation. Approved migration 012 applied;
