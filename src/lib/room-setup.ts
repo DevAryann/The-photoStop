@@ -28,17 +28,37 @@ export const ROOM_FRAME_COLORS = {
 // A return to the invite stays open for sharing even if the partner has joined.
 export type RoomSetupStage = RoomSetupStep | 'invite-review' | 'camera'
 
-export interface RoomSetup {
+export interface SharedRoomSetup {
   boothId: BoothId
   sizeId: SizeId
   frameId: FrameId
+}
+
+export interface RoomSetup extends SharedRoomSetup {
   backgroundId: BackgroundId
   filterId: FilterId
   stage: RoomSetupStage
 }
 
+export type RoomSetupRecord = { setup: SharedRoomSetup; updatedAt: string } | { setup: null; updatedAt: null }
+
+export const DEFAULT_SHARED_ROOM_SETUP = { boothId: 'classic', sizeId: '4cut', frameId: 'white' } as const satisfies SharedRoomSetup
+
 function isAllowed<T extends string>(ids: readonly T[], value: unknown): value is T {
   return typeof value === 'string' && ids.some((id) => id === value)
+}
+
+export function isSharedRoomSetup(value: unknown): value is SharedRoomSetup {
+  return value !== null && typeof value === 'object' && !Array.isArray(value) && Object.keys(value).length === 3 &&
+    'boothId' in value && isAllowed(BOOTH_IDS, value.boothId) &&
+    'sizeId' in value && isAllowed(SIZE_IDS, value.sizeId) &&
+    'frameId' in value && isAllowed(FRAME_IDS, value.frameId)
+}
+
+export function isRoomSetupRecord(value: unknown): value is RoomSetupRecord {
+  if (!value || typeof value !== 'object' || !('setup' in value) || !('updatedAt' in value)) return false
+  if (value.setup === null) return value.updatedAt === null
+  return isSharedRoomSetup(value.setup) && typeof value.updatedAt === 'string' && Number.isFinite(Date.parse(value.updatedAt))
 }
 
 function normalizeSetupStep(value: unknown): RoomSetupStep | null {
@@ -95,9 +115,9 @@ export function restoreRoomSetup(
   }
 
   return {
-    boothId: isAllowed(BOOTH_IDS, stored.boothId) ? stored.boothId : 'classic',
-    sizeId: isAllowed(SIZE_IDS, stored.sizeId) ? stored.sizeId : '4cut',
-    frameId: isAllowed(FRAME_IDS, stored.frameId) ? stored.frameId : 'white',
+    boothId: isAllowed(BOOTH_IDS, stored.boothId) ? stored.boothId : DEFAULT_SHARED_ROOM_SETUP.boothId,
+    sizeId: isAllowed(SIZE_IDS, stored.sizeId) ? stored.sizeId : DEFAULT_SHARED_ROOM_SETUP.sizeId,
+    frameId: isAllowed(FRAME_IDS, stored.frameId) ? stored.frameId : DEFAULT_SHARED_ROOM_SETUP.frameId,
     backgroundId: isAllowed(BACKGROUND_IDS, stored.backgroundId) ? stored.backgroundId : 'none',
     filterId: isAllowed(FILTER_IDS, stored.filterId) ? stored.filterId : 'none',
     stage,

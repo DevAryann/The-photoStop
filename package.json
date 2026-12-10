@@ -8,7 +8,7 @@
     "start": "next start",
     "tunnel": "ngrok http 3000",
     "lint": "eslint",
-    "test:capture": "node scripts/test-synchronized-capture.mjs && node scripts/test-capture-gallery.mjs && node scripts/test-capture-composition.mjs && node scripts/test-capture-composition-client.mjs && node scripts/test-capture-strip-preview.mjs && node scripts/test-strip-renderer.mjs"
+    "test:capture": "node scripts/test-synchronized-capture.mjs && node scripts/test-capture-gallery.mjs && node scripts/test-capture-composition.mjs && node scripts/test-capture-composition-client.mjs && node scripts/test-capture-strip-preview.mjs && node scripts/test-strip-renderer.mjs && node scripts/test-room-setup.mjs"
   },
   "dependencies": {
     "@supabase/ssr": "^0.12.5",

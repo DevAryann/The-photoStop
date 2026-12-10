@@ -3,6 +3,7 @@
 import Link from 'next/link'
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import { useRoomRealtime } from '@/hooks/use-room-realtime'
+import { useRoomSetup } from '@/hooks/use-room-setup'
 import { useSharedRoomPhotos } from '@/hooks/use-shared-room-photos'
 import { useCamera } from '@/hooks/use-camera'
 import { useRoomWebRtc } from '@/hooks/use-room-webrtc'
@@ -35,10 +36,6 @@ import { SizeStep } from '@/components/wizard/steps/size-step'
 import setupStyles from '@/components/wizard/steps/setup-steps.module.css'
 import {
   getSetupUrlStep,
-  readRoomSetup,
-  restoreRoomSetup,
-  saveRoomSetup,
-  type RoomSetup,
   type RoomSetupStage,
   type RoomSetupStep,
   type RoomSetupUrlStep,
@@ -217,21 +214,20 @@ function RoomSession({
   // Wait for hydration to format the deadline in the viewer's time zone.
   const hasHydrated = useSyncExternalStore(subscribeToNothing, () => true, () => false)
 
+  const handleRoomAccessLost = useCallback(() => {
+    setHasLostRoomAccess(true)
+    stopRoomCamera()
+  }, [stopRoomCamera])
+
   const canUseSetup = !skipSetup && !isEnded && !isFinalized && !hasLostRoomAccess && !completedCaptureId && !latestPhotoSet
-  const setupSnapshot = useSyncExternalStore(
-    subscribeToNothing,
-    () => canUseSetup ? readRoomSetup(code) : null,
-    () => undefined,
-  )
-  const [updatedSetup, setUpdatedSetup] = useState<RoomSetup | null>(null)
-  const setup = useMemo(
-    () => updatedSetup ?? restoreRoomSetup(setupSnapshot, initialSetupStep, roomState),
-    [updatedSetup, setupSnapshot, initialSetupStep, roomState],
-  )
-  const setupUrlStep = canUseSetup ? getSetupUrlStep(setup.stage) : null
+  const { setup, notice: setupNotice, updateSetup, pickSetup } = useRoomSetup({
+    code, enabled: canUseSetup, initialStep: initialSetupStep, initialState, onAccessLost: handleRoomAccessLost,
+  })
+  const isSetupLoading = canUseSetup && setup === null
+  const setupUrlStep = canUseSetup && setup ? getSetupUrlStep(setup.stage) : null
   const setupStep = setupUrlStep === 'shoot' ? null : setupUrlStep
   const setupScreen = setupStep ? SETUP_SCREENS[setupStep] : null
-  const showCamera = !setupScreen && isActive && !isFinalized && viewMode === 'camera' &&
+  const showCamera = !isSetupLoading && !setupScreen && isActive && !isFinalized && viewMode === 'camera' &&
     !hasLostRoomAccess && !completedCaptureId
   const isSynchronizedShoot = showCamera && captureExperience === 'synchronized'
   const setupHeadingRef = useRef<HTMLHeadingElement>(null)
@@ -251,22 +247,10 @@ function RoomSession({
     }
   }, [setupStep, skipSetup, stream, videoRef])
 
-  const updateSetup = useCallback((changes: Partial<RoomSetup>) => {
-    const next = { ...setup, ...changes }
-    saveRoomSetup(code, next)
-    setUpdatedSetup(next)
-  }, [code, setup])
   const continueAfterInvite = useCallback(() => updateSetup({ stage: 'size' }), [updateSetup])
 
   useEffect(() => {
-    // A direct Shoot link only selects a view; it must not overwrite setup saved by this tab.
-    if (canUseSetup && setupSnapshot !== undefined && !updatedSetup && initialSetupStep !== 'shoot') {
-      saveRoomSetup(code, setup)
-    }
-  }, [canUseSetup, code, initialSetupStep, setupSnapshot, setup, updatedSetup])
-
-  useEffect(() => {
-    if (canUseSetup ? setupSnapshot === undefined : !showCamera) return
+    if (isSetupLoading || (!canUseSetup && !showCamera)) return
     const url = new URL(window.location.href)
     const step = isSynchronizedShoot ? 'shoot' : setupStep
     if (step) url.searchParams.set('step', step)
@@ -276,7 +260,7 @@ function RoomSession({
     else if (url.searchParams.get('experience') === 'classic') url.searchParams.delete('experience')
 
     if (url.href !== window.location.href) window.history.replaceState(null, '', url)
-  }, [canUseSetup, captureExperience, isSynchronizedShoot, setupSnapshot, setupStep, showCamera])
+  }, [canUseSetup, captureExperience, isSetupLoading, isSynchronizedShoot, setupStep, showCamera])
 
   useEffect(() => {
     if (hasHydrated && (canUseSetup || isSynchronizedShoot)) setupHeadingRef.current?.focus()
@@ -295,11 +279,6 @@ function RoomSession({
     setCopyFeedback(({ attempt }) => ({ message, attempt: attempt + 1 }))
   }
 
-  const handleWebRtcAccessLost = useCallback(() => {
-    setHasLostRoomAccess(true)
-    stopRoomCamera()
-  }, [stopRoomCamera])
-
   const webrtc = useRoomWebRtc({
     roomCode: code,
     roomActive: isActive && !isFinalized && !hasLostRoomAccess && !completedCaptureId,
@@ -307,7 +286,7 @@ function RoomSession({
     localStream: camera.stream,
     signalingSignalVersion,
     subscriptionVersion,
-    onAccessLost: handleWebRtcAccessLost,
+    onAccessLost: handleRoomAccessLost,
   })
 
   const activity: RoomActivity =
@@ -680,7 +659,7 @@ function RoomSession({
     : undefined
 
   const previousSetupStep = setupScreen?.previous
-  const canReturnToReady = canUseSetup && !setupStep && isActive && viewMode === 'camera' &&
+  const canReturnToReady = canUseSetup && !isSetupLoading && !setupStep && isActive && viewMode === 'camera' &&
     camera.status === 'idle' && !isCapturing && contextPhotos.length === 0
   const setupBack = previousSetupStep ?? (canReturnToReady ? 'ready' : null)
   const back = setupBack
@@ -943,13 +922,16 @@ function RoomSession({
       completedSteps={setupStep === 'ready' ? ['Frame'] : setupStep ? undefined : completedSteps}
       back={back}
     >
-      {setupScreen ? (
+      {isSetupLoading ? (
+        <p className={setupStyles.inlineNotice} role="status">Loading room setup…</p>
+      ) : setupScreen && setup ? (
         <section className={setupStyles.step} aria-labelledby="room-setup-title">
           <div className={setupStyles.intro}>
             <h1 id="room-setup-title" tabIndex={-1} ref={setupHeadingRef}>{setupScreen.title}</h1>
             <p>{setupScreen.subtitle}</p>
+            <div className={setupStyles.inlineNotice} role="status">{setupNotice}</div>
           </div>
-          {setupStep === 'booth' && <BoothStep selected={setup.boothId} onSelect={(boothId) => updateSetup({ boothId })} />}
+          {setupStep === 'booth' && <BoothStep selected={setup.boothId} onSelect={(boothId) => pickSetup({ boothId })} />}
           {setupStep === 'invite' && (
             <InviteStep
               code={code}
@@ -959,8 +941,8 @@ function RoomSession({
               onEndRoom={isHost ? openEndRoomDialog : undefined}
             />
           )}
-          {setupStep === 'size' && <SizeStep selected={setup.sizeId} onSelect={(sizeId) => updateSetup({ sizeId })} />}
-          {setupStep === 'frame' && <FrameStep selected={setup.frameId} onSelect={(frameId) => updateSetup({ frameId })} />}
+          {setupStep === 'size' && <SizeStep selected={setup.sizeId} onSelect={(sizeId) => pickSetup({ sizeId })} />}
+          {setupStep === 'frame' && <FrameStep selected={setup.frameId} onSelect={(frameId) => pickSetup({ frameId })} />}
           {setupStep === 'ready' && (
             <ReadyStep
               camera={camera}

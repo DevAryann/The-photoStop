@@ -28,6 +28,13 @@
   color: var(--ink-2);
 }
 
+.inlineNotice:not(:empty) {
+  margin-block-start: 8px;
+  color: var(--ink-2);
+  font-size: 0.8125rem;
+  text-align: center;
+}
+
 .option {
   --option-shadow: var(--booth-shadow-sm);
   position: relative;
