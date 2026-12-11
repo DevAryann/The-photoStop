@@ -378,7 +378,7 @@ await check('Debounced picks reach a late joiner and refresh; new picks preserve
   assert.deepEqual(refreshed.writes, [])
 })
 
-await check('Focus and 10-second polling adopt newer picks on setup screens and stop polling in Ready and Shoot', async () => {
+await check('Focus and 10-second polling adopt newer picks on setup screens and stop in Shoot', async () => {
   let record = { setup: defaults, updatedAt: stamp(0) }
   const tab = mountSetup(() => Response.json(record), { initialStep: 'booth' })
   await setImmediate()
@@ -396,15 +396,37 @@ await check('Focus and 10-second polling adopt newer picks on setup screens and 
   record = { setup: defaults, updatedAt: stamp(0) }
   await tab.focus()
   assert.equal(tab.render().setup.boothId, 'vintage')
-  tab.render().updateSetup({ stage: 'ready' })
+  tab.render().updateSetup({ stage: 'camera' })
+  const before = tab.calls.length
+  await tab.focus()
+  await tab.advance(10_000)
+  assert.equal(tab.calls.length, before)
+  assert.deepEqual(tab.writes, [])
+})
+
+await check('Ready adopts a partner frame saved after advancing, without changing local setup', async () => {
+  let record = saved
+  const tab = mountSetup(() => Response.json(record), { initialStep: 'frame' })
   await setImmediate()
-  for (const stage of ['ready', 'camera']) {
-    tab.render().updateSetup({ stage })
-    const before = tab.calls.length
-    await tab.focus()
-    await tab.advance(10000)
-    assert.equal(tab.calls.length, before)
-  }
+  const local = { stage: 'ready', backgroundId: 'blush', filterId: 'mono' }
+  tab.render().updateSetup(local)
+  await setImmediate()
+  assert.equal(tab.calls.length, 2)
+  assert.equal(tab.render().setup.frameId, 'mint')
+
+  record = { setup: { ...choices, frameId: 'slate' }, updatedAt: stamp(2) }
+  await tab.advance(9_999)
+  assert.equal(tab.calls.length, 2)
+  await tab.advance(1)
+  assert.equal(tab.calls.length, 3)
+  assert.deepEqual(structuredClone(tab.render().setup), { ...record.setup, ...local })
+  assert.equal(tab.render().notice, 'Your partner picked Slate frame.')
+  assert.equal(tab.cached.frameId, 'slate')
+
+  record = { setup: { ...choices, frameId: 'blue' }, updatedAt: stamp(3) }
+  await tab.focus()
+  assert.deepEqual(structuredClone(tab.render().setup), { ...record.setup, ...local })
+  assert.equal(tab.render().notice, 'Your partner picked Blue frame.')
   assert.deepEqual(tab.writes, [])
 })
 

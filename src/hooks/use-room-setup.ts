@@ -176,7 +176,8 @@ export function useRoomSetup({ code, enabled, initialStep, initialState, onAcces
     }
 
     function refresh() {
-      if (current.stage !== 'ready' && current.stage !== 'camera') void sync()
+      // A partner can still be picking a frame while this tab is on Ready.
+      if (current.stage !== 'camera') void sync()
     }
 
     const poll = window.setInterval(refresh, POLL_INTERVAL_MS)
