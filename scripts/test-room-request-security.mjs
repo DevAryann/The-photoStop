@@ -303,7 +303,7 @@ async function check(name, run) { await run(); passed += 1; console.log(`PASS ${
 
 await check('Request budgets and private response headers retain exact approved values', () => {
   assert.deepEqual(plain(security.ROOM_REQUEST_BYTE_LIMITS), { join: 2048, readiness: 2048, classicPhotos: 4096,
-    finalize: 16384, captureImage: 16384, signaling: 112640, galleryPreviews: 16384 })
+    finalize: 16384, captureImage: 16384, signaling: 112640, galleryPreviews: 16384, composition: 16384 })
   privateResponse(security.roomJsonNoStore({ ok: true }))
   const response = security.roomJsonNoStore({ error: 'backpressure' }, { status: 429, headers: { 'Retry-After': '2' } })
   privateResponse(response); assert.equal(response.headers.get('retry-after'), '2')
