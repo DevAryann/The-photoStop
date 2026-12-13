@@ -1,6 +1,6 @@
 # Photobooth progress ledger
 
-**Snapshot:** 2026-12-13 · reviewed code `737ac5a` · **This file records reality, not intent.**
+**Snapshot:** 2026-12-13 · reviewed code `8e2deb7` · **This file records reality, not intent.**
 
 [Roadmap](MASTER_ROADMAP.md) · [Working timeline](MASTER_ROADMAP.md#5-working-timeline) · [MVP scope](MVP_SCOPE.md) · [Design system](../DESIGN.md) · [UI spec](../UI_CLONE_SPEC.md) · [Workflow](DEVELOPMENT_WORKFLOW.md)
 
@@ -26,12 +26,12 @@ Status vocabulary: **A** verified · **B** implemented, not fully verified · **
 | --- | --- |
 | Launch definition | [MVP_SCOPE.md](MVP_SCOPE.md) — active |
 | Latest accepted capability | **M3 — style, decorate, render, lock, Done** (`168f726`, 2026-12-09). Two headed desktop Chrome profiles saved a shared composition, observed host lock, and opened matching PNGs. The user's manual native share-sheet cancellation passed. [Acceptance evidence](#m3-acceptance) |
-| Latest accepted checkpoint | **Completed-capture resume restyle** (`737ac5a`, 2026-12-13). `capture-gallery-resume.tsx` renders the six-moments screen as a centered 640px card on the shared `--surface`, `--line`, `--booth-radius-lg` and `--booth-shadow-sm` tokens, and its two links use the global `booth-button` / `[data-variant='secondary']` styles instead of the deleted `resumePrimary`/`resumeSecondary` classes. Both mount points (`src/app/room/[code]/page.tsx`, `src/components/room/room-client.tsx`) replace the `.legacy-room` flex main and the `max-w-5xl` div with a `grid place-items-center` main and a `safe-area-inset-bottom` pad. Node tests only; no browser render at 375/768/1440. |
-| Milestone status | M3 accepted. M1 and M2 still have [close-out checks](#4-capability-checklist-and-release-gaps); shared booth/size/frame now syncs before a draft (`57b2050`) and Ready keeps polling for a partner's later frame (`6e212b3`), but neither has been checked with two devices. M4 is not accepted: its first polish commit is `737ac5a`, which restyles one state screen and carries no responsive, a11y, cleanup, build or device evidence. |
+| Latest accepted checkpoint | **Wizard focus and sticky-CTA safe area** (`8e2deb7`, 2026-12-13). `setup-steps.module.css` adds `--cta-bottom: max(16px, env(safe-area-inset-bottom))` on `.step` and uses it for the sticky `.nextBar` padding, gives `.option input` the full card bounds, tightens the option focus ring to a 2px outline at a 2px offset, and below 640px sets `scroll-margin-block` of `56px + 12px + var(--cta-bottom) + 8px` on focusable inputs and buttons so keyboard focus scrolls clear of the CTA. `globals.css` reduces the focus outline offset to 2px under `main:has(#home-title, #room-setup-title)` and adds a `#home-title` clamp(34px, 4.6vw, 52px)/800 rule. `ready-step.module.css` hides the camera icon and grows the prompt stage to 208px below 360px and deletes the old `.layout .continueBar` safe-area rule now covered by `--cta-bottom`. Node tests, `tsc` and `lint` only; no browser render from 320 to 1440. |
+| Milestone status | M3 accepted. M1 and M2 still have [close-out checks](#4-capability-checklist-and-release-gaps); shared booth/size/frame now syncs before a draft (`57b2050`) and Ready keeps polling for a partner's later frame (`6e212b3`), but neither has been checked with two devices. M4 is not accepted: its polish commits are `737ac5a` (resume screen card) and `8e2deb7` (sticky-CTA focus and safe area), both CSS-led and backed by Node tests only, with no browser render, responsive sweep, cleanup, production build or device evidence. |
 | Database | `012_finalize_capture_composition.sql` applied after approval on 2026-12-09. `013_room_setup.sql` is deployed to `faiwhrqwpakfrnrdpmvi`: read-only SQL on 2026-12-10 found both columns, both RPCs, service-role-only ACLs and matching function bodies. It is **not** in `supabase_migrations.schema_migrations`, which still lists `001`–`012`. |
 | Next task | Verify shared booth/size/frame — including the Ready-stage adoption from `6e212b3` — with two participants and record `013` in migration history, then start the M4 real-device session. See the [working timeline](MASTER_ROADMAP.md#5-working-timeline) and [launch gates](MVP_SCOPE.md#6-the-only-launch-gates). |
 | Still open for release | Two-device shared-setup sync and the `013` history record; fresh-device, refresh, live save-conflict and capture retry checks; disposable replay of `009`–`011`; iOS Safari/Android Chrome PNG and physical-camera/TURN checks; third-browser and expiry/privacy checks; final suites and production build. |
-| Git checkpoint | `main` is at `737ac5a`, one commit ahead of `origin/main` (`37e74e3`). M3 was merged from `m3-style-lock-done` in `1ca2398` (PR #1); the M3 close-out docs are `3603d60`. `57b2050` and `6e212b3` with their docs records are pushed. No app deployment. |
+| Git checkpoint | `main` is at `8e2deb7`, one commit ahead of `origin/main` (`166a152`). M3 was merged from `m3-style-lock-done` in `1ca2398` (PR #1); the M3 close-out docs are `3603d60`. `57b2050`, `6e212b3` and `737ac5a` with their docs records are pushed. No app deployment. |
 
 ### What changed on 2026-12-03 (docs + tooling committed)
 
@@ -61,7 +61,7 @@ Updated `UI_CLONE_SPEC.md` (§1, §4–§6, screen/code and acceptance maps),
 | M1 — brand + wizard shell | **Close-out open** | `0526cf4` (2026-12-05) added the light tokens, home and shell; `9162e37` (2026-12-06) added the setup steps and URL state. The 2026-12-09 `gallery-pass` ran create, join and setup in two Chrome profiles. `57b2050` (2026-12-10) added shared booth/size/frame sync before a draft through `013` and `/api/rooms/[code]/setup`, tested at Node level only. `6e212b3` (2026-12-11) keeps polling on Ready so a partner's later frame is adopted, also Node-level only. The full entry/refresh and responsive checks remain open. |
 | M2 — ready/shoot/pick + config v2 | **Close-out open** | `3118e2b` (2026-12-07) added Ready; `68083f0`, `3761ab7` and `d94607b` (2026-12-08) added the Shoot restyle, Pick and v2 setup config. `0f2ef0d` supplied migration `011`, the applied validator repair. `gallery-pass` verified six moments, the 12-photo gallery and shared Pick at 375/768/1440px using live composition GET/PUT. Physical devices, a same-profile refresh, concurrent saves and the disposable migration replay remain open. |
 | M3 — style/decorate/render/lock/Done | **Accepted 2026-12-09** | `0f2ef0d` (2026-12-08) added filters. `ae26fe5`, `c93cae3`, `d2f0279` and `168f726` (2026-12-09) added Decorate, shared geometry, finalize/export and the WebRTC startup and Done polish. [Acceptance](#m3-acceptance): both live browser passes exited 0, 119 capture contract groups passed, and the user confirmed native Share cancellation. Cross-browser and device checks remain release work. |
-| M4 — polish/cleanup/ship | **Early polish, not accepted** | `737ac5a` (2026-12-13) restyles the completed-capture resume screen only. No responsive, a11y, state or cleanup pass, no `npm run build`, no device matrix and no launch-gate evidence yet. |
+| M4 — polish/cleanup/ship | **Early polish, not accepted** | `737ac5a` (2026-12-13) restyles the completed-capture resume screen and `8e2deb7` (2026-12-13) keeps keyboard focus clear of the sticky CTA with a shared `--cta-bottom` safe area. Both are CSS-only, verified by Node suites, `tsc` and `lint`; no browser render at 320–1440, no cleanup pass, no `npm run build`, no device matrix and no launch-gate evidence yet. |
 
 ### Existing backend capabilities (reuse, do not rebuild)
 
@@ -221,11 +221,60 @@ Local evidence: `%LOCALAPPDATA%\Temp\opencode\photobooth-m3-20261209\` contains 
 
 **Completed-capture resume restyle (`737ac5a`, 2026-12-13):** the commit body records no test output, so these were run here on a clean tree at this commit, not supplied by the commit. `npm run test:capture` → **138 groups pass** (13 synchronized-capture, 31 capture-gallery, 22 capture-composition, 26 capture-composition-client, 13 capture-strip-preview, 14 strip-renderer, 19 room-setup); this commit changes no suite, so the count matches `6e212b3`. `node scripts/test-webrtc.mjs` → 10 groups pass; `node scripts/test-webrtc-origin.mjs` → 15 groups pass. `npx --no-install tsc --noEmit --incremental false` → exit 0. `npm run lint` → **0 errors, 154 warnings**. `git diff --check HEAD~1 HEAD` → clean, and the tree was clean at `737ac5a`. Source check: `--surface`, `--ink-2`, `--line`, `--booth-radius-lg` and `--booth-shadow-sm` are defined in `src/app/globals.css`, `--color-bg` makes `bg-bg` resolve, and `.booth-button` with `[data-variant='secondary']` is defined there; `resumePrimary` and `resumeSecondary` have no remaining references, while `.legacy-room` is still used by the camera, gallery and dialog branches of `room-client.tsx`. Not run: `npm run build` (reserved for M4), any browser render, a 375/768/1440 visual pass, and any two-device check. The only gallery suite that mounts this screen renders `CaptureGalleryResume` as a stub, so no test asserts the new classes or layout.
 
+**Wizard focus / sticky-CTA checkpoint (`8e2deb7`, 2026-12-13):** the commit body is empty and records no test output, so these were run here on a clean tree at this commit, not supplied by the commit. `npm run test:capture` → **138 groups pass** (13 synchronized-capture, 31 capture-gallery, 22 capture-composition, 26 capture-composition-client, 13 capture-strip-preview, 14 strip-renderer, 19 room-setup), the same count as `737ac5a` because the commit changes no suite. `npx --no-install tsc --noEmit --incremental false` → exit 0. `npm run lint` → **0 errors, 154 warnings**. `git diff --check HEAD~1 HEAD` → clean, and the tree was clean at `8e2deb7`. Source check: `room-client.tsx` still renders `#room-setup-title` and `setupStyles.nextBar` (`src/components/room/room-client.tsx:926`, `:959`), `src/app/page.tsx:73` renders `id="home-title"`, `booth-focus` is present on the home code input, the setup-step buttons, the Ready actions, Pick, Decorate, Invite and the header pills, and `src/components/wizard/steps/ready-step.tsx:193` composes `cards.nextBar` with the local `continueBar`, so the shared `--cta-bottom` padding reaches the Ready CTA. The `.option input` rule only overrides `inset`, `width`, `height` and `margin` on the `sr-only` radios, so Tailwind's `position: absolute` and clip stay in effect. Not run: `npm run build` (reserved for M4), any browser render, so the scroll clearance, the 359/360px camera-prompt breakpoint, the 2px focus offset and the `#home-title` clamp are unproven on a real viewport; no 320/375/768/1440 visual pass; no keyboard journey on a device; no two-device check. No suite asserts these CSS rules.
+
 ---
 
 ## 6. Session log (newest first, append-only)
 
 ```
+2026-12-13  8e2deb7  fix(wizard): keep keyboard focus visible above sticky CTA on mobile
+  Polish checkpoint (3 files, +34/-9). It is an a11y/responsive fix, not a
+  milestone outcome: M4 stays early polish, not accepted, and no milestone row
+  moves.
+  src/components/wizard/steps/setup-steps.module.css: .step gains
+  --cta-bottom: max(16px, env(safe-area-inset-bottom)); .nextBar uses it for
+  its padding-block so the sticky CTA honours the safe area; .option input is
+  given inset 0, width/height 100% and margin 0 so the sr-only native radio
+  covers the whole card for focus scrolling; the option ring narrows to a 2px
+  outline at a 2px offset with a 2px surface shadow; a new max-width 639px rule
+  sets scroll-margin-block 6px / calc(56px + 12px + var(--cta-bottom) + 8px) on
+  inputs and buttons that are not inside .nextBar.
+  src/app/globals.css: a global #home-title rule sets clamp(34px, 4.6vw, 52px)
+  at weight 800, and main:has(#home-title, #room-setup-title) reduces the
+  focus-visible outline offset from 3px to 2px for .booth-button/.booth-focus.
+  src/components/wizard/steps/ready-step.module.css: below 360px the
+  .cameraIcon is hidden and the stage holding .cameraPrompt gets min-height
+  208px; the old max-width 639px .layout .continueBar safe-area padding rule is
+  deleted because --cta-bottom now supplies it through the shared .nextBar.
+  Bundled but unrelated to the focus fix: the #home-title typography rule,
+  which touches the home heading rather than the wizard CTA.
+  Tests not recorded in this commit: the message has no body and no counts.
+  Run here on a clean tree at 8e2deb7 on 2026-12-13: npm run test:capture ->
+  138 groups pass (13 synchronized-capture, 31 capture-gallery, 22
+  capture-composition, 26 capture-composition-client, 13
+  capture-strip-preview, 14 strip-renderer, 19 room-setup, unchanged because no
+  suite is touched); npx --no-install tsc --noEmit --incremental false -> exit
+  0; npm run lint -> 0 errors, 154 warnings; git diff --check HEAD~1 HEAD ->
+  clean.
+  Source check: #room-setup-title and setupStyles.nextBar still render in
+  room-client.tsx, #home-title renders in src/app/page.tsx, booth-focus is on
+  the home input, setup buttons, Ready actions, Pick, Decorate and Invite, and
+  ready-step.tsx composes cards.nextBar with its local continueBar so the
+  shared padding reaches the Ready CTA.
+  Unverified: no browser render, so the scroll clearance under the sticky CTA,
+  the 359/360px breakpoint, the 2px focus offset and the home title clamp are
+  unproven between 320 and 1440px; no keyboard journey on a real device; no
+  suite asserts these CSS rules; no two-device check; no npm run build (M4
+  only).
+  The commit changes no migration, so the 013 history gap stands: it exists in
+  the database but not in supabase_migrations.schema_migrations, which still
+  lists 001-012, and the next supabase db push would replay it and fail on
+  ADD COLUMN.
+  Tree clean; main is one commit ahead of origin/main (166a152).
+  Next: verify shared setup with two participants, record 013 in migration
+  history, then the M4 real-device pass; the M1/M2 close-out is still open.
+
 2026-12-13  737ac5a  feat(gallery): restyle completed capture resume as a centered card
   Polish checkpoint (4 files, +65/-24). It restyles one state screen and is
   not a milestone outcome: M4 is recorded as early polish, not accepted, and
