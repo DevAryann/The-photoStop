@@ -1,6 +1,6 @@
 # Photobooth progress ledger
 
-**Snapshot:** 2026-12-11 · reviewed code `6e212b3` · **This file records reality, not intent.**
+**Snapshot:** 2026-12-13 · reviewed code `737ac5a` · **This file records reality, not intent.**
 
 [Roadmap](MASTER_ROADMAP.md) · [Working timeline](MASTER_ROADMAP.md#5-working-timeline) · [MVP scope](MVP_SCOPE.md) · [Design system](../DESIGN.md) · [UI spec](../UI_CLONE_SPEC.md) · [Workflow](DEVELOPMENT_WORKFLOW.md)
 
@@ -26,12 +26,12 @@ Status vocabulary: **A** verified · **B** implemented, not fully verified · **
 | --- | --- |
 | Launch definition | [MVP_SCOPE.md](MVP_SCOPE.md) — active |
 | Latest accepted capability | **M3 — style, decorate, render, lock, Done** (`168f726`, 2026-12-09). Two headed desktop Chrome profiles saved a shared composition, observed host lock, and opened matching PNGs. The user's manual native share-sheet cancellation passed. [Acceptance evidence](#m3-acceptance) |
-| Latest accepted checkpoint | **Shared room setup sync + Ready-stage poll fix** (`57b2050`, `6e212b3`; 2026-12-10/11). `013_room_setup.sql` adds `rooms.setup`/`setup_updated_at` and service-role `load_room_setup`/`save_room_setup`; `/api/rooms/[code]/setup` plus `use-room-setup` share booth, size and frame before a draft is saved. `6e212b3` keeps the 10-second poll and focus refresh running on Ready so a frame a partner saves later is adopted, with stage/background/filter left local. Node tests only; no two-device browser run. |
-| Milestone status | M3 accepted. M1 and M2 still have [close-out checks](#4-capability-checklist-and-release-gaps); shared booth/size/frame now syncs before a draft (`57b2050`) and Ready keeps polling for a partner's later frame (`6e212b3`), but neither has been checked with two devices. M4 has not started. |
+| Latest accepted checkpoint | **Completed-capture resume restyle** (`737ac5a`, 2026-12-13). `capture-gallery-resume.tsx` renders the six-moments screen as a centered 640px card on the shared `--surface`, `--line`, `--booth-radius-lg` and `--booth-shadow-sm` tokens, and its two links use the global `booth-button` / `[data-variant='secondary']` styles instead of the deleted `resumePrimary`/`resumeSecondary` classes. Both mount points (`src/app/room/[code]/page.tsx`, `src/components/room/room-client.tsx`) replace the `.legacy-room` flex main and the `max-w-5xl` div with a `grid place-items-center` main and a `safe-area-inset-bottom` pad. Node tests only; no browser render at 375/768/1440. |
+| Milestone status | M3 accepted. M1 and M2 still have [close-out checks](#4-capability-checklist-and-release-gaps); shared booth/size/frame now syncs before a draft (`57b2050`) and Ready keeps polling for a partner's later frame (`6e212b3`), but neither has been checked with two devices. M4 is not accepted: its first polish commit is `737ac5a`, which restyles one state screen and carries no responsive, a11y, cleanup, build or device evidence. |
 | Database | `012_finalize_capture_composition.sql` applied after approval on 2026-12-09. `013_room_setup.sql` is deployed to `faiwhrqwpakfrnrdpmvi`: read-only SQL on 2026-12-10 found both columns, both RPCs, service-role-only ACLs and matching function bodies. It is **not** in `supabase_migrations.schema_migrations`, which still lists `001`–`012`. |
 | Next task | Verify shared booth/size/frame — including the Ready-stage adoption from `6e212b3` — with two participants and record `013` in migration history, then start the M4 real-device session. See the [working timeline](MASTER_ROADMAP.md#5-working-timeline) and [launch gates](MVP_SCOPE.md#6-the-only-launch-gates). |
 | Still open for release | Two-device shared-setup sync and the `013` history record; fresh-device, refresh, live save-conflict and capture retry checks; disposable replay of `009`–`011`; iOS Safari/Android Chrome PNG and physical-camera/TURN checks; third-browser and expiry/privacy checks; final suites and production build. |
-| Git checkpoint | `main` is at `6e212b3` and matches `origin/main`. M3 was merged from `m3-style-lock-done` in `1ca2398` (PR #1); the M3 close-out docs are `3603d60`. `57b2050` and its docs record `0b2cc46` are pushed. No app deployment. |
+| Git checkpoint | `main` is at `737ac5a`, one commit ahead of `origin/main` (`37e74e3`). M3 was merged from `m3-style-lock-done` in `1ca2398` (PR #1); the M3 close-out docs are `3603d60`. `57b2050` and `6e212b3` with their docs records are pushed. No app deployment. |
 
 ### What changed on 2026-12-03 (docs + tooling committed)
 
@@ -61,7 +61,7 @@ Updated `UI_CLONE_SPEC.md` (§1, §4–§6, screen/code and acceptance maps),
 | M1 — brand + wizard shell | **Close-out open** | `0526cf4` (2026-12-05) added the light tokens, home and shell; `9162e37` (2026-12-06) added the setup steps and URL state. The 2026-12-09 `gallery-pass` ran create, join and setup in two Chrome profiles. `57b2050` (2026-12-10) added shared booth/size/frame sync before a draft through `013` and `/api/rooms/[code]/setup`, tested at Node level only. `6e212b3` (2026-12-11) keeps polling on Ready so a partner's later frame is adopted, also Node-level only. The full entry/refresh and responsive checks remain open. |
 | M2 — ready/shoot/pick + config v2 | **Close-out open** | `3118e2b` (2026-12-07) added Ready; `68083f0`, `3761ab7` and `d94607b` (2026-12-08) added the Shoot restyle, Pick and v2 setup config. `0f2ef0d` supplied migration `011`, the applied validator repair. `gallery-pass` verified six moments, the 12-photo gallery and shared Pick at 375/768/1440px using live composition GET/PUT. Physical devices, a same-profile refresh, concurrent saves and the disposable migration replay remain open. |
 | M3 — style/decorate/render/lock/Done | **Accepted 2026-12-09** | `0f2ef0d` (2026-12-08) added filters. `ae26fe5`, `c93cae3`, `d2f0279` and `168f726` (2026-12-09) added Decorate, shared geometry, finalize/export and the WebRTC startup and Done polish. [Acceptance](#m3-acceptance): both live browser passes exited 0, 119 capture contract groups passed, and the user confirmed native Share cancellation. Cross-browser and device checks remain release work. |
-| M4 — polish/cleanup/ship | **Not started** | — |
+| M4 — polish/cleanup/ship | **Early polish, not accepted** | `737ac5a` (2026-12-13) restyles the completed-capture resume screen only. No responsive, a11y, state or cleanup pass, no `npm run build`, no device matrix and no launch-gate evidence yet. |
 
 ### Existing backend capabilities (reuse, do not rebuild)
 
@@ -219,11 +219,57 @@ Local evidence: `%LOCALAPPDATA%\Temp\opencode\photobooth-m3-20261209\` contains 
 
 **Shared-setup Ready-poll fix (`6e212b3`, 2026-12-11):** the commit body records no test output, so these were run here on a clean tree at this commit, not supplied by the commit. `node scripts/test-room-setup.mjs` → **19 groups pass** (the 18 from `57b2050`, with the Ready-stop expectation replaced by "Ready adopts a partner frame saved after advancing, without changing local setup"). `npm run test:capture` → **138 groups pass** (13 synchronized-capture, 31 capture-gallery, 22 capture-composition, 26 capture-composition-client, 13 capture-strip-preview, 14 strip-renderer, 19 room-setup). `npx --no-install tsc --noEmit --incremental false` → exit 0. `npm run lint` → **0 errors, 154 warnings**. `node scripts/test-webrtc.mjs` → 10 groups pass; `node scripts/test-webrtc-origin.mjs` → 15 groups pass. `git diff --check HEAD~1 HEAD` → clean, and the tree was clean at `6e212b3`. Everything is Node/contract level: the hook runs against mocked route adapters and timers, so the polling interval and focus refresh were exercised as mocked clocks, not in a browser. Not run: `npm run build` (reserved for M4), any browser render of Ready, a two-device setup sync, a 375/768/1440 visual pass, a live GET/PUT against `/api/rooms/[code]/setup`, and a Postgres replay of `013`. The 2026-12-10 read-only finding stands unchanged: `013` exists in the database but not in `supabase_migrations.schema_migrations`, which still lists `001`–`012`.
 
+**Completed-capture resume restyle (`737ac5a`, 2026-12-13):** the commit body records no test output, so these were run here on a clean tree at this commit, not supplied by the commit. `npm run test:capture` → **138 groups pass** (13 synchronized-capture, 31 capture-gallery, 22 capture-composition, 26 capture-composition-client, 13 capture-strip-preview, 14 strip-renderer, 19 room-setup); this commit changes no suite, so the count matches `6e212b3`. `node scripts/test-webrtc.mjs` → 10 groups pass; `node scripts/test-webrtc-origin.mjs` → 15 groups pass. `npx --no-install tsc --noEmit --incremental false` → exit 0. `npm run lint` → **0 errors, 154 warnings**. `git diff --check HEAD~1 HEAD` → clean, and the tree was clean at `737ac5a`. Source check: `--surface`, `--ink-2`, `--line`, `--booth-radius-lg` and `--booth-shadow-sm` are defined in `src/app/globals.css`, `--color-bg` makes `bg-bg` resolve, and `.booth-button` with `[data-variant='secondary']` is defined there; `resumePrimary` and `resumeSecondary` have no remaining references, while `.legacy-room` is still used by the camera, gallery and dialog branches of `room-client.tsx`. Not run: `npm run build` (reserved for M4), any browser render, a 375/768/1440 visual pass, and any two-device check. The only gallery suite that mounts this screen renders `CaptureGalleryResume` as a stub, so no test asserts the new classes or layout.
+
 ---
 
 ## 6. Session log (newest first, append-only)
 
 ```
+2026-12-13  737ac5a  feat(gallery): restyle completed capture resume as a centered card
+  Polish checkpoint (4 files, +65/-24). It restyles one state screen and is
+  not a milestone outcome: M4 is recorded as early polish, not accepted, and
+  no milestone is marked complete.
+  src/components/gallery/capture-gallery-resume.tsx: the copy is unchanged;
+  the JSX is only reflowed. The two links swap the module-only resumePrimary
+  and resumeSecondary classes for the global booth-button and
+  booth-button[data-variant="secondary"].
+  src/components/gallery/capture-gallery.module.css: .resume becomes a card
+  (max-width 640px, 20px padding rising to 32px at 640px, 1px var(--line)
+  border, var(--booth-radius-lg) radius, var(--surface) background,
+  var(--booth-shadow-sm)); h1 is clamp(34px, 4.6vw, 52px) at weight 800 with
+  text-wrap balance and -0.025em tracking; p is capped at 52ch in
+  var(--ink-2) with text-wrap pretty; time uses tabular-nums and nowrap;
+  actions stack below 640px and become a centred wrapping row above it. The
+  removed resumePrimary, resumeSecondary, hover brightness and focus-visible
+  rules are replaced by the global booth-button styles.
+  src/app/room/[code]/page.tsx and src/components/room/room-client.tsx: both
+  completed-capture mount points drop the legacy-room flex main and the
+  max-w-5xl inner div for main.grid.place-items-center.bg-bg with px-5 pt-8,
+  pb-[max(2rem,env(safe-area-inset-bottom))], sm:px-8 and lg:px-12, so the
+  card's own 640px max-width governs.
+  Tests not recorded in this commit: the message has no body and no counts.
+  Run here on a clean tree at 737ac5a on 2026-12-13: npm run test:capture ->
+  138 groups pass (13 synchronized-capture, 31 capture-gallery, 22
+  capture-composition, 26 capture-composition-client, 13
+  capture-strip-preview, 14 strip-renderer, 19 room-setup); node
+  scripts/test-webrtc.mjs -> 10 groups pass; node
+  scripts/test-webrtc-origin.mjs -> 15 groups pass; npx --no-install tsc
+  --noEmit --incremental false -> exit 0; npm run lint -> 0 errors, 154
+  warnings; git diff --check HEAD~1 HEAD -> clean.
+  Unverified: no browser render, so the card, the 640px breakpoint and the
+  safe-area padding are unproven from 320 to 1440px; no suite asserts the
+  new classes (test-capture-gallery.mjs renders CaptureGalleryResume as a
+  stub); no two-device or expired-room check; no npm run build (M4 only).
+  The commit changes no migration, so the 013 history gap stands: it exists
+  in the database but not in supabase_migrations.schema_migrations, which
+  still lists 001-012, and the next supabase db push would replay it and
+  fail on ADD COLUMN.
+  No unrelated tooling or docs bundled. Tree clean; main is one commit ahead
+  of origin/main (37e74e3).
+  Next: verify shared setup with two participants, record 013 in migration
+  history, then the M4 release pass; the M1/M2 close-out is still open.
+
 2026-12-11  6e212b3  fix(rooms): keep polling room setup on Ready to adopt partner frames
   Shared-setup follow-up checkpoint (2 files, +33/-10). It fixes a defect in
   the 57b2050 hook; it is not a milestone outcome, so no milestone row moves.
