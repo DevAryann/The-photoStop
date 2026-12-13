@@ -1,4 +1,5 @@
 .step {
+  --cta-bottom: max(16px, env(safe-area-inset-bottom));
   display: grid;
   width: 100%;
   min-width: 0;
@@ -81,10 +82,18 @@
   transform: rotate(-45deg);
 }
 
+/* Give native radio focus scrolling the full card bounds, even with sr-only. */
+.option input {
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+}
+
 .option:has(input:focus-visible) {
   outline: 2px solid var(--pink-700);
-  outline-offset: 3px;
-  box-shadow: 0 0 0 3px var(--surface), var(--option-shadow);
+  outline-offset: 2px;
+  box-shadow: 0 0 0 2px var(--surface), var(--option-shadow);
 }
 
 .option:has(input:disabled) {
@@ -113,12 +122,19 @@
   width: 100%;
   max-width: 520px;
   margin-block-start: -8px;
-  padding-block: 12px max(12px, env(safe-area-inset-bottom));
+  padding-block: 12px var(--cta-bottom);
   background: linear-gradient(0deg, var(--bg) 85%, transparent);
 }
 
 .nextBar button {
   width: 100%;
+}
+
+@media (max-width: 639px) {
+  /* Keep keyboard focus above the sticky button, its fade and the safe area. */
+  .step:has(.nextBar) :is(input, button):not(.nextBar button) {
+    scroll-margin-block: 6px calc(56px + 12px + var(--cta-bottom) + 8px);
+  }
 }
 
 @media (hover: hover) {

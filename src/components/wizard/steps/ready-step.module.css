@@ -88,6 +88,12 @@
   color: var(--pink-200);
 }
 
+@media (max-width: 359px) {
+  /* Keep both labels visible when the permission hint wraps. */
+  .cameraIcon { display: none; }
+  .cameraStage > div:has(.cameraPrompt) { min-height: 208px; }
+}
+
 .cameraPrompt .shareCamera {
   min-height: 44px;
   padding-inline: 16px;
@@ -327,12 +333,6 @@
 
 .layout .continueBar {
   justify-self: center;
-}
-
-@media (max-width: 639px) {
-  .layout .continueBar {
-    padding-block-end: max(16px, env(safe-area-inset-bottom));
-  }
 }
 
 @media (min-width: 768px) {
