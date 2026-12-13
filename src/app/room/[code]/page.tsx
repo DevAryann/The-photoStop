@@ -113,9 +113,11 @@ export default async function RoomPage({ params, searchParams }: RoomPageProps) 
       return <CaptureGalleryClient code={code} initialResult={null} initialFailure={failure} />
     }
     if (result?.status === 'ready') {
-      return <main className="legacy-room flex-1 flex flex-col items-center justify-center px-6 py-12 sm:px-12 md:px-24">
-        <div className="w-full max-w-5xl"><CaptureGalleryResume code={code} expiresAt={result.gallery.expiresAt} ended={result.gallery.roomState === 'ended'} /></div>
-      </main>
+      return (
+        <main className="grid flex-1 place-items-center bg-bg px-5 pt-8 pb-[max(2rem,env(safe-area-inset-bottom))] sm:px-8 lg:px-12">
+          <CaptureGalleryResume code={code} expiresAt={result.gallery.expiresAt} ended={result.gallery.roomState === 'ended'} />
+        </main>
+      )
     }
     // Sharing a camera can initialize a session while either participant is
     // still in setup. Pre-shoot links restore their step; bare and Shoot links resume capture.

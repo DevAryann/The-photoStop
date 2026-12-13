@@ -595,10 +595,8 @@ function RoomSession({
 
   if (completedCaptureId && !hasLostRoomAccess) {
     return (
-      <main className="legacy-room flex-1 flex flex-col items-center justify-center px-6 py-12 sm:px-12 md:px-24">
-        <div className="w-full max-w-5xl">
-          <CaptureGalleryResume code={code} expiresAt={roomExpiresAt} ended={isEnded} />
-        </div>
+      <main className="grid flex-1 place-items-center bg-bg px-5 pt-8 pb-[max(2rem,env(safe-area-inset-bottom))] sm:px-8 lg:px-12">
+        <CaptureGalleryResume code={code} expiresAt={roomExpiresAt} ended={isEnded} />
       </main>
     )
   }
