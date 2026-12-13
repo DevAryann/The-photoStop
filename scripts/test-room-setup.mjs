@@ -378,6 +378,56 @@ await check('Debounced picks reach a late joiner and refresh; new picks preserve
   assert.deepEqual(refreshed.writes, [])
 })
 
+await check('Next flushes the latest pick and holds the current step until the save settles', async () => {
+  const pending = deferred()
+  const tab = mountSetup(({ method }) => method === 'PUT' ? pending.promise : Response.json(empty))
+  await setImmediate()
+  tab.render().pickSetup({ boothId: 'birthday' })
+  tab.render().pickSetup({ boothId: 'vintage' })
+  tab.render().advanceSetup('invite')
+  await setImmediate()
+  const selection = { ...defaults, boothId: 'vintage' }
+  assert.deepEqual(tab.writes, [selection])
+  assert.equal(tab.render().advancing, true)
+  assert.equal(tab.cached.stage, 'booth')
+  pending.resolve(Response.json({ setup: selection, updatedAt: stamp(1) }))
+  await tab.advance(500)
+  assert.equal(tab.render().advancing, false)
+  assert.equal(tab.cached.stage, 'invite')
+  assert.equal(tab.cached.boothId, 'vintage')
+  assert.equal(tab.writes.length, 1)
+})
+
+await check('Back cancels pending navigation without discarding an in-flight frame save', async () => {
+  const pending = deferred()
+  const tab = mountSetup(({ method }) => method === 'PUT' ? pending.promise : Response.json(empty), { initialStep: 'frame' })
+  await setImmediate()
+  tab.render().pickSetup({ frameId: 'blue' })
+  await tab.advance(250)
+  tab.render().advanceSetup('ready')
+  assert.equal(tab.render().setup.stage, 'frame')
+  tab.render().updateSetup({ stage: 'size' })
+  pending.resolve(Response.json({ setup: { ...defaults, frameId: 'blue' }, updatedAt: stamp(1) }))
+  await setImmediate()
+  assert.equal(tab.render().advancing, false)
+  assert.equal(tab.cached.stage, 'size')
+  assert.equal(tab.cached.frameId, 'blue')
+})
+
+await check('Next finishes with the sync notice when a save fails and never retries a stale pick', async () => {
+  const tab = mountSetup(({ method }) => method === 'PUT' ? Response.json(unavailable, { status: 503 }) : Response.json(empty), { initialStep: 'size' })
+  await setImmediate()
+  tab.render().pickSetup({ sizeId: 'polaroid' })
+  tab.render().advanceSetup('frame')
+  await setImmediate()
+  assert.equal(tab.render().advancing, false)
+  assert.equal(tab.render().setup.stage, 'frame')
+  assert.match(tab.render().notice, /Couldn’t sync setup/)
+  await tab.focus()
+  assert.equal(tab.writes.length, 1)
+  assert.equal(tab.cached.sizeId, '4cut')
+})
+
 await check('Focus and 10-second polling adopt newer picks on setup screens and stop in Shoot', async () => {
   let record = { setup: defaults, updatedAt: stamp(0) }
   const tab = mountSetup(() => Response.json(record), { initialStep: 'booth' })

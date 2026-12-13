@@ -8,6 +8,7 @@ import {
   saveRoomSetup,
   type RoomSetup,
   type RoomSetupRecord,
+  type RoomSetupStage,
   type RoomSetupUrlStep,
   type SharedRoomSetup,
 } from '@/lib/room-setup'
@@ -35,12 +36,14 @@ export function useRoomSetup({ code, enabled, initialStep, initialState, onAcces
   initialState: RoomState
   onAccessLost: () => void
 }) {
-  const [view, setView] = useState<{ setup: RoomSetup; notice: string } | null>(null)
+  const [view, setView] = useState<{ setup: RoomSetup; notice: string; advancing: boolean } | null>(null)
   const actions = useRef<{
     update: (changes: LocalSetupChanges) => void
+    advance: (stage: RoomSetupStage) => void
     pick: (changes: Partial<SharedRoomSetup>) => void
   } | null>(null)
   const updateSetup = useCallback((changes: LocalSetupChanges) => actions.current?.update(changes), [])
+  const advanceSetup = useCallback((stage: RoomSetupStage) => actions.current?.advance(stage), [])
   const pickSetup = useCallback((changes: Partial<SharedRoomSetup>) => actions.current?.pick(changes), [])
 
   useEffect(() => {
@@ -53,6 +56,8 @@ export function useRoomSetup({ code, enabled, initialStep, initialState, onAcces
     let savedStage = initialStep === 'shoot' ? restoreRoomSetup(stored, null, initialState).stage : current.stage
     let confirmed: RoomSetupRecord | null = null
     let queued: Partial<SharedRoomSetup> | null = null
+    let saving = false
+    let nextStage: RoomSetupStage | null = null
     let saveTimer: number | null = null
     let request: AbortController | null = null
     let unavailable = false
@@ -70,7 +75,7 @@ export function useRoomSetup({ code, enabled, initialStep, initialState, onAcces
 
     function publish() {
       cache()
-      setView({ setup: current, notice: unavailable ? UNAVAILABLE_NOTICE : partnerNotice })
+      setView({ setup: current, notice: unavailable ? UNAVAILABLE_NOTICE : partnerNotice, advancing: nextStage !== null })
     }
 
     function stop() {
@@ -115,6 +120,7 @@ export function useRoomSetup({ code, enabled, initialStep, initialState, onAcces
       if (closed || syncing || saveTimer !== null) return
       const edits = queued
       syncing = true
+      saving = edits !== null
       try {
         // Rebase only deliberate picks on a fresh server read. A stale tab or
         // pre-013 fallback must never seed the rest of a write with cached IDs.
@@ -145,8 +151,14 @@ export function useRoomSetup({ code, enabled, initialStep, initialState, onAcces
           partnerNotice = ''
         }
         unavailable = record === null
+        if (nextStage) {
+          current = { ...current, stage: nextStage }
+          savedStage = nextStage
+          nextStage = null
+        }
         publish()
       } finally {
+        saving = false
         syncing = false
         if (queued) void sync()
       }
@@ -155,11 +167,24 @@ export function useRoomSetup({ code, enabled, initialStep, initialState, onAcces
     actions.current = {
       update(changes) {
         if (closed) return
+        if (changes.stage) nextStage = null
         const leavingFrame = current.stage === 'frame' && changes.stage === 'ready'
         current = { ...current, ...changes }
         if (changes.stage) savedStage = changes.stage
         publish()
         if (leavingFrame) void sync()
+      },
+      advance(stage) {
+        if (closed) return
+        if (!queued && !saving) return actions.current?.update({ stage })
+
+        // A reload on the next screen must see the submitted pick. Finish the
+        // normal read/rebase/write first, including any save already in flight.
+        nextStage = stage
+        if (saveTimer !== null) window.clearTimeout(saveTimer)
+        saveTimer = null
+        publish()
+        void sync()
       },
       pick(changes) {
         if (closed) return
@@ -191,5 +216,5 @@ export function useRoomSetup({ code, enabled, initialStep, initialState, onAcces
     }
   }, [code, enabled, initialState, initialStep, onAccessLost])
 
-  return { setup: view?.setup ?? null, notice: view?.notice ?? '', updateSetup, pickSetup }
+  return { setup: view?.setup ?? null, notice: view?.notice ?? '', advancing: view?.advancing ?? false, updateSetup, advanceSetup, pickSetup }
 }

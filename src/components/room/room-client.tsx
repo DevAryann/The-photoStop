@@ -220,7 +220,7 @@ function RoomSession({
   }, [stopRoomCamera])
 
   const canUseSetup = !skipSetup && !isEnded && !isFinalized && !hasLostRoomAccess && !completedCaptureId && !latestPhotoSet
-  const { setup, notice: setupNotice, updateSetup, pickSetup } = useRoomSetup({
+  const { setup, notice: setupNotice, advancing, updateSetup, advanceSetup, pickSetup } = useRoomSetup({
     code, enabled: canUseSetup, initialStep: initialSetupStep, initialState, onAccessLost: handleRoomAccessLost,
   })
   const isSetupLoading = canUseSetup && setup === null
@@ -957,7 +957,9 @@ function RoomSession({
           )}
           {setupStep !== 'ready' && (setupStep !== 'invite' || isActive) && (
             <div className={setupStyles.nextBar}>
-              <Button onClick={() => updateSetup({ stage: setupScreen.next })}>Next</Button>
+              <Button disabled={advancing} onClick={() => advanceSetup(setupScreen.next)}>
+                {advancing ? 'Saving…' : 'Next'}
+              </Button>
             </div>
           )}
         </section>
