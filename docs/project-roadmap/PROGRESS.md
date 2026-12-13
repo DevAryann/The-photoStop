@@ -1,6 +1,6 @@
 # Photobooth progress ledger
 
-**Snapshot:** 2026-12-13 · reviewed code `8e2deb7` · **This file records reality, not intent.**
+**Snapshot** 2026-12-13 · app `fd7514a` · test checkpoint `c04f444` · [M4 verification](#m4-verification)
 
 [Roadmap](MASTER_ROADMAP.md) · [Working timeline](MASTER_ROADMAP.md#5-working-timeline) · [MVP scope](MVP_SCOPE.md) · [Design system](../DESIGN.md) · [UI spec](../UI_CLONE_SPEC.md) · [Workflow](DEVELOPMENT_WORKFLOW.md)
 
@@ -26,12 +26,12 @@ Status vocabulary: **A** verified · **B** implemented, not fully verified · **
 | --- | --- |
 | Launch definition | [MVP_SCOPE.md](MVP_SCOPE.md) — active |
 | Latest accepted capability | **M3 — style, decorate, render, lock, Done** (`168f726`, 2026-12-09). Two headed desktop Chrome profiles saved a shared composition, observed host lock, and opened matching PNGs. The user's manual native share-sheet cancellation passed. [Acceptance evidence](#m3-acceptance) |
-| Latest accepted checkpoint | **Wizard focus and sticky-CTA safe area** (`8e2deb7`, 2026-12-13). `setup-steps.module.css` adds `--cta-bottom: max(16px, env(safe-area-inset-bottom))` on `.step` and uses it for the sticky `.nextBar` padding, gives `.option input` the full card bounds, tightens the option focus ring to a 2px outline at a 2px offset, and below 640px sets `scroll-margin-block` of `56px + 12px + var(--cta-bottom) + 8px` on focusable inputs and buttons so keyboard focus scrolls clear of the CTA. `globals.css` reduces the focus outline offset to 2px under `main:has(#home-title, #room-setup-title)` and adds a `#home-title` clamp(34px, 4.6vw, 52px)/800 rule. `ready-step.module.css` hides the camera icon and grows the prompt stage to 208px below 360px and deletes the old `.layout .continueBar` safe-area rule now covered by `--cta-bottom`. Node tests, `tsc` and `lint` only; no browser render from 320 to 1440. |
-| Milestone status | M3 accepted. M1 and M2 still have [close-out checks](#4-capability-checklist-and-release-gaps); shared booth/size/frame now syncs before a draft (`57b2050`) and Ready keeps polling for a partner's later frame (`6e212b3`), but neither has been checked with two devices. M4 is not accepted: its polish commits are `737ac5a` (resume screen card) and `8e2deb7` (sticky-CTA focus and safe area), both CSS-led and backed by Node tests only, with no browser render, responsive sweep, cleanup, production build or device evidence. |
+| Latest verified checkpoint | **M4 desktop verification** (`fd7514a`, 2026-12-13). All 229 Node groups passed. Two Chromium profiles using the local production build and fake cameras downloaded identical PNGs. [Results](#m4-verification) |
+| Milestone status | M3 accepted. M1/M2 desktop journeys verified. M4 release acceptance is open pending the [remaining launch gates](MVP_SCOPE.md#6-the-only-launch-gates). |
 | Database | `012_finalize_capture_composition.sql` applied after approval on 2026-12-09. `013_room_setup.sql` is deployed to `faiwhrqwpakfrnrdpmvi`: read-only SQL on 2026-12-10 found both columns, both RPCs, service-role-only ACLs and matching function bodies. It is **not** in `supabase_migrations.schema_migrations`, which still lists `001`–`012`. |
-| Next task | Verify shared booth/size/frame — including the Ready-stage adoption from `6e212b3` — with two participants and record `013` in migration history, then start the M4 real-device session. See the [working timeline](MASTER_ROADMAP.md#5-working-timeline) and [launch gates](MVP_SCOPE.md#6-the-only-launch-gates). |
-| Still open for release | Two-device shared-setup sync and the `013` history record; fresh-device, refresh, live save-conflict and capture retry checks; disposable replay of `009`–`011`; iOS Safari/Android Chrome PNG and physical-camera/TURN checks; third-browser and expiry/privacy checks; final suites and production build. |
-| Git checkpoint | `main` is at `8e2deb7`, one commit ahead of `origin/main` (`166a152`). M3 was merged from `m3-style-lock-done` in `1ca2398` (PR #1); the M3 close-out docs are `3603d60`. `57b2050`, `6e212b3` and `737ac5a` with their docs records are pushed. No app deployment. |
+| Next task | Run the [physical device checks](#physical-device-checks) with iOS Safari and Android Chrome. |
+| Other open checks | Confirm the live `room-photos` bucket's private setting in the Supabase dashboard. The disposable `009`–`011` replay and `013` history reconciliation still need separate approval. |
+| Git checkpoint | From `1881e4e` on `main`, `c04f444` corrects the request budget test and `fd7514a` fixes fast setup navigation. No deployment. |
 
 ### What changed on 2026-12-03 (docs + tooling committed)
 
@@ -58,23 +58,23 @@ Updated `UI_CLONE_SPEC.md` (§1, §4–§6, screen/code and acceptance maps),
 
 | Milestone | State | Evidence |
 | --- | --- | --- |
-| M1 — brand + wizard shell | **Close-out open** | `0526cf4` (2026-12-05) added the light tokens, home and shell; `9162e37` (2026-12-06) added the setup steps and URL state. The 2026-12-09 `gallery-pass` ran create, join and setup in two Chrome profiles. `57b2050` (2026-12-10) added shared booth/size/frame sync before a draft through `013` and `/api/rooms/[code]/setup`, tested at Node level only. `6e212b3` (2026-12-11) keeps polling on Ready so a partner's later frame is adopted, also Node-level only. The full entry/refresh and responsive checks remain open. |
-| M2 — ready/shoot/pick + config v2 | **Close-out open** | `3118e2b` (2026-12-07) added Ready; `68083f0`, `3761ab7` and `d94607b` (2026-12-08) added the Shoot restyle, Pick and v2 setup config. `0f2ef0d` supplied migration `011`, the applied validator repair. `gallery-pass` verified six moments, the 12-photo gallery and shared Pick at 375/768/1440px using live composition GET/PUT. Physical devices, a same-profile refresh, concurrent saves and the disposable migration replay remain open. |
+| M1 — brand + wizard shell | **Desktop verified** | `0526cf4`, `9162e37`, `57b2050` and `6e212b3`. The [2026-12-13 runs](#m4-verification) covered entry, responsive setup, shared picks and Ready adoption. |
+| M2 — ready/shoot/pick + config v2 | **Desktop verified** | `3118e2b`, `68083f0`, `3761ab7` and `d94607b`. The [production build run](#m4-verification) covered upload retry, six moments, twelve photos, Pick refresh and live save conflicts. Physical devices and disposable migration replay remain open. |
 | M3 — style/decorate/render/lock/Done | **Accepted 2026-12-09** | `0f2ef0d` (2026-12-08) added filters. `ae26fe5`, `c93cae3`, `d2f0279` and `168f726` (2026-12-09) added Decorate, shared geometry, finalize/export and the WebRTC startup and Done polish. [Acceptance](#m3-acceptance): both live browser passes exited 0, 119 capture contract groups passed, and the user confirmed native Share cancellation. Cross-browser and device checks remain release work. |
-| M4 — polish/cleanup/ship | **Early polish, not accepted** | `737ac5a` (2026-12-13) restyles the completed-capture resume screen and `8e2deb7` (2026-12-13) keeps keyboard focus clear of the sticky CTA with a shared `--cta-bottom` safe area. Both are CSS-only, verified by Node suites, `tsc` and `lint`; no browser render at 320–1440, no cleanup pass, no `npm run build`, no device matrix and no launch-gate evidence yet. |
+| M4 — polish/cleanup/ship | **Release checks open** | `737ac5a` and `8e2deb7` cover the resume card and wizard focus. `c04f444` restores the request budget assertion. `fd7514a` preserves pending choices across Next and reload. [Desktop verification](#m4-verification) includes the production build and a 320–1440px sweep. |
 
 ### Existing backend capabilities (reuse, do not rebuild)
 
 | Capability | State | Evidence |
 | --- | --- | --- |
-| Room create/join, capability auth, 30-min expiry | B | `c17e9ea`, admission/request suites |
+| Room create/join, capability auth, 30-min expiry | A | `c17e9ea`, admission/request suites and [live expiry check](#m4-verification) on 2026-12-13. |
 | Six-moment synchronized capture | B | `a84f1cb`, capture suite |
 | Twelve-photo read-only gallery | B | `a25138c`, gallery suite |
-| Shared composition draft (config/revision/lock column) | B | `1e9e497`, `69eb1bd`; `009`–`011` applied; `gallery-pass` confirmed 9 live PUT saves and matching partner reads. A concurrent live save conflict and disposable migration replay are open. |
+| Shared composition draft (config/revision/lock column) | B | `1e9e497`, `69eb1bd`, `009`–`011`. `gallery-pass` confirmed 9 saves. `prod1` confirmed concurrent save recovery. Disposable migration replay remains open. |
 | Wizard strip preview from the gallery | A | `16be8e1`, `3761ab7`, `c93cae3`; `gallery-pass` and `m3-acceptance` checked the four saved picks and shared preview geometry over the live two-profile gallery. |
 | Host lock + PNG export for synchronized flow | B | `d2f0279`, `168f726`; `012` applied. `m3-acceptance` verified revision-checked lock, guest read-only and byte-identical 4-cut PNGs on desktop Chrome. Physical-device export remains open. |
 | Photo selection / setup / filter v2 | B | `3761ab7`, `d94607b`, `0f2ef0d`; `gallery-pass` verified saved selections, mint frame and filter sync. Booth/size/frame are shared before a draft since `57b2050`. |
-| Shared pre-shoot setup (booth/size/frame) | B | `57b2050`, `013`; 18 Node groups cover the route and hook, and the live RPCs exist on `faiwhrqwpakfrnrdpmvi` with service-role-only ACLs. No two-device browser run. |
+| Shared pre-shoot setup (booth/size/frame) | A | `57b2050`, `6e212b3`, `fd7514a`, `013`. 22 Node groups and [live Chromium runs](#m4-verification) including updates on Ready. |
 
 ---
 
@@ -84,19 +84,20 @@ Updated `UI_CLONE_SPEC.md` (§1, §4–§6, screen/code and acceptance maps),
 - [x] Light tokens, Nunito Sans, dark theme gone from the surfaces that exist (home, room entry/ended); camera/gallery kept behind `.legacy-room` until M2
 - [x] Wizard shell + five-step rail + timer/back pills; the generic UI kit beyond `ui/button` remains incomplete. Reuse existing controls when addressing a release gap.
 - [x] Home hero with working Start/Join; "other ways" tiles omitted rather than faked
-- [x] Booth picker; pre-shoot choice persists per device in `sessionStorage` and the saved draft carries it (`d94607b`).
+- [x] Booth picker. Share the choice before capture and include it in the saved draft.
 - [x] Invite screen with code tiles, copy/share, waiting auto-advance to size
-- [x] Size and frame pickers; choices persist per device and the saved draft carries both. The desktop browser pass verified the saved mint frame.
-- [x] URL-driven step restore exists; a full setup refresh pass is open.
-- [x] Shared booth/size/frame before a draft (`57b2050`, `013`): setup route, sync hook and the `rooms.setup`/`setup_updated_at` columns. `6e212b3` keeps the 10-second poll and focus refresh running on Ready so a frame the partner picks afterwards is adopted, without overwriting local stage/background/filter. Node tests and a live object check only; the two-device check is still open.
-- [ ] Verify fresh-device entry, invite copy/share, responsive setup screens and the launch gate for shared booth/size/frame.
+- [x] Size and frame pickers. Cache confirmed shared choices per tab and include both in the saved draft. The desktop browser pass verified the saved mint frame.
+- [x] Reload on Booth, Invite, Size, Frame and Ready in Chromium. Confirm the invite clipboard link and restore the selected frame.
+- [x] Share picks before a draft (`57b2050`, `013`). Keep polling on Ready (`6e212b3`) without overwriting the local stage, background or filter.
+- [ ] Check fresh-phone entry and native invite sharing on both mobile browsers.
 
 ### M2 — shoot and pick
 - [ ] Get ready screen with split camera, backgrounds/filters, toolbar — partial in `3118e2b`: split stage, six-slot order row, 6+none backgrounds and 4+none filters ship; toolbar has only the 3s countdown and a disabled Song; filter/background are preview-only and per device
 - [x] Restyled synchronized capture — `68083f0` adds the paired light stage, countdown/flash, six progress dots, latest pair and retry controls. With `168f726` both Chrome profiles captured all six moments with virtual cameras.
 - [x] Pick 4 of 12 with numbered slots and live strip — `3761ab7`; `gallery-pass` verified saved selection order on both profiles after navigation at 375/768/1440px.
 - [x] Config v2 and live GET/PUT — `3761ab7`, `d94607b` and `011`'s validator repair (`0f2ef0d`). `gallery-pass` exercised the route against real Supabase for host and guest.
-- [ ] Verify same-profile Pick refresh, simultaneous saves and **Load latest**, denied camera/offline partner, and a missing-side retry on physical devices. The conflict state is covered by `test-capture-composition-client.mjs`.
+- [x] Verify same-profile Pick refresh, simultaneous saves and **Load latest** against Supabase in Chromium. Retry after injected camera denial and guest upload failure.
+- [ ] Verify real camera permissions, partner disconnect and missing-side recovery on physical devices.
 - [ ] Replay `009`–`011` on a disposable database.
 
 ### M3 — style and output
@@ -107,19 +108,21 @@ Updated `UI_CLONE_SPEC.md` (§1, §4–§6, screen/code and acceptance maps),
 - [x] Done (`168f726`): ≤520px action panel, 768px breakpoint, Save strip, Share, disabled Copy link, and non-interactive Print and HD cards. `m3-acceptance` verified responsive layout, keyboard and reduced motion, saving, fallback and retry. The user confirmed native cancellation.
 
 ### M4 — polish and ship
-- [ ] Responsive 320–1440, sticky CTA safe areas
-- [ ] Keyboard/focus/labels/reduced motion/contrast
-- [ ] Loading/empty/error/offline/expired/conflict states
-- [ ] Remove dead CSS/assets/docs; keep the archive
-- [ ] Full tests and production build; real two-device run and iOS Safari/Android Chrome/desktop PNG checks
-- [ ] Third browser and expired room fail closed; no public preview access
-- [ ] Record M4 evidence and release status in the docs
+- [x] Measure horizontal overflow at eight widths from 320 to 1440px. Verify the mobile sticky CTA's 16px minimum padding.
+- [x] Test keyboard navigation, focus visibility and reduced motion in Chromium. Measure white text against all three primary gradient stops.
+- [x] Run all five Node suites, TypeScript, lint, production build and whitespace checks.
+- [x] Check third-browser denial, offline recovery, conflict handling and signed preview delivery.
+- [x] Observe a real room deadline, loss of access and denial after reload.
+- [x] Review starter assets, legacy CSS references and environment variable names. Update active docs and preserve the archive.
+- [x] Record the verification evidence and outstanding release checks.
+- [ ] Check real safe areas, camera recovery and PNG parity on two phones.
+- [ ] Confirm public access is disabled for the private photo bucket.
 
 ---
 
 ## 5. Verification record
 
-Checkpoint notes reflect what was known on their run date. See [M3 acceptance](#m3-acceptance) for the latest browser and migration evidence.
+Checkpoint notes reflect what was known on their run date. See [M4 verification](#m4-verification) for current browser and build results and [M3 acceptance](#m3-acceptance) for the earlier export review.
 
 Earlier baseline checks (2026-11-28, before `0711dc8`):
 
@@ -225,9 +228,65 @@ Local evidence: `%LOCALAPPDATA%\Temp\opencode\photobooth-m3-20261209\` contains 
 
 ---
 
+### M4 verification
+
+**2026-12-13 · `fd7514a` on `main`**. Local production build with live Supabase, headed Chromium 156.0.8078.4 on Windows, isolated cookie stores and fake cameras. The runs used new test rooms. No migrations, environment edits or deployments.
+
+| Command | Result on the final application code |
+| --- | --- |
+| `npm run test:capture` | Exit 0, 141 groups (13 capture, 31 gallery, 22 composition, 26 composition client, 13 strip preview, 14 renderer, 22 setup) |
+| `node scripts/test-webrtc.mjs` | Exit 0, 10 groups |
+| `node scripts/test-webrtc-origin.mjs` | Exit 0, 15 groups |
+| `node scripts/test-room-admission.mjs` | Exit 0, 25 groups |
+| `node scripts/test-room-request-security.mjs` | Exit 0, 38 groups |
+| `npx --no-install tsc --noEmit --incremental false` | Exit 0, no output |
+| `npm run lint` | Exit 0, 0 errors and 154 existing warnings. Targeted ESLint on the setup changes was clean. |
+| `npm run build` | Exit 0, Next.js 16.3.1. Compiled in 6.1s, TypeScript in 5.0s, 7/7 static pages in 295ms. |
+| `git diff --check` | Exit 0, Windows line-ending notices only |
+
+**What failed and changed**
+
+- `scripts/test-room-request-security.mjs:305` failed twice on `1881e4e`. `c04f444` added the existing 16,384-byte composition budget to the exact expected object. Both composition handlers already use that budget.
+- On `c04f444`, picking Vintage or Meme, pressing Next and reloading Invite 64ms or 72ms after selection restored Birthday. Neither selection reached the server before reload. `fd7514a` flushes the 250ms debounce on Next, shows Saving and waits for the current save attempt. Back cancels pending navigation. Failed saves retain the sync warning. All four repeat picks survived reload with four writes and zero cancellations. Reloading *during* Saving can still interrupt a choice. `keyboard2` did this and timed out waiting for Invite. `keyboard3` waited for the Invite URL before reloading and confirmed Christmas persisted.
+
+**Browser evidence**
+
+1. Two development runs at `1881e4e` verified setup polling and per-tab effects. The first width check counted the scrollbar as overflow. The corrected check used document scroll width minus client width. A synthetic focus event delivered Mint in 140ms. Native focus timing remains unverified.
+2. `npm run start -- --hostname localhost --port 3000` and `node pass.cjs` on the rebuilt app verified Booth → Invite → Size → Frame → Ready in both contexts. Joined → Size took 1,210ms for the host and 1,192ms for the guest. Save response to partner UI took 5,127ms for Birthday, 786ms for Polaroid and 6,380ms for Mint. Slate and Blue arrived on Ready in 8,796ms and 9,339ms, one poll each. The URL and local Blush/Mono survived both changes and reload. The guest used Sky/Warm. Six setup PUTs used only the three shared IDs. One photos GET was cancelled. No participant HTTP or console errors.
+3. `node journey.cjs prod1` on `c04f444` verified Copy link, reload on Invite/Size/Frame, recovery from simulated camera denial and **Retry my upload** after deliberately failing one guest image request. Both participants completed six moments and loaded 12 signed Storage previews apiece. Concurrent saves returned 200 and 409. **Load latest** restored the winner's four picks on the guest. Host reload preserved their order. The host locked revision 3 after applying Retro, a flower and a caption. Both PNGs matched byte for byte (1200 × 3605, 383,153 bytes each). The injected failure and conflict produced two console errors. There were 11 cancelled requests, one CSS preload warning and no uncaught page errors.
+4. `node keyboard.cjs keyboard3` on `fd7514a` verified the invite Share clipboard fallback, keyboard operation through export and two identical 261,104-byte PNGs. A third cookie-free context received 401 for room, setup, gallery and composition GETs. The participants had zero HTTP and console errors, two CSS preload warnings and 12 cancelled requests. The local server logged Realtime REST fallback warnings. One early stream closure appeared during the earlier production runs.
+5. `prod1` measured Home, five setup steps, Shoot, Resume, Pick, Style, Decorate and Done at 375, 768, 1440, 320, 359, 360, 414 and 1024px. All 96 measurements had zero horizontal overflow. Checked cards used ring, check and tint. At 375px sticky setup bars had 16px bottom padding. No enabled button or link labelled Soon appeared. Draw, Song and unsupported sizes are disabled. Print and HD are informational.
+6. With reduced motion at 375px the booth radio had a 2px outline, 2px offset and zero transition duration. Tab and arrow input selected it above the CTA. Across seven other screens, 47 tab stops had visible centres and outlines. White CTA label contrast ranged from 4.76:1 to 5.68:1 at the gradient stops. The cleanup review found no tracked starter assets in `public/`. Classic views and dialogs still use `.legacy-room`. The nine app configuration names are present in `.env.example`.
+
+**Room expiry and privacy**
+
+`node expiry.cjs` opened a new room on the local production server, reloaded Booth and recovered from a simulated offline interval on Invite. It navigated away and returned in the same browser context after the server rebuild. With 20 seconds remaining the setup GET returned 200. At 1,801,535ms from the create click, Chromium displayed **Room access ended**. The next GET returned 401 and a reload showed **Room not available**. The run used the real deadline and contained no photos.
+
+Migration `002` specifies a private bucket. The runs confirmed signed delivery and cookie-free API denial. The Supabase dashboard required sign-in, so the live bucket setting remains unverified.
+
+Local evidence lives under `%LOCALAPPDATA%\Temp\opencode\m4-1881e4e-proof\`. It includes `trace-1797157076040.jsonl`, `reload.jsonl`, `prod1-observations.json`, `keyboard3-observations.json` and `expiry.jsonl`. Browser scripts and screenshots are local review artifacts.
+
+### Physical device checks
+
+Record phone model, OS, browser version, network and build for each participant. Use an approved HTTPS environment and disposable test images.
+
+1. Create on iOS Safari and join on Android Chrome. Check native invite sharing, safe areas, rotation and Ready updates while using different local effects.
+2. Pair cameras across Wi-Fi and cellular. Check denial recovery, partner disconnect/reconnect, six moments and missing-photo retry. Record whether relay transport was actually used.
+3. Check all twelve photos, save four, reload, resolve a conflicting edit, decorate and lock. Compare each downloaded PNG with its preview for order, crop, filter, sticker, caption and date. Record failures without storing room credentials or signed URLs.
+
+---
+
 ## 6. Session log (newest first, append-only)
 
 ```
+2026-12-13  fd7514a  fix(wizard): finish pending setup saves before advancing
+  c04f444 corrected the request budget assertion. Two rapid reloads lost a
+  booth pick before fd7514a. The four-pick repeat passed. All 229 groups,
+  TypeScript, lint, production build and whitespace checks passed. See §5
+  for the two-profile setup, capture, conflict, keyboard, PNG and live expiry results.
+  Release remains open for physical phones and live photo privacy evidence.
+  No migration, deployment or push. Next: run the physical device checks.
+
 2026-12-13  8e2deb7  fix(wizard): keep keyboard focus visible above sticky CTA on mobile
   Polish checkpoint (3 files, +34/-9). It is an a11y/responsive fix, not a
   milestone outcome: M4 stays early polish, not accepted, and no milestone row

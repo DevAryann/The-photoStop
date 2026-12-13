@@ -108,7 +108,7 @@ The wizard step is **derived**, not trusted:
 Booths are **visual themes**, not new capture modes. For v1 they set the default frame colour + background pattern + sticker pack. Store `boothId` in the composition config.
 
 ### Backend reuse
-No new API. Persist `boothId` in the draft config once the session exists; before that, keep it in `sessionStorage` under `photobooth:setup` so refresh survives.
+Share `boothId`, `sizeId` and `frameId` through `/api/rooms/[code]/setup` before the first draft. Cache confirmed choices in `sessionStorage` under `photobooth:setup:<code>` alongside the local stage, background and preview filter. When a choice is pending, Next shows `Saving…` until the save attempt finishes. If it fails, the wizard shows a sync warning. Ready continues polling for a partner's later picks. The first composition save carries the shared choices into the draft.
 
 ---
 
@@ -371,10 +371,10 @@ Implementation notes:
 | --- | --- | --- |
 | Home | `src/app/page.tsx` | room create/join APIs |
 | Shell + rail | `src/components/wizard/wizard-shell.tsx`, `step-rail.tsx` | room state/deadline |
-| Booth | `src/components/wizard/steps/booth-step.tsx` | local setup state |
+| Booth | `src/components/wizard/steps/booth-step.tsx` | shared room setup |
 | Invite | `.../invite-step.tsx` | room presence, code |
-| Size | `.../size-step.tsx` | local setup state |
-| Frame | `.../frame-step.tsx` | composition config |
+| Size | `.../size-step.tsx` | shared room setup |
+| Frame | `.../frame-step.tsx` | shared room setup |
 | Ready | `.../ready-step.tsx`, restyled camera components | `use-camera`, `use-room-webrtc` |
 | Shoot | restyled `synchronized-capture-view.tsx` | capture session APIs |
 | Pick | `.../pick-step.tsx` | gallery snapshot, composition |

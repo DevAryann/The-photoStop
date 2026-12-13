@@ -1,7 +1,7 @@
 # MVP launch scope — visual parity edition
 
 **Status:** active. Replaces the previous "right-sized" scope.
-**Premise:** this is a personal product that should look and feel like the reference photobooth and actually complete the keepsake journey. The backend is already mostly built; the gap is the front-of-house experience and the final output.
+**Premise:** two people can make and download a shared keepsake without creating accounts.
 
 ---
 
@@ -52,7 +52,7 @@ That is the product. Everything else waits.
 
 ## 4. Engineering rules
 
-- **No backend rewrite.** `010`/`011` cover config v2; `012` adds the service-role-only finalize RPC. Applied migrations `001`–`012` are frozen. Any further migration requires separate approval.
+- **No backend rewrite.** `010`/`011` cover config v2, `012` adds host lock and `013` shares setup. Applied migrations are frozen. See the [migration history gap](../DATABASE.md#current-migration-state) before any separately approved database work.
 - **No new UI library.** Tailwind v4 + CSS Modules + inline SVG. No shadcn, Framer Motion, carousel or state library.
 - **No fake actions.** A button that cannot do the thing is disabled with `Soon` or omitted.
 - **One strip renderer.** Preview and export consume the same geometry/preset module; do not maintain two layouts.
@@ -78,19 +78,19 @@ Details: [MASTER_ROADMAP.md](MASTER_ROADMAP.md) · [Working timeline](MASTER_ROA
 
 ## 6. The only launch gates
 
-The checked items have pre-release evidence on the accepted M3 branch. The fresh-phone journey, device matrix and other open items are M4 release checks. See the [M3 acceptance record](PROGRESS.md#m3-acceptance) for the desktop browser results.
+Checked items have [M3 acceptance](PROGRESS.md#m3-acceptance) or [M4 verification](PROGRESS.md#m4-verification) evidence. Browser results cover desktop Chromium with fake cameras. Physical phone checks remain open.
 
 - [ ] Fresh phone creates a room; a second device joins with the code.
-- [ ] Both choose booth/size/frame; choices are shared.
-- [ ] Six moments captured by both; the gallery shows twelve correct photos.
-- [ ] Pick 4 works, persists on refresh, and syncs to the partner.
+- [x] Both choose booth/size/frame and share choices through Ready.
+- [x] Six moments captured by both and twelve corresponding photos in the gallery.
+- [x] Pick 4 works, persists on refresh, and syncs to the partner.
 - [x] Filter and sticker/caption changes persist and sync.
 - [x] Host locks; guest sees the same final and cannot edit.
 - [ ] Download produces a correct PNG on iOS Safari and desktop Chrome.
-- [ ] Expired room fails closed; no photo is publicly reachable.
-- [ ] No fake paywall/video/print/game/solo/group action is clickable.
-- [ ] `npm run test:capture`, WebRTC/origin suites, `tsc`, `lint`, `build` pass.
-- [ ] 375px and 1440px both look intentional; keyboard and reduced motion work.
+- [ ] Expired room fails closed and no photo is publicly reachable. The real 30-minute expiry passed. Live bucket privacy still needs confirmation.
+- [x] No fake paywall/video/print/game/solo/group action is clickable.
+- [x] `npm run test:capture`, WebRTC/origin, admission and request-security suites, `tsc`, `lint`, `build` and `git diff --check` pass.
+- [x] 375px and 1440px layouts reviewed, keyboard and reduced motion checked in Chromium.
 
 Anything not on this list is not a launch blocker.
 

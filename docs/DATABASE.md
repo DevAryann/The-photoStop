@@ -1,6 +1,6 @@
 # Photobooth Database Schema (V1)
 
-> **Status:** the migration state below is current as of M3. The numbered sections describe the initial room schema design. Use `supabase/migrations/` for the implemented schema, RLS and Storage policies.
+> The numbered sections describe the initial room schema design. Use `supabase/migrations/` for the implemented schema, RLS and Storage policies.
 
 **Initial design:** v1.0 · 2026-08-27
 
@@ -11,8 +11,9 @@
 - `005` defines capture sessions, membership, photo metadata and object paths. `007` and `008` extend synchronized capture. Photos are in private Storage; preview grants are time-limited and bound to the room deadline.
 - `009_capture_compositions.sql` adds the per-session `capture_compositions` draft with `config`, `revision` and `locked_at`. `010_composition_config_v2.sql` extends config validation and `011_repair_composition_validators.sql` reapplies both validator bodies.
 - `012_finalize_capture_composition.sql` adds `finalize_capture_composition(text, text, integer)`, a `SECURITY DEFINER` RPC executable only by `service_role`. The RPC verifies membership, host, the current completed session in an active room and the exact saved revision. It stamps `locked_at` once, preserves the config and revision, and respects the existing room expiry.
+- `013_room_setup.sql` adds `rooms.setup`, `rooms.setup_updated_at` and two service-role RPCs for shared booth, size and frame choices. The 2026-12-10 object check found the columns and matching RPCs. Migration history still ended at `012` at that check. The [M4 browser run](project-roadmap/PROGRESS.md#m4-verification) exercised setup reads and writes through the app.
 
-The linked list matched `001`–`012` for `faiwhrqwpakfrnrdpmvi` on 2026-12-09. See the [exact migration output](project-roadmap/PROGRESS.md#m3-acceptance) and [workflow](project-roadmap/DEVELOPMENT_WORKFLOW.md#4-database-and-deployment-discipline) before considering further migrations.
+The [linked list](project-roadmap/PROGRESS.md#m3-acceptance) matched `001`–`012` on 2026-12-09. Replaying `013` would attempt to add existing columns. Follow the [workflow](project-roadmap/DEVELOPMENT_WORKFLOW.md#4-database-and-deployment-discipline) before any migration work.
 
 ---
 

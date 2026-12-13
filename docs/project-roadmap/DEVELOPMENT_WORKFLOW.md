@@ -89,7 +89,7 @@ Record browser/OS/device/network and any limitation. Do not use real participant
 
 - Treat applied migrations as immutable. The linked list for `faiwhrqwpakfrnrdpmvi` matched `001`–`012` locally and remotely on 2026-12-09; see the [exact output](PROGRESS.md#m3-acceptance).
 - `010` was recorded before its `CASE` parenthesization fix. `011_repair_composition_validators.sql` reapplied both current validator bodies (v2 setup fields and the extended filter list). `012_finalize_capture_composition.sql` added the host lock RPC; it was applied with explicit approval after the pre-lock browser pass.
-- Use the next free number (`013_…`) if a new migration is separately approved. Review the SQL before running it.
+- `013_room_setup.sql` is already in use. The 2026-12-10 object check found its columns and functions, but migration history ended at `012`. Avoid replaying `013` or reusing its number. Reconcile history separately with approval before the next migration push.
 - Compare live function bodies by MD5 of whitespace-stripped `prosrc`; a recorded version number alone does not prove the file and the database agree.
 - Service-role keys stay server-side. Never expose them to the browser.
 - Do not delete `storage.objects` directly; use the Storage API.

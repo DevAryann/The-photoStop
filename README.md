@@ -2,7 +2,7 @@
 
 A collaborative web photobooth: two people join a room, capture six synchronized moments, pick four photos, style the strip, and download a shared keepsake. No account required.
 
-The product is being rebuilt to match a light, pink, five-step photobooth wizard while keeping the existing capture, WebRTC, gallery and Supabase backend.
+The five-step wizard shares room choices and strip edits. Camera backgrounds and preview filters stay on each participant's device.
 
 ## Stack
 
@@ -33,6 +33,7 @@ node scripts/test-room-request-security.mjs
 npx --no-install tsc --noEmit --incremental false
 npm run lint
 npm run build
+git diff --check
 ```
 
 ## Documentation
@@ -46,4 +47,4 @@ Start at [`docs/README.md`](docs/README.md).
 
 ## Current status
 
-M3 was accepted on 2026-12-09 on local branch `m3-style-lock-done`. Two desktop Chrome profiles completed capture, styled the shared strip, and opened matching PNGs after the host locked it. The remaining work is real-device verification and release preparation. See the [progress ledger](docs/project-roadmap/PROGRESS.md) for evidence, migration status and open checks.
+M4 desktop verification passed on 2026-12-13. Two isolated Chromium profiles used fake cameras and the local production build to capture six moments, resolve conflicting picks, lock the strip and download identical PNGs. See [verification evidence](docs/project-roadmap/PROGRESS.md#m4-verification) and the [remaining launch gates](docs/project-roadmap/MVP_SCOPE.md#6-the-only-launch-gates), including the physical phone checks.

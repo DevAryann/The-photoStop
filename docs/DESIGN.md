@@ -71,7 +71,7 @@ Add these to `src/app/globals.css` and expose them through Tailwind's `@theme in
   --info: #3f7fe8;
 
   /* Gradients */
-  --gradient-cta: linear-gradient(100deg, #ee4b8a 0%, #f46aa0 55%, #f47fb0 100%);
+  --gradient-cta: linear-gradient(100deg, #bd2a68 0%, #c63b73 55%, #c24577 100%);
   --gradient-hero: linear-gradient(135deg, #f36a9f 0%, #d96bc4 45%, #8a7cf0 100%);
 
   /* Radius */
@@ -366,7 +366,7 @@ Detailed content, copy and states live in [UI_CLONE_SPEC.md](UI_CLONE_SPEC.md). 
 
 ## 10. Accessibility
 
-- Contrast: `--ink` on white ≈ 15:1; `--ink-2` ≈ 5.5:1; pink CTA text is white on `#ef4f8c` (≈ 4.6:1) — verify with the actual gradient stop.
+- Keep text contrast at least 4.5:1. On white, `--ink` measures 17.86:1 and `--ink-2` measures 6.01:1. White labels against the three `--gradient-cta` stops measure 5.68:1, 4.91:1 and 4.76:1.
 - Every icon-only button has an `aria-label`; every step has a visible text label.
 - Focus ring: 3px white + 2px `--pink-500`, offset 2px, on every interactive element.
 - Keyboard: Tab order follows visual order; arrow keys move within grids; Escape closes dialogs; Enter/Space activates.

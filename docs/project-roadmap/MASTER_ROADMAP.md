@@ -1,7 +1,7 @@
 # Photobooth master roadmap — visual parity in four milestones
 
 **Date:** 2026-12-03
-**Status (2026-12-09):** M3 accepted on `m3-style-lock-done`. M1/M2 close-out and M4 release verification remain. See the [working timeline](#5-working-timeline).
+**Status (2026-12-13)** — M3 accepted. M4 [desktop verification](PROGRESS.md#m4-verification) covers shared setup through PNG download on the production build. The [launch gates](MVP_SCOPE.md#6-the-only-launch-gates) track remaining release work.
 **Strategy:** keep the working capture, WebRTC, gallery, composition and Supabase backend. Rebuild the front-of-house into the light, pink, five-step wizard shown in the reference screenshots. Ship in four large milestones instead of fourteen small phases.
 
 Companion docs:
@@ -47,9 +47,9 @@ Estimated effort: **M1 2–3 sessions · M2 2–3 · M3 2–3 · M4 1–2.** The
 2. **UI kit.** New `src/components/ui/` primitives: `button`, `pill`, `option-card`, `segmented-control`, `dialog`, `toast`, `icons`, `strip-preview`. Keep each under ~120 lines. Inline SVG icons; no icon package.
 3. **Wizard shell.** `src/components/wizard/wizard-shell.tsx` + `step-rail.tsx` + `timer-pill.tsx` + `back-pill.tsx`. Five steps (Frame, Shoot, Pick, Style, Done), URL-driven step, mobile-compact rail.
 4. **Home.** Rebuild `src/app/page.tsx` as the gradient hero with white card, Start/Join, three pastel "other ways" tiles marked `Soon`, and the hanging strip mock.
-5. **Booth screen.** New step component with the six-card grid from UI_CLONE_SPEC. Persist the choice in `sessionStorage` until a composition exists; then write it to the draft config.
-6. **Invite screen.** Five code tiles, copy link, share, waiting state, auto-advance to size on partner join. Reuse the existing room code and presence.
-7. **Size and frame screens.** New step components with the grids from UI_CLONE_SPEC. Persist choices in `sessionStorage` until a composition exists; then write them to the draft config.
+5. **Booth screen.** Show the six-card grid from UI_CLONE_SPEC. Share the choice through the setup route and include it in the first draft.
+6. **Invite screen.** Show tiles for the room code, copy link, share and waiting state. Advance to size when the partner joins.
+7. **Size and frame screens.** Share choices through the same route. Cache confirmed choices in `sessionStorage` and include them in the first draft.
 8. **Route/step state.** `/room/[code]?step=…` derived from server state. Back preserves choices. Refresh restores the step.
 
 ### Files
@@ -186,7 +186,7 @@ At the end of each milestone, record in PROGRESS:
 - what is still unverified;
 - the next milestone's first task.
 
-**Immediate next action after M4 approval:** run create → join → setup → capture on two physical devices using the accepted M3 branch as the baseline, then carry both through export.
+**Next release check** — Run the current `main` build from room creation through export on two physical phones.
 
 ---
 
@@ -200,14 +200,15 @@ At the end of each milestone, record in PROGRESS:
 | 2026-12-05–06 | M1 implemented the home, tokens, wizard shell and setup steps (`0526cf4`, `9162e37`). Entry and shared setup still need the release pass. |
 | 2026-12-07–08 | M2 added Ready, Shoot, Pick and v2 config (`3118e2b`, `68083f0`, `3761ab7`, `d94607b`). Applied the `011` validator repair on December 8. |
 | 2026-12-08–09 | M3 added filters, decorations, the shared renderer, lock and PNG export (`0f2ef0d`, `ae26fe5`, `c93cae3`, `d2f0279`). |
-| 2026-12-09 | Pre-lock Chrome pass → approved `012` application → lock and PNG parity pass → user confirmed native Share cancellation and accepted M3. The reviewed source is local at `168f726`. |
+| 2026-12-09 | Pre-lock Chrome pass → approved `012` application → lock and PNG parity pass → user confirmed native Share cancellation and accepted M3 at `168f726`. |
+| 2026-12-13 | M4 verified the full command ladder, shared setup, upload retry, concurrent saves, Pick refresh, matching PNGs and real room expiry. `fd7514a` fixed lost picks on rapid navigation and reload. See [M4 verification](PROGRESS.md#m4-verification). |
 
-### Remaining work after approval
+### Remaining release work
 
 | When | Work | Exit condition |
 | --- | --- | --- |
 | Working session 1 | Run the full journey on physical iOS Safari and Android Chrome and compare both exports with their previews. Recheck shared setup, Pick refresh, concurrent save conflict, camera retry, and layout/accessibility across the supported widths. Reproduce any release blocker before fixing it. | Record the device/browser/network matrix and the remaining issues with reproduction evidence. |
-| Working session 2 | Resolve and retest confirmed release blockers. Run the full suites and production build; verify third-browser denial, private previews and the full 30-minute expiry. Complete the disposable `009`–`011` replay when approved. | Record pass/fail for every [launch gate](MVP_SCOPE.md#6-the-only-launch-gates) and present the release candidate for approval. |
+| Working session 2 | Retest fixes, verify preview privacy and room expiry on the release candidate, and repeat the build if the app changes. Database work (the `009`–`011` replay and `013` history reconciliation) requires separate approval. | Record pass/fail for every [launch gate](MVP_SCOPE.md#6-the-only-launch-gates) and present the release candidate for approval. |
 | After release approval | Integrate and deploy the approved release candidate, then smoke-test room entry, capture, lock and download on the deployed app. | Record the deployed commit and smoke-test result in the ledger. |
 
 Allow **1–2 working sessions** for M4 if devices, a disposable database and the review environment are available and no blocking defects need a larger fix. Device access, any changes to shared setup, the expiry check and release approval can affect the calendar date.
